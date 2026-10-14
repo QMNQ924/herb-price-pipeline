@@ -53,3 +53,26 @@ def test_load_series_rejects_missing_m_id(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="mId"):
         load_series(_write_config(tmp_path, [series]))
+
+
+def test_load_series_normalizes_names_before_duplicate_check(tmp_path: Path) -> None:
+    padded = _valid_series(" s1 ")
+    padded.update(herb=" 党参 ", market=" 亳州药市 ", origin=" 甘肃 ", specification=" 中条 ")
+    loaded = load_series(_write_config(tmp_path, [padded]))
+
+    assert loaded[0].series_id == "s1"
+    assert loaded[0].herb == "党参"
+    assert loaded[0].market == "亳州药市"
+    assert loaded[0].origin == "甘肃"
+    assert loaded[0].specification == "中条"
+
+    with pytest.raises(ConfigError, match="duplicate.*series_id"):
+        load_series(_write_config(tmp_path, [padded, _valid_series("s1")]))
+
+
+def test_load_series_wraps_invalid_utf8_in_config_error(tmp_path: Path) -> None:
+    path = tmp_path / "series.json"
+    path.write_bytes(b"\xff")
+
+    with pytest.raises(ConfigError, match="could not load series configuration"):
+        load_series(path)

@@ -13,14 +13,14 @@ def _required_text(item: dict[str, Any], key: str, context: str) -> str:
     value = item.get(key)
     if not isinstance(value, str) or not value.strip():
         raise ConfigError(f"{context}.{key} must be a non-empty string")
-    return value
+    return value.strip()
 
 
 def load_series(path: Path) -> list[SeriesConfig]:
     try:
         with path.open(encoding="utf-8") as config_file:
             document = json.load(config_file)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ConfigError(f"could not load series configuration: {exc}") from exc
 
     if not isinstance(document, dict):
