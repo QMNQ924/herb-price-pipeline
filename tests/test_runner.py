@@ -14,9 +14,16 @@ from herb_price_pipeline.client import FetchError, ZyctdClient
 from herb_price_pipeline.models import FetchResult
 from herb_price_pipeline import runner
 from herb_price_pipeline.runner import run_collection
+from herb_price_pipeline import storage
 
 
 RUN_ID = "20261014T123456123456Z"
+
+
+@pytest.fixture(autouse=True)
+def _project_root_on_test_data_drive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Runner tests use temp data roots; make the simulated project root share that volume.
+    monkeypatch.setattr(storage, "PROJECT_ROOT", tmp_path)
 
 
 def _config(tmp_path: Path, series_ids: tuple[str, ...] = ("first", "second")) -> Path:

@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import json
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -40,7 +41,10 @@ def test_save_raw_preserves_exact_bytes_hash_and_expected_run_path(tmp_path: Pat
     assert sorted(p.name for p in path.parent.iterdir()) == ["danggui_01.json"]
 
 
-def test_write_prices_csv_emits_bom_header_and_serialized_fields(tmp_path: Path) -> None:
+def test_write_prices_csv_emits_bom_header_and_serialized_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(storage, "PROJECT_ROOT", tmp_path)
     raw_path = tmp_path / "raw" / "2026-10-14" / "run" / "danggui_01.json"
     record = _record(raw_path)
 
@@ -64,10 +68,44 @@ def test_write_prices_csv_emits_bom_header_and_serialized_fields(tmp_path: Path)
             "unit": "",
             "unit_status": "unknown",
             "fetched_at": "2026-10-14T02:30:00+00:00",
-            "raw_path": raw_path.as_posix(),
+            "raw_path": raw_path.relative_to(tmp_path).as_posix(),
             "raw_sha256": "a" * 64,
         }
     ]
+
+
+def test_absolute_data_root_csv_raw_path_is_relative_to_project_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_root = tmp_path / "project"
+    data_root = project_root / "external data"
+    project_root.mkdir()
+    monkeypatch.setattr(storage, "PROJECT_ROOT", project_root, raising=False)
+    raw_bytes = b'{"exact":true}\n'
+    raw_path, digest = save_raw(data_root, "20261014T123456Z", "danggui_01", raw_bytes)
+
+    csv_path = write_prices_csv(
+        data_root,
+        "20261014T123456Z",
+        [replace(_record(raw_path), raw_sha256=digest)],
+    )
+
+    with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        saved_raw_reference = next(csv.DictReader(stream))["raw_path"]
+    assert not Path(saved_raw_reference).is_absolute()
+    assert (project_root / Path(saved_raw_reference)).resolve() == raw_path.resolve()
+    assert raw_path == data_root / "raw" / "2026-10-14" / "20261014T123456Z" / "danggui_01.json"
+    assert raw_path.read_bytes() == raw_bytes
+    assert digest == hashlib.sha256(raw_bytes).hexdigest()
+
+
+def test_csv_raw_path_rejects_a_different_windows_drive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(storage, "PROJECT_ROOT", Path("C:/project"))
+
+    with pytest.raises(ValueError, match="different drives"):
+        storage._project_relative_path(Path("D:/data/raw/record.json"))
 
 
 def test_write_empty_prices_csv_still_has_readable_header(tmp_path: Path) -> None:

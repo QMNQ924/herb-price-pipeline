@@ -11,6 +11,8 @@ from pathlib import Path
 from .models import PriceRecord
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
 CSV_FIELDS = [
     "source",
     "series_id",
@@ -51,6 +53,20 @@ def _validate_run_id(run_id: str) -> None:
         raise ValueError("run_id must contain a valid calendar timestamp") from None
 
 
+def _project_relative_path(path: Path) -> str:
+    project_root = PROJECT_ROOT.resolve()
+    target = Path(path)
+    if not target.is_absolute():
+        target = project_root / target
+    try:
+        relative = os.path.relpath(target.resolve(), project_root)
+    except ValueError as exc:
+        raise ValueError(
+            "raw_path cannot be represented relative to the project root across different drives"
+        ) from exc
+    return Path(relative).as_posix()
+
+
 def _atomic_write(path: Path, data: bytes) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -76,7 +92,7 @@ def save_raw(
     run_date = datetime.strptime(run_id[:8], "%Y%m%d").date().isoformat()
     path = Path(data_root) / "raw" / run_date / run_id / f"{series_id}.json"
     _atomic_write(path, raw_bytes)
-    return path, hashlib.sha256(raw_bytes).hexdigest()
+    return path.resolve(), hashlib.sha256(raw_bytes).hexdigest()
 
 
 def write_prices_csv(data_root: Path, run_id: str, records: list[PriceRecord]) -> Path:
@@ -94,7 +110,7 @@ def write_prices_csv(data_root: Path, run_id: str, records: list[PriceRecord]) -
         row["price"] = format(record.price, "f")
         row["unit"] = record.unit or ""
         row["fetched_at"] = record.fetched_at.isoformat()
-        row["raw_path"] = record.raw_path.as_posix()
+        row["raw_path"] = _project_relative_path(record.raw_path)
         writer.writerow(row)
     _atomic_write(path, text.getvalue().encode("utf-8-sig"))
     return path
