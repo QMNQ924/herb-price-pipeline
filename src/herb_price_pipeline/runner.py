@@ -110,7 +110,7 @@ def run_collection(
     if type(start_year) is not int or type(end_year) is not int or not 1900 <= start_year <= end_year <= 2100:
         raise ValueError("start_year and end_year must be integers from 1900 to 2100 with start_year <= end_year")
 
-    data_root = Path(data_root)
+    data_root = Path(data_root).resolve()
     validate_data_root(data_root)
     selected = load_series(Path(config_path))
     if series_id is not None:

@@ -2,6 +2,7 @@ import csv
 import hashlib
 import json
 import re
+import shutil
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from pathlib import Path
@@ -125,6 +126,56 @@ def test_cross_drive_data_root_is_rejected_before_reservation_or_fetch(
     assert not (data_root / "raw").exists()
     assert not (data_root / "processed").exists()
     assert not (data_root / "reports").exists()
+
+
+def test_relative_data_root_is_resolved_from_cwd_before_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_root = Path(storage.__file__).resolve().parents[2]
+    monkeypatch.setattr(storage, "PROJECT_ROOT", project_root)
+    monkeypatch.chdir(tmp_path)
+    relative_name = f".test-relative-data-{tmp_path.name}"
+    project_relative_root = project_root / relative_name
+    assert not project_relative_root.exists()
+    client = FakeClient({"first": _response()})
+
+    try:
+        with pytest.raises(ValueError, match="same drive"):
+            run_collection(
+                _config(tmp_path, ("first",)),
+                Path(relative_name),
+                2020,
+                2020,
+                None,
+                client,
+                run_id=RUN_ID,
+            )
+
+        assert client.calls == []
+        assert not project_relative_root.exists()
+        assert not (tmp_path / relative_name).exists()
+    finally:
+        if project_relative_root.exists():
+            shutil.rmtree(project_relative_root)
+
+
+def test_same_drive_relative_data_root_writes_and_references_consistently(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(storage, "PROJECT_ROOT", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    data_root = Path("relative-data")
+    client = FakeClient({"first": _response()})
+
+    result = run_collection(
+        _config(tmp_path, ("first",)), data_root, 2020, 2020, None, client, run_id=RUN_ID
+    )
+
+    raw_path = tmp_path / data_root / "raw" / "2026-10-14" / RUN_ID / "first.json"
+    row = _rows(result.csv_path)[0]
+    assert raw_path.read_bytes() == _response().raw_bytes
+    assert row["raw_path"] == raw_path.relative_to(tmp_path).as_posix()
+    assert (tmp_path / row["raw_path"]).resolve() == raw_path.resolve()
 
 
 def test_parser_failure_preserves_raw_and_writes_header_only_csv(tmp_path: Path) -> None:

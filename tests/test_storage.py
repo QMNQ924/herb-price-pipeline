@@ -119,6 +119,11 @@ def test_validate_data_root_accepts_same_drive_and_rejects_different_drive(
         validate_data_root(Path("D:/external-data"))
 
 
+def test_validate_data_root_rejects_relative_paths_without_project_root_anchoring() -> None:
+    with pytest.raises(ValueError, match="absolute"):
+        validate_data_root(Path("relative-data"))
+
+
 def test_write_empty_prices_csv_still_has_readable_header(tmp_path: Path) -> None:
     path = write_prices_csv(tmp_path, "20261014T123456Z", [])
 

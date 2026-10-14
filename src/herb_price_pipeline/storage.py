@@ -55,11 +55,9 @@ def _validate_run_id(run_id: str) -> None:
 
 def _project_relative_path(path: Path) -> str:
     project_root = PROJECT_ROOT.resolve()
-    target = Path(path)
-    if not target.is_absolute():
-        target = project_root / target
+    target = Path(path).resolve()
     try:
-        relative = os.path.relpath(target.resolve(), project_root)
+        relative = os.path.relpath(target, project_root)
     except ValueError as exc:
         raise ValueError(
             "raw_path cannot be represented relative to the project root across different drives"
@@ -68,9 +66,14 @@ def _project_relative_path(path: Path) -> str:
 
 
 def validate_data_root(data_root: Path) -> None:
-    """Ensure stored raw paths can be represented relative to the project root."""
+    """Validate an absolute data root against the project-root drive."""
+    data_root = Path(data_root)
+    if not data_root.is_absolute():
+        raise ValueError(
+            "data_root must be absolute; resolve relative paths against the current working directory first"
+        )
     try:
-        _project_relative_path(Path(data_root))
+        os.path.relpath(data_root, PROJECT_ROOT.resolve())
     except ValueError as exc:
         raise ValueError(
             f"data_root must be on the same drive as the project root for relative raw_path references: {data_root}"
