@@ -29,3 +29,9 @@ def test_restore_script_requires_explicit_database_confirmation() -> None:
     assert "gzip -dc" in script
     assert "docker compose exec -T mysql" in script
     assert "mysql" in script
+
+
+def test_shell_scripts_are_forced_to_lf_for_linux_deployments() -> None:
+    attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+
+    assert "*.sh text eol=lf" in attributes.splitlines()
