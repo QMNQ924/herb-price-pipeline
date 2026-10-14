@@ -1,0 +1,80 @@
+import csv
+import hashlib
+import io
+import json
+import os
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+from .models import PriceRecord
+
+
+CSV_FIELDS = [
+    "source",
+    "series_id",
+    "herb",
+    "market",
+    "origin",
+    "specification",
+    "quote_date",
+    "price",
+    "unit",
+    "unit_status",
+    "fetched_at",
+    "raw_path",
+    "raw_sha256",
+]
+
+
+def _atomic_write(path: Path, data: bytes) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
+        ) as temp_file:
+            temp_path = Path(temp_file.name)
+            temp_file.write(data)
+        os.replace(temp_path, path)
+        return path
+    finally:
+        if temp_path is not None and temp_path.exists():
+            temp_path.unlink()
+
+
+def save_raw(
+    data_root: Path, run_id: str, series_id: str, raw_bytes: bytes
+) -> tuple[Path, str]:
+    run_date = datetime.strptime(run_id[:8], "%Y%m%d").date().isoformat()
+    path = Path(data_root) / "raw" / run_date / run_id / f"{series_id}.json"
+    _atomic_write(path, raw_bytes)
+    return path, hashlib.sha256(raw_bytes).hexdigest()
+
+
+def write_prices_csv(data_root: Path, run_id: str, records: list[PriceRecord]) -> Path:
+    path = Path(data_root) / "processed" / run_id / "prices.csv"
+    text = io.StringIO(newline="")
+    writer = csv.DictWriter(text, fieldnames=CSV_FIELDS, lineterminator="\n")
+    writer.writeheader()
+    for record in records:
+        row = {
+            field: getattr(record, field)
+            for field in CSV_FIELDS
+        }
+        row["quote_date"] = record.quote_date.isoformat()
+        row["price"] = format(record.price, "f")
+        row["unit"] = record.unit or ""
+        row["fetched_at"] = record.fetched_at.isoformat()
+        row["raw_path"] = record.raw_path.as_posix()
+        writer.writerow(row)
+    _atomic_write(path, text.getvalue().encode("utf-8-sig"))
+    return path
+
+
+def write_report(data_root: Path, run_id: str, report: dict) -> Path:
+    path = Path(data_root) / "reports" / run_id / "quality.json"
+    data = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
+    _atomic_write(path, data)
+    return path
