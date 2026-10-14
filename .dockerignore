@@ -1,0 +1,11 @@
+.git
+.worktrees
+.venv
+__pycache__
+.pytest_cache
+*.py[cod]
+.env
+backups
+data
+docs
+tests

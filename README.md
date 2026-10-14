@@ -77,26 +77,22 @@ docker compose ps
 
 MySQL 宿主机端口仅绑定 `127.0.0.1:3306`，不要在阿里云安全组开放 3306。安全组只需按实际需要允许受限来源的 SSH，以及后续网站使用的 80/443。服务器应配置约 2 GiB Swap 作为峰值保护；Swap 不能替代日常内存容量。
 
-安装项目及执行迁移：
+服务器宿主机不需要安装新版 Python；迁移和导入工具在 Python 3.13 容器中运行：
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -e '.[dev]'
-set -a
-. ./.env
-set +a
-.venv/bin/python -m alembic upgrade head
+docker compose build app
+docker compose run --rm app python -m alembic upgrade head
 ```
 
 导入已验证的党参批次并检查数据库：
 
 ```bash
-.venv/bin/herb-db import-run \
+docker compose run --rm app herb-db import-run \
   --config config/series.json \
   --csv data/processed/20261014T104104891034Z/prices.csv \
   --report data/reports/20261014T104104891034Z/quality.json \
   --project-root .
-.venv/bin/herb-db verify
+docker compose run --rm app herb-db verify
 ```
 
 验收数据量应为 8 条价格序列、19,239 条当前价格、8 个原始证据文件、8 条质量记录和 0 条初始修订记录。再次执行同一导入命令时，新增记录数和修订记录数都应为 0。

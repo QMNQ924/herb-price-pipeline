@@ -38,3 +38,16 @@ def test_mysql_configuration_limits_memory_and_connections() -> None:
     assert "max_connections=50" in configuration
     assert "character-set-server=utf8mb4" in configuration
     assert "slow_query_log=ON" in configuration
+
+
+def test_database_tooling_runs_in_a_non_public_python_container() -> None:
+    document = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+    service = document["services"]["app"]
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+
+    assert service["build"]["context"] == "."
+    assert service["profiles"] == ["tools"]
+    assert "ports" not in service
+    assert "./data:/app/data:ro" in service["volumes"]
+    assert service["depends_on"]["mysql"]["condition"] == "service_healthy"
+    assert "FROM python:3.13-slim" in dockerfile

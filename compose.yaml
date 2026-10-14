@@ -27,5 +27,25 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  app:
+    build:
+      context: .
+    image: herb-price-pipeline:0.1.0
+    profiles:
+      - tools
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TZ: ${TZ:-Asia/Shanghai}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data:ro
+    restart: "no"
+
 volumes:
   mysql_data:
