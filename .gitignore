@@ -4,6 +4,10 @@
 __pycache__/
 .pytest_cache/
 *.py[cod]
+.env
+backups/
+compose.override.yaml
+compose.*.local.yaml
 data/raw/
 data/.runs/
 data/processed/
