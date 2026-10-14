@@ -11,7 +11,7 @@ from .client import AccessBlocked, FetchError, RateLimitExceeded
 from .config import load_series
 from .parser import IdentityMismatch, ResponseError, parse_price_response
 from .quality import build_quality
-from .storage import _validate_run_id, save_raw, write_prices_csv, write_report
+from .storage import _validate_run_id, save_raw, validate_data_root, write_prices_csv, write_report
 
 
 @dataclass(frozen=True)
@@ -111,6 +111,7 @@ def run_collection(
         raise ValueError("start_year and end_year must be integers from 1900 to 2100 with start_year <= end_year")
 
     data_root = Path(data_root)
+    validate_data_root(data_root)
     selected = load_series(Path(config_path))
     if series_id is not None:
         selected = [series for series in selected if series.series_id == series_id]

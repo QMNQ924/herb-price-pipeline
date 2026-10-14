@@ -67,6 +67,16 @@ def _project_relative_path(path: Path) -> str:
     return Path(relative).as_posix()
 
 
+def validate_data_root(data_root: Path) -> None:
+    """Ensure stored raw paths can be represented relative to the project root."""
+    try:
+        _project_relative_path(Path(data_root))
+    except ValueError as exc:
+        raise ValueError(
+            f"data_root must be on the same drive as the project root for relative raw_path references: {data_root}"
+        ) from exc
+
+
 def _atomic_write(path: Path, data: bytes) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

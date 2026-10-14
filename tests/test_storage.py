@@ -10,7 +10,7 @@ import pytest
 
 from herb_price_pipeline.models import PriceRecord
 from herb_price_pipeline import storage
-from herb_price_pipeline.storage import CSV_FIELDS, save_raw, write_prices_csv, write_report
+from herb_price_pipeline.storage import CSV_FIELDS, save_raw, validate_data_root, write_prices_csv, write_report
 
 
 def _record(raw_path: Path) -> PriceRecord:
@@ -106,6 +106,17 @@ def test_csv_raw_path_rejects_a_different_windows_drive(
 
     with pytest.raises(ValueError, match="different drives"):
         storage._project_relative_path(Path("D:/data/raw/record.json"))
+
+
+def test_validate_data_root_accepts_same_drive_and_rejects_different_drive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_root = Path("C:/project")
+    monkeypatch.setattr(storage, "PROJECT_ROOT", project_root)
+
+    validate_data_root(Path("C:/project/data"))
+    with pytest.raises(ValueError, match="same drive"):
+        validate_data_root(Path("D:/external-data"))
 
 
 def test_write_empty_prices_csv_still_has_readable_header(tmp_path: Path) -> None:

@@ -109,6 +109,24 @@ def test_partial_failure_keeps_successful_csv_report_and_raw(tmp_path: Path) -> 
     assert (tmp_path / "data" / "raw" / "2026-10-14" / RUN_ID / "first.json").read_bytes() == good.raw_bytes
 
 
+def test_cross_drive_data_root_is_rejected_before_reservation_or_fetch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(storage, "PROJECT_ROOT", Path("D:/project"))
+    data_root = tmp_path / "cross-drive-data"
+    client = FakeClient({"first": _response()})
+
+    with pytest.raises(ValueError, match="same drive"):
+        run_collection(_config(tmp_path, ("first",)), data_root, 2020, 2020, None, client, run_id=RUN_ID)
+
+    assert client.calls == []
+    assert not data_root.exists()
+    assert not (data_root / ".runs").exists()
+    assert not (data_root / "raw").exists()
+    assert not (data_root / "processed").exists()
+    assert not (data_root / "reports").exists()
+
+
 def test_parser_failure_preserves_raw_and_writes_header_only_csv(tmp_path: Path) -> None:
     invalid = FetchResult(raw_bytes=b'{"code":1}', payload={"code": 1})
     client = FakeClient({"first": invalid, "second": _response()})
