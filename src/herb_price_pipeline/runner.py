@@ -1,0 +1,125 @@
+"""Collect configured price series into one batch of durable artifacts."""
+
+import re
+import time
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Callable
+
+from .config import load_series
+from .parser import parse_price_response
+from .quality import build_quality
+from .storage import _validate_run_id, save_raw, write_prices_csv, write_report
+
+
+@dataclass(frozen=True)
+class RunResult:
+    run_id: str
+    exit_code: int
+    csv_path: Path
+    report_path: Path
+    report: dict
+
+
+_SENSITIVE_DETAILS = re.compile(
+    r"(?i)(authorization|cookie|password|secret|token|api[_-]?key|request headers?|<html|\{.*[\"'].*:)")
+
+
+def _safe_error(exc: Exception) -> str:
+    message = str(exc).splitlines()[0].strip() if str(exc) else ""
+    if _SENSITIVE_DETAILS.search(message):
+        message = "details omitted"
+    return f"{type(exc).__name__}: {message[:200]}" if message else type(exc).__name__
+
+
+def _default_run_id(data_root: Path) -> str:
+    instant = datetime.now(timezone.utc)
+    while True:
+        run_id = instant.strftime("%Y%m%dT%H%M%S%fZ")
+        if not _run_artifacts_exist(data_root, run_id):
+            return run_id
+        instant += timedelta(microseconds=1)
+
+
+def _run_artifacts_exist(data_root: Path, run_id: str) -> bool:
+    run_date = datetime.strptime(run_id[:8], "%Y%m%d").date().isoformat()
+    return any(
+        path.exists()
+        for path in (
+            data_root / "raw" / run_date / run_id,
+            data_root / "processed" / run_id,
+            data_root / "reports" / run_id,
+        )
+    )
+
+
+def run_collection(
+    config_path: Path,
+    data_root: Path,
+    start_year: int,
+    end_year: int,
+    series_id: str | None,
+    client,
+    sleeper: Callable[[float], None] = time.sleep,
+    run_id: str | None = None,
+) -> RunResult:
+    if type(start_year) is not int or type(end_year) is not int or start_year > end_year:
+        raise ValueError("start_year and end_year must be integers with start_year <= end_year")
+
+    data_root = Path(data_root)
+    selected = load_series(Path(config_path))
+    if series_id is not None:
+        selected = [series for series in selected if series.series_id == series_id]
+        if not selected:
+            raise ValueError(f"unknown series_id: {series_id}")
+
+    run_id = run_id if run_id is not None else _default_run_id(data_root)
+    _validate_run_id(run_id)
+    if _run_artifacts_exist(data_root, run_id):
+        raise FileExistsError(f"run_id already has artifacts: {run_id}")
+    records = []
+    entries = []
+    years = list(range(start_year, end_year + 1))
+    for index, series in enumerate(selected):
+        try:
+            if index:
+                sleeper(3)
+            fetched = client.fetch(series, years)
+            raw_path, raw_sha256 = save_raw(data_root, run_id, series.series_id, fetched.raw_bytes)
+            parsed = parse_price_response(
+                fetched.payload,
+                series,
+                start_year,
+                end_year,
+                datetime.now(timezone.utc),
+                raw_path,
+                raw_sha256,
+            )
+            records.extend(parsed.records)
+            entries.append(
+                {
+                    "series_id": series.series_id,
+                    "status": "success",
+                    **build_quality(
+                        parsed.records,
+                        parsed.duplicate_count,
+                        parsed.conflict_count,
+                        parsed.isolated_count,
+                    ),
+                }
+            )
+        except Exception as exc:
+            entries.append({"series_id": series.series_id, "status": "failed", "error": _safe_error(exc)})
+
+    successful = sum(entry["status"] == "success" for entry in entries)
+    report = {
+        "run_id": run_id,
+        "requested_series": len(selected),
+        "successful_series": successful,
+        "failed_series": len(selected) - successful,
+        "series": entries,
+    }
+    csv_path = write_prices_csv(data_root, run_id, records)
+    report_path = write_report(data_root, run_id, report)
+    return RunResult(run_id, int(successful != len(selected)), csv_path, report_path, report)
