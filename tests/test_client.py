@@ -187,6 +187,33 @@ def test_rate_limit_uses_delta_seconds_within_four_attempt_cap():
     assert delays == [12, 12, 12]
 
 
+def test_rate_limit_accepts_whitespace_around_delta_seconds():
+    attempts = []
+    delays = []
+
+    def handler(request):
+        attempts.append(request)
+        if len(attempts) == 1:
+            return httpx.Response(429, headers={"Retry-After": " 12 "})
+        return httpx.Response(200, json={})
+
+    client_for(handler, delays).fetch(SERIES, [2020])
+    assert len(attempts) == 2
+    assert delays == [12]
+
+
+def test_very_long_retry_after_digits_raise_sanitized_fetch_error():
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        return httpx.Response(429, headers={"Retry-After": "9" * 5000})
+
+    with pytest.raises(FetchError, match="Retry-After"):
+        client_for(handler).fetch(SERIES, [2020])
+    assert len(attempts) == 1
+
+
 def test_rate_limit_accepts_http_date_against_injected_utc_clock():
     now = datetime(2026, 10, 14, 12, 0, tzinfo=timezone.utc)
     delays = []

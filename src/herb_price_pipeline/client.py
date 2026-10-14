@@ -61,8 +61,12 @@ class ZyctdClient:
     def _retry_after_seconds(self, value: str | None) -> float:
         if value is None:
             raise FetchError("HTTP 429 requires a valid Retry-After value")
+        value = value.strip()
         if value.isascii() and value.isdecimal():
-            delay = int(value)
+            try:
+                delay = int(value)
+            except ValueError:
+                raise FetchError("HTTP 429 requires a valid Retry-After value") from None
         else:
             try:
                 date = parsedate_to_datetime(value)
