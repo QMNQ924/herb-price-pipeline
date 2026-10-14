@@ -1,6 +1,8 @@
 import json
 import traceback
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from email.utils import format_datetime
 
 import httpx
 import pytest
@@ -20,9 +22,24 @@ SERIES = SeriesConfig(
 )
 
 
-def client_for(handler, delays=None):
+_created_clients = []
+
+
+@pytest.fixture(autouse=True)
+def close_test_clients():
+    yield
+    while _created_clients:
+        _created_clients.pop().close()
+
+
+def client_for(handler, delays=None, clock=None):
     transport = httpx.MockTransport(handler)
-    return ZyctdClient(httpx.Client(transport=transport), sleeper=(delays.append if delays is not None else lambda _: None))
+    options = {"transport": transport, "sleeper": delays.append if delays is not None else lambda _: None}
+    if clock is not None:
+        options["clock"] = clock
+    client = ZyctdClient(**options)
+    _created_clients.append(client)
+    return client
 
 
 def test_request_body_headers_and_exact_raw_decimal_response():
@@ -46,43 +63,45 @@ def test_request_body_headers_and_exact_raw_decimal_response():
     assert request.headers["plat_id"] == "1001"
     assert request.headers["X-Requested-With"] == "XMLHttpRequest"
     assert request.headers["Referer"] == "https://www.zyctd.com/data/price.html?id=132&type=1"
+    assert set(request.headers) == {
+        "host", "content-length", "accept", "content-type", "plat_id", "x-requested-with", "referer"
+    }
     assert not any(key in request.headers for key in ("cookie", "authorization", "user-agent", "x-token"))
     assert result.raw_bytes == raw
     assert result.payload["code"] == 1  # business code validation belongs to the parser
     assert result.payload["data"]["price"] == Decimal("39.125")
 
 
-def test_injected_client_credentials_are_not_sent():
-    seen = []
-    transport = httpx.MockTransport(lambda request: seen.append(request) or httpx.Response(200, json={}))
+def test_external_client_and_hooks_cannot_be_injected():
+    hooked = []
     injected = httpx.Client(
-        transport=transport,
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={})),
         auth=("private-user", "private-password"),
         cookies={"session": "private-cookie"},
         headers={"X-Token": "private-token"},
+        event_hooks={"request": [lambda request: hooked.append(request)]},
     )
+    try:
+        with pytest.raises(TypeError):
+            ZyctdClient(injected)
+        with pytest.raises(TypeError):
+            ZyctdClient(client=injected)
+        with pytest.raises(TypeError):
+            ZyctdClient(event_hooks={"request": [lambda request: None]})
+        assert hooked == []
+    finally:
+        injected.close()
 
-    ZyctdClient(injected, sleeper=lambda _: None).fetch(SERIES, [2020])
 
-    assert "authorization" not in seen[0].headers
-    assert "cookie" not in seen[0].headers
-    assert "x-token" not in seen[0].headers
-
-
-def test_redirect_does_not_forward_client_cookies_or_make_second_request():
+def test_redirect_does_not_make_second_request():
     seen = []
 
     def handler(request):
         seen.append(request)
         return httpx.Response(307, headers={"Location": "https://elsewhere.example/private"})
 
-    injected = httpx.Client(
-        transport=httpx.MockTransport(handler),
-        follow_redirects=True,
-        cookies={"session": "private-cookie"},
-    )
     with pytest.raises(FetchError, match="307"):
-        ZyctdClient(injected, sleeper=lambda _: None).fetch(SERIES, [2020])
+        client_for(handler).fetch(SERIES, [2020])
 
     assert len(seen) == 1
     assert "cookie" not in seen[0].headers
@@ -154,21 +173,55 @@ def test_non_retryable_http_statuses_stop_immediately(status, expected):
     assert "secret" not in str(error.value)
 
 
-def test_rate_limit_uses_retry_after_within_four_attempt_cap():
+def test_rate_limit_uses_delta_seconds_within_four_attempt_cap():
     delays = []
     attempts = []
 
     def handler(request):
         attempts.append(request)
-        return httpx.Response(429, headers={"Retry-After": "1.5"})
+        return httpx.Response(429, headers={"Retry-After": "12"})
 
     with pytest.raises(FetchError):
         client_for(handler, delays).fetch(SERIES, [2020])
     assert len(attempts) == 4
-    assert delays == [1.5, 1.5, 1.5]
+    assert delays == [12, 12, 12]
 
 
-@pytest.mark.parametrize("header", [None, "tomorrow", "-1", "NaN", "Infinity"])
+def test_rate_limit_accepts_http_date_against_injected_utc_clock():
+    now = datetime(2026, 10, 14, 12, 0, tzinfo=timezone.utc)
+    delays = []
+    attempts = []
+    retry_after = format_datetime(now + timedelta(seconds=40), usegmt=True)
+
+    def handler(request):
+        attempts.append(request)
+        if len(attempts) == 1:
+            return httpx.Response(429, headers={"Retry-After": retry_after})
+        return httpx.Response(200, json={})
+
+    client_for(handler, delays, clock=lambda: now).fetch(SERIES, [2020])
+    assert len(attempts) == 2
+    assert delays == [40]
+
+
+def test_past_retry_after_http_date_retries_immediately():
+    now = datetime(2026, 10, 14, 12, 0, tzinfo=timezone.utc)
+    attempts = []
+    delays = []
+    retry_after = format_datetime(now - timedelta(days=1), usegmt=True)
+
+    def handler(request):
+        attempts.append(request)
+        if len(attempts) == 1:
+            return httpx.Response(429, headers={"Retry-After": retry_after})
+        return httpx.Response(200, json={})
+
+    client_for(handler, delays, clock=lambda: now).fetch(SERIES, [2020])
+    assert len(attempts) == 2
+    assert delays == [0]
+
+
+@pytest.mark.parametrize("header", [None, "tomorrow", "-1", "NaN", "Infinity", "1e2", "1.5", "301", "999999"])
 def test_rate_limit_without_valid_retry_after_fails_immediately(header):
     delays = []
     attempts = []
@@ -198,3 +251,48 @@ def test_invalid_json_and_access_challenges(raw, expected):
 def test_non_object_json_root_is_rejected():
     with pytest.raises(FetchError, match="root"):
         client_for(lambda _: httpx.Response(200, content=b"[]")).fetch(SERIES, [2020])
+
+
+@pytest.mark.parametrize("status", [201, 202, 299, 301, 302, 307])
+def test_only_http_200_can_be_parsed(status):
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        return httpx.Response(status, json={})
+
+    with pytest.raises(FetchError, match=str(status)):
+        client_for(handler).fetch(SERIES, [2020])
+    assert len(attempts) == 1
+
+
+def test_context_manager_closes_owned_transport():
+    class TrackingTransport(httpx.BaseTransport):
+        closed = False
+
+        def handle_request(self, request):
+            return httpx.Response(200, json={})
+
+        def close(self):
+            self.closed = True
+
+    transport = TrackingTransport()
+    with ZyctdClient(transport=transport, sleeper=lambda _: None) as client:
+        client.fetch(SERIES, [2020])
+    assert transport.closed
+
+
+def test_close_closes_owned_transport():
+    class TrackingTransport(httpx.BaseTransport):
+        closed = False
+
+        def handle_request(self, request):
+            return httpx.Response(200, json={})
+
+        def close(self):
+            self.closed = True
+
+    transport = TrackingTransport()
+    client = ZyctdClient(transport=transport)
+    client.close()
+    assert transport.closed

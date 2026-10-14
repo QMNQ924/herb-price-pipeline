@@ -1,10 +1,11 @@
 """Public, credential-free HTTP access to the zyctd price endpoint."""
 
 import json
-import math
 import time
 from collections.abc import Callable
+from datetime import datetime, timezone
 from decimal import Decimal
+from email.utils import parsedate_to_datetime
 
 import httpx
 
@@ -20,6 +21,7 @@ HEADERS = {
     "Referer": "https://www.zyctd.com/data/price.html?id=132&type=1",
 }
 _RETRY_DELAYS = (30, 120, 300)
+MAX_RETRY_AFTER_SECONDS = 300
 
 
 class FetchError(RuntimeError):
@@ -33,13 +35,45 @@ class AccessBlocked(FetchError):
 class ZyctdClient:
     def __init__(
         self,
-        client: httpx.Client | None = None,
+        transport: httpx.BaseTransport | None = None,
         sleeper: Callable[[float], None] = time.sleep,
+        clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     ) -> None:
-        self._client = client if client is not None else httpx.Client(
-            timeout=httpx.Timeout(30.0, read=60.0), trust_env=False
+        if transport is not None and not isinstance(transport, httpx.BaseTransport):
+            raise TypeError("transport must be an httpx.BaseTransport")
+        self._client = httpx.Client(
+            timeout=httpx.Timeout(30.0, read=60.0),
+            transport=transport,
+            trust_env=False,
         )
         self._sleeper = sleeper
+        self._clock = clock
+
+    def close(self) -> None:
+        self._client.close()
+
+    def __enter__(self) -> "ZyctdClient":
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        self.close()
+
+    def _retry_after_seconds(self, value: str | None) -> float:
+        if value is None:
+            raise FetchError("HTTP 429 requires a valid Retry-After value")
+        if value.isascii() and value.isdecimal():
+            delay = int(value)
+        else:
+            try:
+                date = parsedate_to_datetime(value)
+                if date.tzinfo is None:
+                    raise ValueError("Retry-After date needs a timezone")
+                delay = max(0.0, (date.astimezone(timezone.utc) - self._clock()).total_seconds())
+            except (ValueError, TypeError, OverflowError, IndexError):
+                raise FetchError("HTTP 429 requires a valid Retry-After value") from None
+        if delay > MAX_RETRY_AFTER_SECONDS:
+            raise FetchError("HTTP 429 Retry-After exceeds the wait limit")
+        return delay
 
     def fetch(self, series: SeriesConfig, years: list[int]) -> FetchResult:
         if not years or any(type(year) is not int or not 1900 <= year <= 2100 for year in years):
@@ -58,8 +92,7 @@ class ZyctdClient:
         }
 
         for attempt in range(4):
-            # A standalone Request avoids inheriting client-wide cookies and
-            # browser-like default headers from an injected httpx.Client.
+            # A standalone Request avoids client-wide default headers.
             request = httpx.Request("POST", ENDPOINT, headers=HEADERS, json=body)
             try:
                 response = self._client.send(request, auth=None, follow_redirects=False)
@@ -73,13 +106,7 @@ class ZyctdClient:
             if status in (401, 403):
                 raise AccessBlocked(f"access blocked (HTTP {status})")
             if status == 429:
-                retry_after = response.headers.get("Retry-After")
-                try:
-                    delay = float(retry_after) if retry_after is not None else float("nan")
-                except ValueError:
-                    delay = float("nan")
-                if not math.isfinite(delay) or delay < 0:
-                    raise FetchError("HTTP 429 requires a valid Retry-After value")
+                delay = self._retry_after_seconds(response.headers.get("Retry-After"))
                 if attempt == 3:
                     raise FetchError("HTTP 429 after four attempts")
                 self._sleeper(delay)
@@ -89,10 +116,8 @@ class ZyctdClient:
                     raise FetchError(f"HTTP {status} after four attempts")
                 self._sleeper(_RETRY_DELAYS[attempt])
                 continue
-            if 400 <= status <= 499:
-                raise FetchError(f"HTTP {status}")
-            if 300 <= status <= 399:
-                raise FetchError(f"unexpected HTTP {status} redirect")
+            if status != 200:
+                raise FetchError(f"unexpected HTTP {status}")
 
             raw = response.content
             try:
