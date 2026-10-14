@@ -36,7 +36,9 @@ def _parse(payload: dict):
 
 
 def test_valid_response_parses_sorted_decimal_records() -> None:
-    result = _parse(_payload())
+    payload = _payload()
+    payload["data"]["ChartPriceList"].reverse()
+    result = _parse(payload)
 
     assert [record.quote_date for record in result.records] == [
         date(2020, 1, 1), date(2020, 1, 2), date(2020, 1, 4)
