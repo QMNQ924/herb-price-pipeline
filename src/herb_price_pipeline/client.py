@@ -1,0 +1,107 @@
+"""Public, credential-free HTTP access to the zyctd price endpoint."""
+
+import json
+import math
+import time
+from collections.abc import Callable
+from decimal import Decimal
+
+import httpx
+
+from .models import FetchResult, SeriesConfig
+
+
+ENDPOINT = "https://www.zyctd.com/api/data-service/api/v1/product/getSpecPrice"
+HEADERS = {
+    "Accept": "application/json",
+    "Content-Type": "application/json",
+    "plat_id": "1001",
+    "X-Requested-With": "XMLHttpRequest",
+    "Referer": "https://www.zyctd.com/data/price.html?id=132&type=1",
+}
+_RETRY_DELAYS = (30, 120, 300)
+
+
+class FetchError(RuntimeError):
+    """The endpoint could not provide a usable JSON response."""
+
+
+class AccessBlocked(FetchError):
+    """The endpoint requested authentication or a human challenge."""
+
+
+class ZyctdClient:
+    def __init__(
+        self,
+        client: httpx.Client | None = None,
+        sleeper: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._client = client if client is not None else httpx.Client(
+            timeout=httpx.Timeout(30.0, read=60.0), trust_env=False
+        )
+        self._sleeper = sleeper
+
+    def fetch(self, series: SeriesConfig, years: list[int]) -> FetchResult:
+        if not years or any(type(year) is not int or not 1900 <= year <= 2100 for year in years):
+            raise ValueError("years must be nonempty integers between 1900 and 2100")
+
+        ids = series.request
+        body = {
+            "init": 0,
+            "tcmId": ids.tcm_id,
+            "productId": ids.product_id,
+            "areaId": ids.area_id,
+            "mId": ids.m_id,
+            "mbsId": ids.mbs_id,
+            "priceType": "day",
+            "years": ",".join(str(year) for year in years),
+        }
+
+        for attempt in range(4):
+            # A standalone Request avoids inheriting client-wide cookies and
+            # browser-like default headers from an injected httpx.Client.
+            request = httpx.Request("POST", ENDPOINT, headers=HEADERS, json=body)
+            try:
+                response = self._client.send(request, auth=None)
+            except httpx.TransportError as exc:
+                if attempt == 3:
+                    raise FetchError("network request failed after four attempts") from exc
+                self._sleeper(_RETRY_DELAYS[attempt])
+                continue
+
+            status = response.status_code
+            if status in (401, 403):
+                raise AccessBlocked(f"access blocked (HTTP {status})")
+            if status == 429:
+                retry_after = response.headers.get("Retry-After")
+                try:
+                    delay = float(retry_after) if retry_after is not None else float("nan")
+                except ValueError:
+                    delay = float("nan")
+                if not math.isfinite(delay) or delay < 0:
+                    raise FetchError("HTTP 429 requires a valid Retry-After value")
+                if attempt == 3:
+                    raise FetchError("HTTP 429 after four attempts")
+                self._sleeper(delay)
+                continue
+            if 500 <= status <= 599:
+                if attempt == 3:
+                    raise FetchError(f"HTTP {status} after four attempts")
+                self._sleeper(_RETRY_DELAYS[attempt])
+                continue
+            if 400 <= status <= 499:
+                raise FetchError(f"HTTP {status}")
+
+            raw = response.content
+            try:
+                payload = json.loads(raw, parse_float=Decimal)
+            except (ValueError, UnicodeError) as exc:
+                preview = raw.decode("utf-8", errors="replace")[:1000]
+                if "登录" in preview or "验证码" in preview:
+                    raise AccessBlocked("access challenge in response") from exc
+                raise FetchError("invalid JSON response") from exc
+            if not isinstance(payload, dict):
+                raise FetchError("JSON root must be an object")
+            return FetchResult(raw_bytes=raw, payload=payload)
+
+        raise AssertionError("retry loop exhausted unexpectedly")
