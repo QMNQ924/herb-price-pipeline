@@ -27,6 +27,10 @@ MAX_RETRY_AFTER_SECONDS = 300
 class FetchError(RuntimeError):
     """The endpoint could not provide a usable JSON response."""
 
+    def __init__(self, message: str, raw_bytes: bytes | None = None) -> None:
+        super().__init__(message)
+        self.raw_bytes = raw_bytes
+
 
 class AccessBlocked(FetchError):
     """The endpoint requested authentication or a human challenge."""
@@ -130,9 +134,9 @@ class ZyctdClient:
                 preview = raw.decode("utf-8", errors="replace")[:1000]
                 if "登录" in preview or "验证码" in preview:
                     raise AccessBlocked("access challenge in response") from None
-                raise FetchError("invalid JSON response") from None
+                raise FetchError("invalid JSON response", raw_bytes=raw) from None
             if not isinstance(payload, dict):
-                raise FetchError("JSON root must be an object")
+                raise FetchError("JSON root must be an object", raw_bytes=raw)
             return FetchResult(raw_bytes=raw, payload=payload)
 
         raise AssertionError("retry loop exhausted unexpectedly")

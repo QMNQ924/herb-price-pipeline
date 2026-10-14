@@ -280,6 +280,17 @@ def test_non_object_json_root_is_rejected():
         client_for(lambda _: httpx.Response(200, content=b"[]")).fetch(SERIES, [2020])
 
 
+@pytest.mark.parametrize("raw", [b"broken JSON PRIVATE_SENTINEL", b"[]"])
+def test_http_200_decode_error_carries_raw_bytes_without_exposing_them(raw):
+    with pytest.raises(FetchError) as error:
+        client_for(lambda _: httpx.Response(200, content=raw)).fetch(SERIES, [2020])
+
+    assert error.value.raw_bytes == raw
+    for rendered in (str(error.value), repr(error.value), "".join(traceback.format_exception(error.value))):
+        assert "PRIVATE_SENTINEL" not in rendered
+        assert repr(raw) not in rendered
+
+
 @pytest.mark.parametrize("status", [201, 202, 299, 301, 302, 307])
 def test_only_http_200_can_be_parsed(status):
     attempts = []

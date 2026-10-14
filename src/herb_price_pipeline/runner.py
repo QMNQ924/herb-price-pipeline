@@ -67,8 +67,8 @@ def run_collection(
     sleeper: Callable[[float], None] = time.sleep,
     run_id: str | None = None,
 ) -> RunResult:
-    if type(start_year) is not int or type(end_year) is not int or start_year > end_year:
-        raise ValueError("start_year and end_year must be integers with start_year <= end_year")
+    if type(start_year) is not int or type(end_year) is not int or not 1900 <= start_year <= end_year <= 2100:
+        raise ValueError("start_year and end_year must be integers from 1900 to 2100 with start_year <= end_year")
 
     data_root = Path(data_root)
     selected = load_series(Path(config_path))
@@ -87,11 +87,13 @@ def run_collection(
     entries = []
     years = list(range(start_year, end_year + 1))
     for index, series in enumerate(selected):
+        raw_saved = False
         try:
             if index:
                 sleeper(3)
             fetched = client.fetch(series, years)
             raw_path, raw_sha256 = save_raw(data_root, run_id, series.series_id, fetched.raw_bytes)
+            raw_saved = True
             parsed = parse_price_response(
                 fetched.payload,
                 series,
@@ -115,6 +117,12 @@ def run_collection(
                 }
             )
         except Exception as exc:
+            raw_bytes = getattr(exc, "raw_bytes", None)
+            if not raw_saved and isinstance(raw_bytes, bytes):
+                try:
+                    save_raw(data_root, run_id, series.series_id, raw_bytes)
+                except Exception as save_exc:
+                    exc = save_exc
             entries.append({"series_id": series.series_id, "status": "failed", "error": _safe_error(exc)})
 
     successful = sum(entry["status"] == "success" for entry in entries)

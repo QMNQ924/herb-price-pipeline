@@ -8,7 +8,9 @@ from pathlib import Path
 from threading import Barrier, Event, Lock
 
 import pytest
+import httpx
 
+from herb_price_pipeline.client import ZyctdClient
 from herb_price_pipeline.models import FetchResult
 from herb_price_pipeline import runner
 from herb_price_pipeline.runner import run_collection
@@ -140,13 +142,30 @@ def test_exact_series_filter_and_unknown_id(tmp_path: Path) -> None:
         run_collection(config, tmp_path / "other", 2020, 2020, "third", client, run_id=RUN_ID)
 
 
-@pytest.mark.parametrize("start,end", [(True, 2020), (2020, False), (2021, 2020), ("2020", 2020)])
+@pytest.mark.parametrize("start,end", [(True, 2020), (2020, False), (2021, 2020), ("2020", 2020), (1800, 2020), (2020, 2101)])
 def test_invalid_years_are_rejected_before_fetch(tmp_path: Path, start, end) -> None:
     client = FakeClient({"first": _response(), "second": _response()})
+    data_root = tmp_path / "data"
 
     with pytest.raises(ValueError, match="year"):
-        run_collection(_config(tmp_path), tmp_path / "data", start, end, None, client, run_id=RUN_ID)
+        run_collection(_config(tmp_path), data_root, start, end, None, client, run_id=RUN_ID)
 
+    assert client.calls == []
+    assert not (data_root / ".runs").exists()
+    assert not (data_root / "raw").exists()
+    assert not (data_root / "processed").exists()
+    assert not (data_root / "reports").exists()
+
+
+@pytest.mark.parametrize("bad_run_id", ["20261314T123456Z", "20260230T123456Z"])
+def test_invalid_calendar_run_id_has_no_reservation_side_effect(tmp_path: Path, bad_run_id: str) -> None:
+    data_root = tmp_path / "data"
+    client = FakeClient({"first": _response(), "second": _response()})
+
+    with pytest.raises(ValueError, match="run_id"):
+        run_collection(_config(tmp_path), data_root, 2020, 2020, "first", client, run_id=bad_run_id)
+
+    assert not (data_root / ".runs").exists()
     assert client.calls == []
 
 
@@ -290,3 +309,18 @@ def test_concurrent_same_run_id_allows_one_writer_and_preserves_raw_hash(tmp_pat
     raw_path = data_root / "raw" / "2026-10-14" / RUN_ID / "first.json"
     assert raw_path.read_bytes() == response.raw_bytes
     assert _rows(winner.csv_path)[0]["raw_sha256"] == hashlib.sha256(response.raw_bytes).hexdigest()
+
+
+@pytest.mark.parametrize("raw", [b"broken JSON SESSION_SENTINEL", b"[]"])
+def test_http_200_decode_failure_preserves_exact_raw_bytes(tmp_path: Path, raw: bytes) -> None:
+    data_root = tmp_path / "data"
+    with ZyctdClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, content=raw))) as client:
+        result = run_collection(_config(tmp_path), data_root, 2020, 2020, "first", client, run_id=RUN_ID)
+
+    raw_path = data_root / "raw" / "2026-10-14" / RUN_ID / "first.json"
+    assert result.exit_code == 1
+    assert result.report["series"][0]["error"] == "FetchError: details omitted"
+    assert "SESSION_SENTINEL" not in result.report_path.read_text(encoding="utf-8")
+    assert raw_path.read_bytes() == raw
+    assert hashlib.sha256(raw_path.read_bytes()).hexdigest() == hashlib.sha256(raw).hexdigest()
+    assert _rows(result.csv_path) == []

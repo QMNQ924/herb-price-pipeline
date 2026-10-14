@@ -44,6 +44,11 @@ def _validate_series_id(series_id: str) -> None:
 def _validate_run_id(run_id: str) -> None:
     if not _RUN_ID_PATTERN.fullmatch(run_id):
         raise ValueError("run_id must match YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSSffffffZ")
+    timestamp_format = "%Y%m%dT%H%M%S%fZ" if len(run_id) == 22 else "%Y%m%dT%H%M%SZ"
+    try:
+        datetime.strptime(run_id, timestamp_format)
+    except ValueError:
+        raise ValueError("run_id must contain a valid calendar timestamp") from None
 
 
 def _atomic_write(path: Path, data: bytes) -> Path:

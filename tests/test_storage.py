@@ -109,7 +109,7 @@ def test_save_raw_rejects_unsafe_series_id_without_escape(tmp_path: Path, series
     assert not (tmp_path / "raw").exists()
 
 
-@pytest.mark.parametrize("run_id", ["../outside", "20261014", "20261014T12345Z", "20261014T123456z"])
+@pytest.mark.parametrize("run_id", ["../outside", "20261014", "20261014T12345Z", "20261014T123456z", "20261314T123456Z", "20260230T123456Z"])
 @pytest.mark.parametrize("writer", ["raw", "csv", "report"])
 def test_writers_reject_invalid_run_id_without_escape(tmp_path: Path, run_id: str, writer: str) -> None:
     with pytest.raises(ValueError, match="run_id"):
