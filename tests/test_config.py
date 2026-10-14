@@ -82,3 +82,35 @@ def test_load_series_wraps_invalid_utf8_in_config_error(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="could not load series configuration"):
         load_series(path)
+
+
+def test_production_config_contains_all_verified_dangshen_market_series() -> None:
+    config_path = Path(__file__).parents[1] / "config" / "series.json"
+    loaded = load_series(config_path)
+    identities = {
+        (
+            item.series_id,
+            item.market,
+            item.origin,
+            item.specification,
+            item.request.area_id,
+            item.request.m_id,
+            item.request.mbs_id,
+        )
+        for item in loaded
+    }
+
+    assert identities == {
+        ("zyctd-dangshen-anguo-gansu-zhongtiao", "安国药市", "甘肃", "中条", 130699, 11306990001320100, 13201),
+        ("zyctd-dangshen-anguo-gansu-xiaotiao", "安国药市", "甘肃", "小条", 130699, 11306990001320200, 13202),
+        ("zyctd-dangshen-bozhou-gansu-zhongtiao", "亳州药市", "甘肃", "中条", 341699, 13416990001320100, 13201),
+        ("zyctd-dangshen-bozhou-gansu-xiaotiao", "亳州药市", "甘肃", "小条", 341699, 13416990001320200, 13202),
+        ("zyctd-dangshen-hehuachi-gansu-zhongtiao", "荷花池药市", "甘肃", "中条", 510199, 15101990001320100, 13201),
+        ("zyctd-dangshen-hehuachi-gansu-xiaotiao", "荷花池药市", "甘肃", "小条", 510199, 15101990001320200, 13202),
+        ("zyctd-dangshen-yulin-gansu-zhongtiao", "玉林药市", "甘肃", "中条", 450999, 14509990001320100, 13201),
+        ("zyctd-dangshen-yulin-gansu-xiaotiao", "玉林药市", "甘肃", "小条", 450999, 14509990001320200, 13202),
+    }
+    assert all(item.herb == "党参" for item in loaded)
+    assert all(item.unit is None for item in loaded)
+    assert all(item.request.tcm_id == "132" for item in loaded)
+    assert all(item.request.product_id == 7 for item in loaded)

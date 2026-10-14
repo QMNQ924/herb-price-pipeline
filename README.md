@@ -1,12 +1,17 @@
 # 中药材历史价格采集
 
-本项目从中药材天地网（zyctd）的公开价格接口采集指定日度价格序列，保存原始响应、标准化 CSV 和质量报告，便于复核来源与数据缺口。当前 `config/series.json` 配置了三条党参序列：
+本项目从中药材天地网（zyctd）的公开价格接口采集指定日度价格序列，保存原始响应、标准化 CSV 和质量报告，便于复核来源与数据缺口。当前 `config/series.json` 配置了八条党参序列：
 
 | `series_id` | 市场 | 产地 | 规格 |
 | --- | --- | --- | --- |
+| `zyctd-dangshen-anguo-gansu-zhongtiao` | 安国药市 | 甘肃 | 中条 |
+| `zyctd-dangshen-anguo-gansu-xiaotiao` | 安国药市 | 甘肃 | 小条 |
 | `zyctd-dangshen-bozhou-gansu-zhongtiao` | 亳州药市 | 甘肃 | 中条 |
+| `zyctd-dangshen-bozhou-gansu-xiaotiao` | 亳州药市 | 甘肃 | 小条 |
 | `zyctd-dangshen-hehuachi-gansu-zhongtiao` | 荷花池药市 | 甘肃 | 中条 |
 | `zyctd-dangshen-hehuachi-gansu-xiaotiao` | 荷花池药市 | 甘肃 | 小条 |
+| `zyctd-dangshen-yulin-gansu-zhongtiao` | 玉林药市 | 甘肃 | 中条 |
+| `zyctd-dangshen-yulin-gansu-xiaotiao` | 玉林药市 | 甘肃 | 小条 |
 
 ## 安装与运行（Windows PowerShell）
 

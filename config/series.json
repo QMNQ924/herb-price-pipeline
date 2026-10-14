@@ -1,6 +1,36 @@
 {
   "series": [
     {
+      "series_id": "zyctd-dangshen-anguo-gansu-zhongtiao",
+      "herb": "党参",
+      "market": "安国药市",
+      "origin": "甘肃",
+      "specification": "中条",
+      "unit": null,
+      "request": {
+        "tcmId": "132",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990001320100,
+        "mbsId": 13201
+      }
+    },
+    {
+      "series_id": "zyctd-dangshen-anguo-gansu-xiaotiao",
+      "herb": "党参",
+      "market": "安国药市",
+      "origin": "甘肃",
+      "specification": "小条",
+      "unit": null,
+      "request": {
+        "tcmId": "132",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990001320200,
+        "mbsId": 13202
+      }
+    },
+    {
       "series_id": "zyctd-dangshen-bozhou-gansu-zhongtiao",
       "herb": "党参",
       "market": "亳州药市",
@@ -13,6 +43,21 @@
         "areaId": 341699,
         "mId": 13416990001320100,
         "mbsId": 13201
+      }
+    },
+    {
+      "series_id": "zyctd-dangshen-bozhou-gansu-xiaotiao",
+      "herb": "党参",
+      "market": "亳州药市",
+      "origin": "甘肃",
+      "specification": "小条",
+      "unit": null,
+      "request": {
+        "tcmId": "132",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990001320200,
+        "mbsId": 13202
       }
     },
     {
@@ -42,6 +87,36 @@
         "productId": 7,
         "areaId": 510199,
         "mId": 15101990001320200,
+        "mbsId": 13202
+      }
+    },
+    {
+      "series_id": "zyctd-dangshen-yulin-gansu-zhongtiao",
+      "herb": "党参",
+      "market": "玉林药市",
+      "origin": "甘肃",
+      "specification": "中条",
+      "unit": null,
+      "request": {
+        "tcmId": "132",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990001320100,
+        "mbsId": 13201
+      }
+    },
+    {
+      "series_id": "zyctd-dangshen-yulin-gansu-xiaotiao",
+      "herb": "党参",
+      "market": "玉林药市",
+      "origin": "甘肃",
+      "specification": "小条",
+      "unit": null,
+      "request": {
+        "tcmId": "132",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990001320200,
         "mbsId": 13202
       }
     }
