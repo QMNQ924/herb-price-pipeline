@@ -36,6 +36,10 @@ class AccessBlocked(FetchError):
     """The endpoint requested authentication or a human challenge."""
 
 
+class RateLimitExceeded(FetchError):
+    """A rate limit requires stopping the current collection batch."""
+
+
 class ZyctdClient:
     def __init__(
         self,
@@ -62,15 +66,15 @@ class ZyctdClient:
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         self.close()
 
-    def _retry_after_seconds(self, value: str | None) -> float:
+    def _retry_after_seconds(self, value: str | None, raw_bytes: bytes) -> float:
         if value is None:
-            raise FetchError("HTTP 429 requires a valid Retry-After value")
+            raise RateLimitExceeded("HTTP 429 requires a valid Retry-After value", raw_bytes)
         value = value.strip()
         if value.isascii() and value.isdecimal():
             try:
                 delay = int(value)
             except ValueError:
-                raise FetchError("HTTP 429 requires a valid Retry-After value") from None
+                raise RateLimitExceeded("HTTP 429 requires a valid Retry-After value", raw_bytes) from None
         else:
             try:
                 date = parsedate_to_datetime(value)
@@ -78,9 +82,9 @@ class ZyctdClient:
                     raise ValueError("Retry-After date needs a timezone")
                 delay = max(0.0, (date.astimezone(timezone.utc) - self._clock()).total_seconds())
             except (ValueError, TypeError, OverflowError, IndexError):
-                raise FetchError("HTTP 429 requires a valid Retry-After value") from None
+                raise RateLimitExceeded("HTTP 429 requires a valid Retry-After value", raw_bytes) from None
         if delay > MAX_RETRY_AFTER_SECONDS:
-            raise FetchError("HTTP 429 Retry-After exceeds the wait limit")
+            raise RateLimitExceeded("HTTP 429 Retry-After exceeds the wait limit", raw_bytes)
         return delay
 
     def fetch(self, series: SeriesConfig, years: list[int]) -> FetchResult:
@@ -112,20 +116,20 @@ class ZyctdClient:
 
             status = response.status_code
             if status in (401, 403):
-                raise AccessBlocked(f"access blocked (HTTP {status})")
+                raise AccessBlocked(f"access blocked (HTTP {status})", response.content)
             if status == 429:
-                delay = self._retry_after_seconds(response.headers.get("Retry-After"))
+                delay = self._retry_after_seconds(response.headers.get("Retry-After"), response.content)
                 if attempt == 3:
-                    raise FetchError("HTTP 429 after four attempts")
+                    raise RateLimitExceeded("HTTP 429 after four attempts", response.content)
                 self._sleeper(delay)
                 continue
             if 500 <= status <= 599:
                 if attempt == 3:
-                    raise FetchError(f"HTTP {status} after four attempts")
+                    raise FetchError(f"HTTP {status} after four attempts", response.content)
                 self._sleeper(_RETRY_DELAYS[attempt])
                 continue
             if status != 200:
-                raise FetchError(f"unexpected HTTP {status}")
+                raise FetchError(f"unexpected HTTP {status}", response.content)
 
             raw = response.content
             try:

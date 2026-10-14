@@ -7,6 +7,7 @@ from email.utils import format_datetime
 import httpx
 import pytest
 
+import herb_price_pipeline.client as client_module
 from herb_price_pipeline.client import AccessBlocked, FetchError, ZyctdClient
 from herb_price_pipeline.models import RequestIds, SeriesConfig
 
@@ -40,6 +41,13 @@ def client_for(handler, delays=None, clock=None):
     client = ZyctdClient(**options)
     _created_clients.append(client)
     return client
+
+
+def assert_private_raw_evidence(error, raw):
+    assert error.raw_bytes == raw
+    for rendered in (str(error), repr(error), "".join(traceback.format_exception(error))):
+        assert "PRIVATE_SENTINEL" not in rendered
+        assert repr(raw) not in rendered
 
 
 def test_request_body_headers_and_exact_raw_decimal_response():
@@ -143,6 +151,44 @@ def test_network_errors_retry_three_times_without_leaking_exception_text():
     assert len(attempts) == 4
     assert delays == [30, 120, 300]
     assert "secret" not in str(error.value)
+    assert error.value.raw_bytes is None
+
+
+@pytest.mark.parametrize("status, expected_attempts", [(401, 1), (403, 1), (201, 1), (404, 1), (503, 4)])
+def test_http_failure_preserves_exact_response_bytes_privately(status, expected_attempts):
+    raw = b"PRIVATE_SENTINEL response bytes \x00\xff"
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        content = raw if len(attempts) == expected_attempts else b"earlier response"
+        return httpx.Response(status, content=content)
+
+    expected = AccessBlocked if status in (401, 403) else FetchError
+    with pytest.raises(expected) as error:
+        client_for(handler).fetch(SERIES, [2020])
+
+    assert len(attempts) == expected_attempts
+    assert_private_raw_evidence(error.value, raw)
+
+
+@pytest.mark.parametrize("retry_after, expected_attempts", [(None, 1), ("invalid", 1), ("301", 1), ("0", 4)])
+def test_rate_limit_abort_is_dedicated_and_preserves_exact_response_bytes(retry_after, expected_attempts):
+    raw = b"PRIVATE_SENTINEL rate limit bytes \x00\xff"
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        headers = {} if retry_after is None else {"Retry-After": retry_after}
+        content = raw if len(attempts) == expected_attempts else b"earlier rate limit response"
+        return httpx.Response(429, headers=headers, content=content)
+
+    with pytest.raises(FetchError) as error:
+        client_for(handler).fetch(SERIES, [2020])
+
+    assert len(attempts) == expected_attempts
+    assert type(error.value) is getattr(client_module, "RateLimitExceeded", None)
+    assert_private_raw_evidence(error.value, raw)
 
 
 def test_network_failure_traceback_does_not_include_transport_secret():
