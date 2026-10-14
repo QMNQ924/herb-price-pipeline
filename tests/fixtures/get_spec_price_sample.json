@@ -1,0 +1,15 @@
+{
+  "code": 0,
+  "data": {
+    "TodayPriceInfo": {
+      "MName": "党参",
+      "MArea": "荷花池药市",
+      "MSpec": "小条 甘肃"
+    },
+    "ChartPriceList": [
+      { "CreateDate": "2020-01-01", "Price": 39.0 },
+      { "CreateDate": "2020-01-02", "Price": 39.0 },
+      { "CreateDate": "2020-01-04", "Price": 40.0 }
+    ]
+  }
+}
