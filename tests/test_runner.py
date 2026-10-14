@@ -10,7 +10,7 @@ from threading import Barrier, Event, Lock
 import pytest
 import httpx
 
-from herb_price_pipeline.client import ZyctdClient
+from herb_price_pipeline.client import FetchError, ZyctdClient
 from herb_price_pipeline.models import FetchResult
 from herb_price_pipeline import runner
 from herb_price_pipeline.runner import run_collection
@@ -19,7 +19,7 @@ from herb_price_pipeline.runner import run_collection
 RUN_ID = "20261014T123456123456Z"
 
 
-def _config(tmp_path: Path) -> Path:
+def _config(tmp_path: Path, series_ids: tuple[str, ...] = ("first", "second")) -> Path:
     path = tmp_path / "series.json"
     path.write_text(
         json.dumps(
@@ -40,7 +40,7 @@ def _config(tmp_path: Path) -> Path:
                             "mbsId": 13202,
                         },
                     }
-                    for series_id in ("first", "second")
+                    for series_id in series_ids
                 ]
             },
             ensure_ascii=False,
@@ -108,7 +108,7 @@ def test_parser_failure_preserves_raw_and_writes_header_only_csv(tmp_path: Path)
     result = run_collection(_config(tmp_path), tmp_path / "data", 2020, 2020, "first", client, run_id=RUN_ID)
 
     assert result.exit_code == 1
-    assert result.report["series"][0]["error"].startswith("ResponseError:")
+    assert result.report["series"][0]["error"] == "ResponseError: response code must equal 0"
     assert (tmp_path / "data" / "raw" / "2026-10-14" / RUN_ID / "first.json").read_bytes() == invalid.raw_bytes
     assert _rows(result.csv_path) == []
     assert result.csv_path.read_text(encoding="utf-8-sig").startswith("source,series_id,")
@@ -319,7 +319,9 @@ def test_http_200_decode_failure_preserves_exact_raw_bytes(tmp_path: Path, raw: 
 
     raw_path = data_root / "raw" / "2026-10-14" / RUN_ID / "first.json"
     assert result.exit_code == 1
-    assert result.report["series"][0]["error"] == "FetchError: details omitted"
+    assert result.report["series"][0]["error"] == (
+        "FetchError: JSON root must be an object" if raw == b"[]" else "FetchError: invalid JSON response"
+    )
     assert "SESSION_SENTINEL" not in result.report_path.read_text(encoding="utf-8")
     assert raw_path.read_bytes() == raw
     assert hashlib.sha256(raw_path.read_bytes()).hexdigest() == hashlib.sha256(raw).hexdigest()
@@ -334,8 +336,115 @@ def test_http_200_challenge_response_preserves_exact_raw_bytes(tmp_path: Path, r
 
     raw_path = data_root / "raw" / "2026-10-14" / RUN_ID / "first.json"
     assert result.exit_code == 1
-    assert result.report["series"][0]["error"] == "AccessBlocked: details omitted"
+    assert result.report["series"][0]["error"] == "AccessBlocked: access challenge in response"
     assert "SESSION_SENTINEL" not in json.dumps(result.report)
     assert "SESSION_SENTINEL" not in result.report_path.read_text(encoding="utf-8")
     assert raw_path.read_bytes() == raw
     assert _rows(result.csv_path) == []
+
+
+@pytest.mark.parametrize("retry_after,expected_requests", [(None, 1), ("invalid", 1), ("0", 4)])
+def test_rate_limit_aborts_batch_and_marks_later_series_skipped(
+    tmp_path: Path, retry_after: str | None, expected_requests: int
+) -> None:
+    requests = []
+    pauses = []
+    raw = b"rate limited SESSION_SENTINEL"
+
+    def handler(request):
+        requests.append(request)
+        headers = {} if retry_after is None else {"Retry-After": retry_after}
+        return httpx.Response(429, headers=headers, content=raw)
+
+    data_root = tmp_path / "data"
+    with ZyctdClient(transport=httpx.MockTransport(handler), sleeper=lambda _: None) as client:
+        result = run_collection(
+            _config(tmp_path, ("first", "second", "third")),
+            data_root,
+            2020,
+            2020,
+            None,
+            client,
+            sleeper=pauses.append,
+            run_id=RUN_ID,
+        )
+
+    assert len(requests) == expected_requests
+    assert pauses == []
+    assert result.exit_code == 1
+    assert (result.report["requested_series"], result.report["successful_series"], result.report["failed_series"]) == (3, 0, 1)
+    assert result.report["series"] == [
+        {"series_id": "first", "status": "failed", "error": "RateLimitExceeded: HTTP 429 rate limit"},
+        {"series_id": "second", "status": "skipped"},
+        {"series_id": "third", "status": "skipped"},
+    ]
+    assert result.report["requested_series"] == sum(
+        entry["status"] in ("success", "failed", "skipped") for entry in result.report["series"]
+    )
+    assert json.loads(result.report_path.read_text(encoding="utf-8")) == result.report
+    assert "SESSION_SENTINEL" not in json.dumps(result.report)
+    assert (data_root / "raw" / "2026-10-14" / RUN_ID / "first.json").read_bytes() == raw
+    assert _rows(result.csv_path) == []
+
+
+def test_access_block_aborts_batch_and_keeps_response_evidence(tmp_path: Path) -> None:
+    requests = []
+    raw = b"access denied TOKEN_SENTINEL"
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(403, content=raw)
+
+    data_root = tmp_path / "data"
+    with ZyctdClient(transport=httpx.MockTransport(handler)) as client:
+        result = run_collection(
+            _config(tmp_path, ("first", "second")),
+            data_root,
+            2020,
+            2020,
+            None,
+            client,
+            sleeper=lambda _: pytest.fail("should not pause after access block"),
+            run_id=RUN_ID,
+        )
+
+    assert len(requests) == 1
+    assert result.report["series"] == [
+        {"series_id": "first", "status": "failed", "error": "AccessBlocked: access blocked (HTTP 403)"},
+        {"series_id": "second", "status": "skipped"},
+    ]
+    assert result.report["failed_series"] == 1
+    assert (data_root / "raw" / "2026-10-14" / RUN_ID / "first.json").read_bytes() == raw
+    assert "TOKEN_SENTINEL" not in result.report_path.read_text(encoding="utf-8")
+
+
+def test_response_error_reports_missing_chart_list_without_body(tmp_path: Path) -> None:
+    payload = _response().payload
+    del payload["data"]["ChartPriceList"]
+    raw = b"response body SESSION_SENTINEL"
+    client = FakeClient({"first": FetchResult(raw_bytes=raw, payload=payload)})
+
+    result = run_collection(_config(tmp_path), tmp_path / "data", 2020, 2020, "first", client, run_id=RUN_ID)
+
+    assert result.report["series"][0]["error"] == "ResponseError: ChartPriceList must be a list"
+    assert "SESSION_SENTINEL" not in json.dumps(result.report)
+
+
+def test_identity_mismatch_reports_field_without_response_values(tmp_path: Path) -> None:
+    payload = _response().payload
+    payload["data"]["TodayPriceInfo"]["MName"] = "SESSION_SENTINEL"
+    client = FakeClient({"first": FetchResult(raw_bytes=b"SESSION_SENTINEL", payload=payload)})
+
+    result = run_collection(_config(tmp_path), tmp_path / "data", 2020, 2020, "first", client, run_id=RUN_ID)
+
+    assert result.report["series"][0]["error"] == "IdentityMismatch: herb identity mismatch"
+    assert "SESSION_SENTINEL" not in json.dumps(result.report)
+
+
+def test_unrecognized_fetch_error_message_is_omitted(tmp_path: Path) -> None:
+    client = FakeClient({"first": FetchError("Authorization: Bearer TOKEN_SENTINEL")})
+
+    result = run_collection(_config(tmp_path), tmp_path / "data", 2020, 2020, "first", client, run_id=RUN_ID)
+
+    assert result.report["series"][0]["error"] == "FetchError: details omitted"
+    assert "TOKEN_SENTINEL" not in result.report_path.read_text(encoding="utf-8")

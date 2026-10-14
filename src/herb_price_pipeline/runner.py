@@ -1,13 +1,15 @@
 """Collect configured price series into one batch of durable artifacts."""
 
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
+from .client import AccessBlocked, FetchError, RateLimitExceeded
 from .config import load_series
-from .parser import parse_price_response
+from .parser import IdentityMismatch, ResponseError, parse_price_response
 from .quality import build_quality
 from .storage import _validate_run_id, save_raw, write_prices_csv, write_report
 
@@ -21,8 +23,46 @@ class RunResult:
     report: dict
 
 
+_SAFE_FETCH_REASONS = {
+    "invalid JSON response",
+    "JSON root must be an object",
+    "network request failed after four attempts",
+}
+_SAFE_RESPONSE_REASONS = {
+    "response root must be an object",
+    "response code must equal 0",
+    "response data must be an object",
+    "TodayPriceInfo must be an object",
+    "ChartPriceList must be a list",
+}
+_SAFE_HTTP_ERROR = re.compile(r"(?:unexpected HTTP \d{3}|HTTP \d{3} after four attempts)\Z")
+
+
 def _safe_error(exc: Exception) -> str:
-    return f"{type(exc).__name__}: details omitted"
+    kind = type(exc).__name__
+    if isinstance(exc, RateLimitExceeded):
+        return f"{kind}: HTTP 429 rate limit"
+    if isinstance(exc, AccessBlocked):
+        reason = str(exc)
+        if reason == "access challenge in response":
+            return f"{kind}: access challenge in response"
+        if reason in ("access blocked (HTTP 401)", "access blocked (HTTP 403)"):
+            return f"{kind}: {reason}"
+    if isinstance(exc, FetchError):
+        reason = str(exc)
+        if reason in _SAFE_FETCH_REASONS or _SAFE_HTTP_ERROR.fullmatch(reason):
+            return f"{kind}: {reason}"
+    if isinstance(exc, IdentityMismatch):
+        reason = str(exc)
+        for field in ("herb", "market", "specification"):
+            if reason.startswith(f"{field} identity mismatch:"):
+                return f"{kind}: {field} identity mismatch"
+        return f"{kind}: identity mismatch"
+    if isinstance(exc, ResponseError):
+        reason = str(exc)
+        if reason in _SAFE_RESPONSE_REASONS:
+            return f"{kind}: {reason}"
+    return f"{kind}: details omitted"
 
 
 def _default_run_id(data_root: Path) -> str:
@@ -117,6 +157,7 @@ def run_collection(
                 }
             )
         except Exception as exc:
+            abort_batch = isinstance(exc, (RateLimitExceeded, AccessBlocked))
             raw_bytes = getattr(exc, "raw_bytes", None)
             if not raw_saved and isinstance(raw_bytes, bytes):
                 try:
@@ -124,13 +165,20 @@ def run_collection(
                 except Exception as save_exc:
                     exc = save_exc
             entries.append({"series_id": series.series_id, "status": "failed", "error": _safe_error(exc)})
+            if abort_batch:
+                entries.extend(
+                    {"series_id": later.series_id, "status": "skipped"}
+                    for later in selected[index + 1 :]
+                )
+                break
 
     successful = sum(entry["status"] == "success" for entry in entries)
+    failed = sum(entry["status"] == "failed" for entry in entries)
     report = {
         "run_id": run_id,
         "requested_series": len(selected),
         "successful_series": successful,
-        "failed_series": len(selected) - successful,
+        "failed_series": failed,
         "series": entries,
     }
     csv_path = write_prices_csv(data_root, run_id, records)
