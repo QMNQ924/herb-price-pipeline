@@ -324,3 +324,18 @@ def test_http_200_decode_failure_preserves_exact_raw_bytes(tmp_path: Path, raw: 
     assert raw_path.read_bytes() == raw
     assert hashlib.sha256(raw_path.read_bytes()).hexdigest() == hashlib.sha256(raw).hexdigest()
     assert _rows(result.csv_path) == []
+
+
+@pytest.mark.parametrize("raw", ["请登录后查看 SESSION_SENTINEL".encode(), "请输入验证码 SESSION_SENTINEL".encode()])
+def test_http_200_challenge_response_preserves_exact_raw_bytes(tmp_path: Path, raw: bytes) -> None:
+    data_root = tmp_path / "data"
+    with ZyctdClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, content=raw))) as client:
+        result = run_collection(_config(tmp_path), data_root, 2020, 2020, "first", client, run_id=RUN_ID)
+
+    raw_path = data_root / "raw" / "2026-10-14" / RUN_ID / "first.json"
+    assert result.exit_code == 1
+    assert result.report["series"][0]["error"] == "AccessBlocked: details omitted"
+    assert "SESSION_SENTINEL" not in json.dumps(result.report)
+    assert "SESSION_SENTINEL" not in result.report_path.read_text(encoding="utf-8")
+    assert raw_path.read_bytes() == raw
+    assert _rows(result.csv_path) == []

@@ -291,6 +291,17 @@ def test_http_200_decode_error_carries_raw_bytes_without_exposing_them(raw):
         assert repr(raw) not in rendered
 
 
+@pytest.mark.parametrize("raw", ["请登录 SESSION_SENTINEL".encode(), "请输入验证码 SESSION_SENTINEL".encode()])
+def test_challenge_error_carries_raw_bytes_without_exposing_them(raw):
+    with pytest.raises(AccessBlocked) as error:
+        client_for(lambda _: httpx.Response(200, content=raw)).fetch(SERIES, [2020])
+
+    assert error.value.raw_bytes == raw
+    for rendered in (str(error.value), repr(error.value), "".join(traceback.format_exception(error.value))):
+        assert "SESSION_SENTINEL" not in rendered
+        assert repr(raw) not in rendered
+
+
 @pytest.mark.parametrize("status", [201, 202, 299, 301, 302, 307])
 def test_only_http_200_can_be_parsed(status):
     attempts = []

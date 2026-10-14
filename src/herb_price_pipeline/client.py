@@ -133,7 +133,7 @@ class ZyctdClient:
             except (ValueError, UnicodeError):
                 preview = raw.decode("utf-8", errors="replace")[:1000]
                 if "登录" in preview or "验证码" in preview:
-                    raise AccessBlocked("access challenge in response") from None
+                    raise AccessBlocked("access challenge in response", raw_bytes=raw) from None
                 raise FetchError("invalid JSON response", raw_bytes=raw) from None
             if not isinstance(payload, dict):
                 raise FetchError("JSON root must be an object", raw_bytes=raw)
