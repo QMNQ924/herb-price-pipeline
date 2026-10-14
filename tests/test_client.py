@@ -1,4 +1,5 @@
 import json
+import traceback
 from decimal import Decimal
 
 import httpx
@@ -68,6 +69,25 @@ def test_injected_client_credentials_are_not_sent():
     assert "x-token" not in seen[0].headers
 
 
+def test_redirect_does_not_forward_client_cookies_or_make_second_request():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(307, headers={"Location": "https://elsewhere.example/private"})
+
+    injected = httpx.Client(
+        transport=httpx.MockTransport(handler),
+        follow_redirects=True,
+        cookies={"session": "private-cookie"},
+    )
+    with pytest.raises(FetchError, match="307"):
+        ZyctdClient(injected, sleeper=lambda _: None).fetch(SERIES, [2020])
+
+    assert len(seen) == 1
+    assert "cookie" not in seen[0].headers
+
+
 @pytest.mark.parametrize("years", [[], [True], ["2020"], [2020.0], [0], [-1], [99999]])
 def test_invalid_years_are_rejected_before_network(years):
     seen = []
@@ -104,6 +124,18 @@ def test_network_errors_retry_three_times_without_leaking_exception_text():
     assert len(attempts) == 4
     assert delays == [30, 120, 300]
     assert "secret" not in str(error.value)
+
+
+def test_network_failure_traceback_does_not_include_transport_secret():
+    secret = "SENTINEL_PRIVATE_CREDENTIAL"
+
+    def handler(request):
+        raise httpx.ConnectError(secret, request=request)
+
+    with pytest.raises(FetchError) as error:
+        client_for(handler).fetch(SERIES, [2020])
+
+    assert secret not in "".join(traceback.format_exception(error.value))
 
 
 @pytest.mark.parametrize("status, expected", [(401, AccessBlocked), (403, AccessBlocked), (404, FetchError)])

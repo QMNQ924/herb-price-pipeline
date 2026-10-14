@@ -62,10 +62,10 @@ class ZyctdClient:
             # browser-like default headers from an injected httpx.Client.
             request = httpx.Request("POST", ENDPOINT, headers=HEADERS, json=body)
             try:
-                response = self._client.send(request, auth=None)
-            except httpx.TransportError as exc:
+                response = self._client.send(request, auth=None, follow_redirects=False)
+            except httpx.TransportError:
                 if attempt == 3:
-                    raise FetchError("network request failed after four attempts") from exc
+                    raise FetchError("network request failed after four attempts") from None
                 self._sleeper(_RETRY_DELAYS[attempt])
                 continue
 
@@ -91,15 +91,17 @@ class ZyctdClient:
                 continue
             if 400 <= status <= 499:
                 raise FetchError(f"HTTP {status}")
+            if 300 <= status <= 399:
+                raise FetchError(f"unexpected HTTP {status} redirect")
 
             raw = response.content
             try:
                 payload = json.loads(raw, parse_float=Decimal)
-            except (ValueError, UnicodeError) as exc:
+            except (ValueError, UnicodeError):
                 preview = raw.decode("utf-8", errors="replace")[:1000]
                 if "登录" in preview or "验证码" in preview:
-                    raise AccessBlocked("access challenge in response") from exc
-                raise FetchError("invalid JSON response") from exc
+                    raise AccessBlocked("access challenge in response") from None
+                raise FetchError("invalid JSON response") from None
             if not isinstance(payload, dict):
                 raise FetchError("JSON root must be an object")
             return FetchResult(raw_bytes=raw, payload=payload)
