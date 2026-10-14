@@ -1,8 +1,11 @@
 import csv
+import hashlib
 import json
 import re
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Barrier, Event, Lock
 
 import pytest
 
@@ -90,7 +93,7 @@ def test_partial_failure_keeps_successful_csv_report_and_raw(tmp_path: Path) -> 
     assert result.report["series"][0]["series_id"] == "first"
     assert result.report["series"][0]["status"] == "success"
     assert result.report["series"][0]["record_count"] == 1
-    assert result.report["series"][1] == {"series_id": "second", "status": "failed", "error": "RuntimeError: network unavailable"}
+    assert result.report["series"][1] == {"series_id": "second", "status": "failed", "error": "RuntimeError: details omitted"}
     assert json.loads(result.report_path.read_text(encoding="utf-8")) == result.report
     assert [(row["series_id"], row["quote_date"]) for row in _rows(result.csv_path)] == [("first", "2020-01-01")]
     assert (tmp_path / "data" / "raw" / "2026-10-14" / RUN_ID / "first.json").read_bytes() == good.raw_bytes
@@ -175,6 +178,7 @@ def test_default_run_id_avoids_leftover_raw_from_interrupted_run(tmp_path: Path,
 
     assert result.run_id == "20261014T123456123457Z"
     assert leftover.read_bytes() == b"earlier run"
+    assert (data_root / ".runs" / RUN_ID).is_dir()
 
 
 def test_explicit_run_id_cannot_overwrite_previous_artifacts(tmp_path: Path) -> None:
@@ -189,3 +193,100 @@ def test_explicit_run_id_cannot_overwrite_previous_artifacts(tmp_path: Path) -> 
 
     assert client.calls == [("first", [2020])]
     assert first.csv_path.read_bytes() == original_csv
+
+
+def test_interrupted_run_marker_blocks_reuse_before_fetch(tmp_path: Path) -> None:
+    data_root = tmp_path / "data"
+    marker = data_root / ".runs" / RUN_ID
+    marker.mkdir(parents=True)
+    client = FakeClient({"first": _response(), "second": _response()})
+
+    with pytest.raises(FileExistsError, match="run_id"):
+        run_collection(_config(tmp_path), data_root, 2020, 2020, "first", client, run_id=RUN_ID)
+
+    assert marker.is_dir()
+    assert client.calls == []
+
+
+def test_legacy_artifact_is_reserved_and_rejected(tmp_path: Path) -> None:
+    data_root = tmp_path / "data"
+    leftover = data_root / "raw" / "2026-10-14" / RUN_ID / "first.json"
+    leftover.parent.mkdir(parents=True)
+    leftover.write_bytes(b"earlier run")
+    client = FakeClient({"first": _response(), "second": _response()})
+
+    with pytest.raises(FileExistsError, match="run_id"):
+        run_collection(_config(tmp_path), data_root, 2020, 2020, "first", client, run_id=RUN_ID)
+
+    assert (data_root / ".runs" / RUN_ID).is_dir()
+    assert leftover.read_bytes() == b"earlier run"
+    assert client.calls == []
+
+
+@pytest.mark.parametrize(
+    "message,sentinels",
+    [
+        ("failed at https://example.test/price?session=SESSION_SENTINEL", ("SESSION_SENTINEL",)),
+        ("Authorization: Bearer BEARER_SENTINEL; token=TOKEN_SENTINEL", ("BEARER_SENTINEL", "TOKEN_SENTINEL")),
+    ],
+)
+def test_failure_report_never_copies_exception_text(tmp_path: Path, message: str, sentinels: tuple[str, ...]) -> None:
+    client = FakeClient({"first": RuntimeError(message), "second": _response()})
+
+    result = run_collection(_config(tmp_path), tmp_path / "data", 2020, 2020, "first", client, run_id=RUN_ID)
+
+    assert result.report["series"][0]["error"] == "RuntimeError: details omitted"
+    for sentinel in sentinels:
+        assert sentinel not in json.dumps(result.report)
+        assert sentinel not in result.report_path.read_text(encoding="utf-8")
+
+
+def test_concurrent_same_run_id_allows_one_writer_and_preserves_raw_hash(tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    data_root = tmp_path / "data"
+    start = Barrier(3)
+    release_first_fetch = Event()
+    first_fetch_started = Event()
+    lock = Lock()
+    response = _response()
+
+    class RacingClient:
+        calls = 0
+
+        def fetch(self, series, years):
+            with lock:
+                self.calls += 1
+                call_number = self.calls
+            if call_number == 1:
+                first_fetch_started.set()
+                assert release_first_fetch.wait(5)
+            return response
+
+    client = RacingClient()
+
+    def collect():
+        start.wait(5)
+        return run_collection(config, data_root, 2020, 2020, "first", client, run_id=RUN_ID)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(collect) for _ in range(2)]
+        start.wait(5)
+        try:
+            assert first_fetch_started.wait(5)
+            done, _ = wait(futures, timeout=5, return_when=FIRST_COMPLETED)
+            assert len(done) == 1
+        finally:
+            release_first_fetch.set()
+        outcomes = []
+        for future in futures:
+            try:
+                outcomes.append(future.result(timeout=5))
+            except FileExistsError as exc:
+                outcomes.append(exc)
+
+    assert len([item for item in outcomes if isinstance(item, FileExistsError)]) == 1
+    winner = next(item for item in outcomes if not isinstance(item, FileExistsError))
+    assert client.calls == 1
+    raw_path = data_root / "raw" / "2026-10-14" / RUN_ID / "first.json"
+    assert raw_path.read_bytes() == response.raw_bytes
+    assert _rows(winner.csv_path)[0]["raw_sha256"] == hashlib.sha256(response.raw_bytes).hexdigest()

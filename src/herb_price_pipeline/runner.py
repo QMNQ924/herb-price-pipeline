@@ -1,6 +1,5 @@
 """Collect configured price series into one batch of durable artifacts."""
 
-import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -22,22 +21,15 @@ class RunResult:
     report: dict
 
 
-_SENSITIVE_DETAILS = re.compile(
-    r"(?i)(authorization|cookie|password|secret|token|api[_-]?key|request headers?|<html|\{.*[\"'].*:)")
-
-
 def _safe_error(exc: Exception) -> str:
-    message = str(exc).splitlines()[0].strip() if str(exc) else ""
-    if _SENSITIVE_DETAILS.search(message):
-        message = "details omitted"
-    return f"{type(exc).__name__}: {message[:200]}" if message else type(exc).__name__
+    return f"{type(exc).__name__}: details omitted"
 
 
 def _default_run_id(data_root: Path) -> str:
     instant = datetime.now(timezone.utc)
     while True:
         run_id = instant.strftime("%Y%m%dT%H%M%S%fZ")
-        if not _run_artifacts_exist(data_root, run_id):
+        if _try_reserve_run_id(data_root, run_id):
             return run_id
         instant += timedelta(microseconds=1)
 
@@ -52,6 +44,17 @@ def _run_artifacts_exist(data_root: Path, run_id: str) -> bool:
             data_root / "reports" / run_id,
         )
     )
+
+
+def _try_reserve_run_id(data_root: Path, run_id: str) -> bool:
+    marker_root = data_root / ".runs"
+    marker_root.mkdir(parents=True, exist_ok=True)
+    try:
+        (marker_root / run_id).mkdir()
+    except FileExistsError:
+        return False
+    # The marker stays even when a previous, unmarked run left artifacts behind.
+    return not _run_artifacts_exist(data_root, run_id)
 
 
 def run_collection(
@@ -74,10 +77,12 @@ def run_collection(
         if not selected:
             raise ValueError(f"unknown series_id: {series_id}")
 
-    run_id = run_id if run_id is not None else _default_run_id(data_root)
-    _validate_run_id(run_id)
-    if _run_artifacts_exist(data_root, run_id):
-        raise FileExistsError(f"run_id already has artifacts: {run_id}")
+    if run_id is None:
+        run_id = _default_run_id(data_root)
+    else:
+        _validate_run_id(run_id)
+        if not _try_reserve_run_id(data_root, run_id):
+            raise FileExistsError(f"run_id already reserved or has artifacts: {run_id}")
     records = []
     entries = []
     years = list(range(start_year, end_year + 1))
