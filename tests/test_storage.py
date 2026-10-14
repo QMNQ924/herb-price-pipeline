@@ -5,7 +5,10 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from herb_price_pipeline.models import PriceRecord
+from herb_price_pipeline import storage
 from herb_price_pipeline.storage import CSV_FIELDS, save_raw, write_prices_csv, write_report
 
 
@@ -95,3 +98,44 @@ def test_atomic_replacement_leaves_no_temp_files(tmp_path: Path) -> None:
     assert _atomic_write(target, b"new") == target
     assert target.read_bytes() == b"new"
     assert list(target.parent.iterdir()) == [target]
+
+
+@pytest.mark.parametrize("series_id", ["../escaped", "/absolute", "C:\\escape", "SeriesA", "con"])
+def test_save_raw_rejects_unsafe_series_id_without_escape(tmp_path: Path, series_id: str) -> None:
+    with pytest.raises(ValueError, match="series_id"):
+        save_raw(tmp_path, "20261014T123456Z", series_id, b"data")
+
+    assert not (tmp_path.parent / "escaped.json").exists()
+    assert not (tmp_path / "raw").exists()
+
+
+@pytest.mark.parametrize("run_id", ["../outside", "20261014", "20261014T12345Z", "20261014T123456z"])
+@pytest.mark.parametrize("writer", ["raw", "csv", "report"])
+def test_writers_reject_invalid_run_id_without_escape(tmp_path: Path, run_id: str, writer: str) -> None:
+    with pytest.raises(ValueError, match="run_id"):
+        if writer == "raw":
+            save_raw(tmp_path, run_id, "danggui_01", b"data")
+        elif writer == "csv":
+            write_prices_csv(tmp_path, run_id, [])
+        else:
+            write_report(tmp_path, run_id, {})
+
+    assert not (tmp_path.parent / "outside").exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_atomic_write_failure_preserves_destination_and_cleans_temp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "artifact.bin"
+    target.write_bytes(b"old")
+
+    def fail_replace(source: Path, destination: Path) -> None:
+        raise PermissionError("destination is busy")
+
+    monkeypatch.setattr(storage.os, "replace", fail_replace)
+    with pytest.raises(PermissionError, match="destination is busy"):
+        storage._atomic_write(target, b"new")
+
+    assert target.read_bytes() == b"old"
+    assert list(tmp_path.iterdir()) == [target]

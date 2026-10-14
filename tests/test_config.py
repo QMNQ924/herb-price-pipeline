@@ -47,6 +47,12 @@ def test_load_series_rejects_duplicate_series_id(tmp_path: Path) -> None:
         load_series(_write_config(tmp_path, [_valid_series(), _valid_series()]))
 
 
+@pytest.mark.parametrize("series_id", ["../escaped", "/absolute", "C:\\escape", "SeriesA", "con", "con.data", "s1.", "s1 "])
+def test_load_series_rejects_unsafe_series_id(tmp_path: Path, series_id: str) -> None:
+    with pytest.raises(ConfigError, match="series_id"):
+        load_series(_write_config(tmp_path, [_valid_series(series_id)]))
+
+
 def test_load_series_rejects_missing_m_id(tmp_path: Path) -> None:
     series = _valid_series()
     del series["request"]["mId"]
@@ -56,7 +62,7 @@ def test_load_series_rejects_missing_m_id(tmp_path: Path) -> None:
 
 
 def test_load_series_normalizes_names_before_duplicate_check(tmp_path: Path) -> None:
-    padded = _valid_series(" s1 ")
+    padded = _valid_series("s1")
     padded.update(herb=" 党参 ", market=" 亳州药市 ", origin=" 甘肃 ", specification=" 中条 ")
     loaded = load_series(_write_config(tmp_path, [padded]))
 

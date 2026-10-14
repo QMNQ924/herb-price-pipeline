@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +27,24 @@ CSV_FIELDS = [
     "raw_sha256",
 ]
 
+_SERIES_ID_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*\Z")
+_RUN_ID_PATTERN = re.compile(r"\d{8}T\d{6}(?:\d{6})?Z\Z")
+_WINDOWS_RESERVED_NAMES = {"con", "prn", "aux", "nul"} | {
+    f"{prefix}{number}" for prefix in ("com", "lpt") for number in range(1, 10)
+}
+
+
+def _validate_series_id(series_id: str) -> None:
+    if not _SERIES_ID_PATTERN.fullmatch(series_id):
+        raise ValueError("series_id must be a safe lowercase filesystem component")
+    if series_id.split(".", 1)[0] in _WINDOWS_RESERVED_NAMES:
+        raise ValueError("series_id must not be a Windows reserved name")
+
+
+def _validate_run_id(run_id: str) -> None:
+    if not _RUN_ID_PATTERN.fullmatch(run_id):
+        raise ValueError("run_id must match YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSSffffffZ")
+
 
 def _atomic_write(path: Path, data: bytes) -> Path:
     path = Path(path)
@@ -47,6 +66,8 @@ def _atomic_write(path: Path, data: bytes) -> Path:
 def save_raw(
     data_root: Path, run_id: str, series_id: str, raw_bytes: bytes
 ) -> tuple[Path, str]:
+    _validate_run_id(run_id)
+    _validate_series_id(series_id)
     run_date = datetime.strptime(run_id[:8], "%Y%m%d").date().isoformat()
     path = Path(data_root) / "raw" / run_date / run_id / f"{series_id}.json"
     _atomic_write(path, raw_bytes)
@@ -54,6 +75,7 @@ def save_raw(
 
 
 def write_prices_csv(data_root: Path, run_id: str, records: list[PriceRecord]) -> Path:
+    _validate_run_id(run_id)
     path = Path(data_root) / "processed" / run_id / "prices.csv"
     text = io.StringIO(newline="")
     writer = csv.DictWriter(text, fieldnames=CSV_FIELDS, lineterminator="\n")
@@ -74,6 +96,7 @@ def write_prices_csv(data_root: Path, run_id: str, records: list[PriceRecord]) -
 
 
 def write_report(data_root: Path, run_id: str, report: dict) -> Path:
+    _validate_run_id(run_id)
     path = Path(data_root) / "reports" / run_id / "quality.json"
     data = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
     _atomic_write(path, data)

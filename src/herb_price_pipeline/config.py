@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -7,6 +8,21 @@ from .models import RequestIds, SeriesConfig
 
 class ConfigError(ValueError):
     """Raised when a series configuration is missing or invalid."""
+
+
+_SERIES_ID_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*\Z")
+_WINDOWS_RESERVED_NAMES = {"con", "prn", "aux", "nul"} | {
+    f"{prefix}{number}" for prefix in ("com", "lpt") for number in range(1, 10)
+}
+
+
+def _validate_series_id(value: str, context: str) -> str:
+    if not _SERIES_ID_PATTERN.fullmatch(value):
+        raise ConfigError(f"{context}.series_id must be a safe lowercase filesystem component")
+    basename = value.split(".", 1)[0]
+    if basename in _WINDOWS_RESERVED_NAMES:
+        raise ConfigError(f"{context}.series_id must not be a Windows reserved name")
+    return value
 
 
 def _required_text(item: dict[str, Any], key: str, context: str) -> str:
@@ -36,7 +52,11 @@ def load_series(path: Path) -> list[SeriesConfig]:
         if not isinstance(item, dict):
             raise ConfigError(f"{context} must be an object")
 
+        raw_series_id = item.get("series_id")
         series_id = _required_text(item, "series_id", context)
+        if raw_series_id != series_id:
+            raise ConfigError(f"{context}.series_id must not have surrounding whitespace")
+        _validate_series_id(series_id, context)
         if series_id in seen_ids:
             raise ConfigError(f"duplicate series_id: {series_id}")
         seen_ids.add(series_id)
