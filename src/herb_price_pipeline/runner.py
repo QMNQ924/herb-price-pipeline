@@ -157,7 +157,7 @@ def run_collection(
                 }
             )
         except Exception as exc:
-            abort_batch = isinstance(exc, (RateLimitExceeded, AccessBlocked))
+            abort_batch = isinstance(exc, RateLimitExceeded)
             raw_bytes = getattr(exc, "raw_bytes", None)
             if not raw_saved and isinstance(raw_bytes, bytes):
                 try:
@@ -174,11 +174,13 @@ def run_collection(
 
     successful = sum(entry["status"] == "success" for entry in entries)
     failed = sum(entry["status"] == "failed" for entry in entries)
+    skipped = sum(entry["status"] == "skipped" for entry in entries)
     report = {
         "run_id": run_id,
         "requested_series": len(selected),
         "successful_series": successful,
         "failed_series": failed,
+        "skipped_series": skipped,
         "series": entries,
     }
     csv_path = write_prices_csv(data_root, run_id, records)

@@ -88,10 +88,11 @@ def test_partial_failure_keeps_successful_csv_report_and_raw(tmp_path: Path) -> 
 
     assert result.exit_code == 1
     assert client.calls == [("first", [2020, 2021]), ("second", [2020, 2021])]
-    assert list(result.report) == ["run_id", "requested_series", "successful_series", "failed_series", "series"]
+    assert list(result.report) == ["run_id", "requested_series", "successful_series", "failed_series", "skipped_series", "series"]
     assert result.report["requested_series"] == 2
     assert result.report["successful_series"] == 1
     assert result.report["failed_series"] == 1
+    assert result.report["skipped_series"] == 0
     assert result.report["series"][0]["series_id"] == "first"
     assert result.report["series"][0]["status"] == "success"
     assert result.report["series"][0]["record_count"] == 1
@@ -372,14 +373,19 @@ def test_rate_limit_aborts_batch_and_marks_later_series_skipped(
     assert len(requests) == expected_requests
     assert pauses == []
     assert result.exit_code == 1
-    assert (result.report["requested_series"], result.report["successful_series"], result.report["failed_series"]) == (3, 0, 1)
+    assert (
+        result.report["requested_series"],
+        result.report["successful_series"],
+        result.report["failed_series"],
+        result.report["skipped_series"],
+    ) == (3, 0, 1, 2)
     assert result.report["series"] == [
         {"series_id": "first", "status": "failed", "error": "RateLimitExceeded: HTTP 429 rate limit"},
         {"series_id": "second", "status": "skipped"},
         {"series_id": "third", "status": "skipped"},
     ]
     assert result.report["requested_series"] == sum(
-        entry["status"] in ("success", "failed", "skipped") for entry in result.report["series"]
+        result.report[key] for key in ("successful_series", "failed_series", "skipped_series")
     )
     assert json.loads(result.report_path.read_text(encoding="utf-8")) == result.report
     assert "SESSION_SENTINEL" not in json.dumps(result.report)
@@ -387,13 +393,16 @@ def test_rate_limit_aborts_batch_and_marks_later_series_skipped(
     assert _rows(result.csv_path) == []
 
 
-def test_access_block_aborts_batch_and_keeps_response_evidence(tmp_path: Path) -> None:
+def test_access_block_continues_after_pause_and_keeps_response_evidence(tmp_path: Path) -> None:
     requests = []
+    pauses = []
     raw = b"access denied TOKEN_SENTINEL"
 
     def handler(request):
         requests.append(request)
-        return httpx.Response(403, content=raw)
+        if len(requests) == 1:
+            return httpx.Response(403, content=raw)
+        return httpx.Response(200, content=_response().raw_bytes)
 
     data_root = tmp_path / "data"
     with ZyctdClient(transport=httpx.MockTransport(handler)) as client:
@@ -404,18 +413,23 @@ def test_access_block_aborts_batch_and_keeps_response_evidence(tmp_path: Path) -
             2020,
             None,
             client,
-            sleeper=lambda _: pytest.fail("should not pause after access block"),
+            sleeper=pauses.append,
             run_id=RUN_ID,
         )
 
-    assert len(requests) == 1
-    assert result.report["series"] == [
-        {"series_id": "first", "status": "failed", "error": "AccessBlocked: access blocked (HTTP 403)"},
-        {"series_id": "second", "status": "skipped"},
-    ]
+    assert len(requests) == 2
+    assert pauses == [3]
+    assert result.report["series"][0] == {
+        "series_id": "first", "status": "failed", "error": "AccessBlocked: access blocked (HTTP 403)"
+    }
+    assert result.report["series"][1]["series_id"] == "second"
+    assert result.report["series"][1]["status"] == "success"
     assert result.report["failed_series"] == 1
+    assert result.report["successful_series"] == 1
+    assert result.report["skipped_series"] == 0
     assert (data_root / "raw" / "2026-10-14" / RUN_ID / "first.json").read_bytes() == raw
     assert "TOKEN_SENTINEL" not in result.report_path.read_text(encoding="utf-8")
+    assert [row["series_id"] for row in _rows(result.csv_path)] == ["second"]
 
 
 def test_response_error_reports_missing_chart_list_without_body(tmp_path: Path) -> None:
