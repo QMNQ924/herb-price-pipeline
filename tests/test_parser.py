@@ -5,14 +5,25 @@ from pathlib import Path
 
 import pytest
 
-from herb_price_pipeline.config import load_series
+from herb_price_pipeline.models import RequestIds, SeriesConfig
 from herb_price_pipeline.parser import IdentityMismatch, ResponseError, parse_price_response
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "get_spec_price_sample.json"
-SERIES = next(
-    item for item in load_series(Path(__file__).parents[1] / "config" / "series.json")
-    if item.series_id.endswith("xiaotiao")
+SERIES = SeriesConfig(
+    series_id="zyctd-dangshen-hehuachi-gansu-xiaotiao",
+    herb="党参",
+    market="荷花池药市",
+    origin="甘肃",
+    specification="小条",
+    unit=None,
+    request=RequestIds(
+        tcm_id="132",
+        product_id=7,
+        area_id=510199,
+        m_id=15101990001320200,
+        mbs_id=13202,
+    ),
 )
 FETCHED_AT = datetime(2026, 10, 14, tzinfo=timezone.utc)
 RAW_PATH = Path("raw/response.json")
@@ -70,7 +81,7 @@ def test_duplicate_and_conflicting_dates_are_counted_and_conflicts_removed() -> 
     result = _parse(payload)
 
     assert [row.quote_date for row in result.records] == [date(2020, 1, 1), date(2020, 1, 4)]
-    assert result.duplicate_count == 1
+    assert result.duplicate_count == 2
     assert result.conflict_count == 1
 
 
@@ -144,3 +155,17 @@ def test_boolean_response_code_is_not_accepted_as_zero() -> None:
 
     with pytest.raises(ResponseError, match="code"):
         _parse(payload)
+
+
+@pytest.mark.parametrize("prices", [["39.0", "39.0", "41.0"], ["39.0", "41.0", "39.0"]])
+def test_duplicate_count_is_order_invariant_for_conflicted_date(prices: list[str]) -> None:
+    payload = _payload()
+    payload["data"]["ChartPriceList"] = [
+        {"CreateDate": "2020-01-02", "Price": price} for price in prices
+    ]
+
+    result = _parse(payload)
+
+    assert result.records == ()
+    assert result.duplicate_count == 1
+    assert result.conflict_count == 1

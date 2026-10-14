@@ -55,9 +55,7 @@ def parse_price_response(
     if not isinstance(rows, list):
         raise ResponseError("ChartPriceList must be a list")
 
-    prices: dict[date, Decimal] = {}
-    conflicted: set[date] = set()
-    duplicate_count = 0
+    observations: dict[date, dict[Decimal, int]] = {}
     isolated_count = 0
 
     for row in rows:
@@ -81,16 +79,24 @@ def parse_price_response(
             isolated_count += 1
             continue
 
-        if quote_date in conflicted:
-            continue
-        if quote_date not in prices:
-            prices[quote_date] = price
-        elif prices[quote_date] == price:
-            duplicate_count += 1
-        else:
-            conflicted.add(quote_date)
-            del prices[quote_date]
+        date_prices = observations.setdefault(quote_date, {})
+        date_prices[price] = date_prices.get(price, 0) + 1
 
+    duplicate_count = sum(
+        count - 1
+        for date_prices in observations.values()
+        for count in date_prices.values()
+    )
+    conflicted = {
+        quote_date
+        for quote_date, date_prices in observations.items()
+        if len(date_prices) > 1
+    }
+    normalized_prices = [
+        (quote_date, next(iter(date_prices)))
+        for quote_date, date_prices in observations.items()
+        if quote_date not in conflicted
+    ]
     unit = series.unit or ""
     records = tuple(
         PriceRecord(
@@ -101,14 +107,14 @@ def parse_price_response(
             origin=series.origin,
             specification=series.specification,
             quote_date=quote_date,
-            price=prices[quote_date],
+            price=price,
             unit=unit,
             unit_status="known" if series.unit else "unknown",
             fetched_at=fetched_at,
             raw_path=raw_path,
             raw_sha256=raw_sha256,
         )
-        for quote_date in sorted(prices)
+        for quote_date, price in sorted(normalized_prices)
     )
     return ParseResult(
         records=records,
