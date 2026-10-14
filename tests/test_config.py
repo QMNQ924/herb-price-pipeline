@@ -1,0 +1,55 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from herb_price_pipeline.config import ConfigError, load_series
+
+
+def _write_config(tmp_path: Path, series: list[dict]) -> Path:
+    path = tmp_path / "series.json"
+    path.write_text(json.dumps({"series": series}), encoding="utf-8")
+    return path
+
+
+def _valid_series(series_id: str = "zyctd-dangshen-bozhou-gansu-zhongtiao") -> dict:
+    return {
+        "series_id": series_id,
+        "herb": "党参",
+        "market": "亳州药市",
+        "origin": "甘肃",
+        "specification": "中条",
+        "unit": None,
+        "request": {
+            "tcmId": "132",
+            "productId": 7,
+            "areaId": 341699,
+            "mId": 13416990001320100,
+            "mbsId": 13201,
+        },
+    }
+
+
+def test_load_series_maps_request_keys_to_request_ids(tmp_path: Path) -> None:
+    series = load_series(_write_config(tmp_path, [_valid_series()]))
+
+    assert len(series) == 1
+    assert series[0].series_id == "zyctd-dangshen-bozhou-gansu-zhongtiao"
+    assert series[0].request.tcm_id == "132"
+    assert series[0].request.product_id == 7
+    assert series[0].request.area_id == 341699
+    assert series[0].request.m_id == 13416990001320100
+    assert series[0].request.mbs_id == 13201
+
+
+def test_load_series_rejects_duplicate_series_id(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="duplicate.*series_id"):
+        load_series(_write_config(tmp_path, [_valid_series(), _valid_series()]))
+
+
+def test_load_series_rejects_missing_m_id(tmp_path: Path) -> None:
+    series = _valid_series()
+    del series["request"]["mId"]
+
+    with pytest.raises(ConfigError, match="mId"):
+        load_series(_write_config(tmp_path, [series]))
