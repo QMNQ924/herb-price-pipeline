@@ -60,3 +60,64 @@ data/
 ## 增加序列
 
 先从公开页面或响应核实目标序列的品种、市场、产地、规格，以及 `tcmId`、`productId`、`areaId`、`mId`、`mbsId` 的准确对应关系，再在 `config/series.json` 的 `series` 数组添加一项。`series_id` 应唯一且使用适合文件名的小写字母、数字及分隔符。`herb`、`market`、`origin`、`specification` 必须与来源响应中的身份信息一致，否则该序列会在校验时失败。仅在确认来源单位后填写 `unit`；未知时保持 `null`。保存配置后可先用 `--series-id` 对新增序列进行单条试采，并检查原始响应、CSV 和质量报告。
+
+## MySQL 数据库与 Docker 部署
+
+数据库采用 MySQL 8.4 LTS，面向 30–50 种药材共用一套规范化表结构。价格事实表按“价格序列 + 日期”唯一，重复导入不会增加记录；来源修订会写入 `price_revision`。当前单位未知的数据只保存来源价格，`normalized_price` 和 `normalized_unit` 保持空值。
+
+首次部署先复制环境模板，并将两个示例密码替换为不同的长随机密码：
+
+```bash
+cp .env.example .env
+chmod 600 .env
+docker compose --env-file .env config --quiet
+docker compose up -d mysql
+docker compose ps
+```
+
+MySQL 宿主机端口仅绑定 `127.0.0.1:3306`，不要在阿里云安全组开放 3306。安全组只需按实际需要允许受限来源的 SSH，以及后续网站使用的 80/443。服务器应配置约 2 GiB Swap 作为峰值保护；Swap 不能替代日常内存容量。
+
+安装项目及执行迁移：
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[dev]'
+set -a
+. ./.env
+set +a
+.venv/bin/python -m alembic upgrade head
+```
+
+导入已验证的党参批次并检查数据库：
+
+```bash
+.venv/bin/herb-db import-run \
+  --config config/series.json \
+  --csv data/processed/20261014T104104891034Z/prices.csv \
+  --report data/reports/20261014T104104891034Z/quality.json \
+  --project-root .
+.venv/bin/herb-db verify
+```
+
+验收数据量应为 8 条价格序列、19,239 条当前价格、8 个原始证据文件、8 条质量记录和 0 条初始修订记录。再次执行同一导入命令时，新增记录数和修订记录数都应为 0。
+
+手工创建一致性压缩备份：
+
+```bash
+bash scripts/backup_mysql.sh
+gzip -t backups/mysql/*.sql.gz
+```
+
+可在 `crontab -e` 中安排每日备份，例如每天 03:20 执行：
+
+```cron
+20 3 * * * cd /opt/herb-price-pipeline && /usr/bin/bash scripts/backup_mysql.sh >> /var/log/herb-mysql-backup.log 2>&1
+```
+
+恢复操作会覆盖当前数据库内容，脚本要求显式提供数据库名确认：
+
+```bash
+CONFIRM_RESTORE=herb_market bash scripts/restore_mysql.sh backups/mysql/<backup>.sql.gz
+```
+
+服务器同一块云盘上的备份不能替代异地备份。至少每周把 `backups/mysql/`、`data/raw/`、质量报告和关键模型文件复制到 OSS 或另一台独立设备，并定期在临时数据库执行恢复演练。
