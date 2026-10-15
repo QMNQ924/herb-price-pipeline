@@ -1,0 +1,38 @@
+{
+  "period": {
+    "start_year": 2020,
+    "end_year": 2026
+  },
+  "runs": {
+    "黄芪": {
+      "config": "config/herbs/huangqi.json",
+      "run_id": "20261015T072242518032Z",
+      "series_count": 4,
+      "record_count": 9916
+    },
+    "当归": {
+      "config": "config/herbs/danggui.json",
+      "run_id": "20261015T072412829149Z",
+      "series_count": 7,
+      "record_count": 13337
+    },
+    "甘草": {
+      "config": "config/herbs/gancao.json",
+      "run_id": "20261015T072446923258Z",
+      "series_count": 7,
+      "record_count": 13321
+    },
+    "白术": {
+      "config": "config/herbs/baizhu.json",
+      "run_id": "20261015T072522098903Z",
+      "series_count": 7,
+      "record_count": 17353
+    },
+    "茯苓": {
+      "config": "config/herbs/fuling.json",
+      "run_id": "20261015T072605547209Z",
+      "series_count": 5,
+      "record_count": 12395
+    }
+  }
+}
