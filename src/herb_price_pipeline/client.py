@@ -18,7 +18,6 @@ HEADERS = {
     "Content-Type": "application/json",
     "plat_id": "1001",
     "X-Requested-With": "XMLHttpRequest",
-    "Referer": "https://www.zyctd.com/data/price.html?id=132&type=1",
 }
 _RETRY_DELAYS = (30, 120, 300)
 MAX_RETRY_AFTER_SECONDS = 300
@@ -92,6 +91,14 @@ class ZyctdClient:
             raise ValueError("years must be nonempty integers between 1900 and 2100")
 
         ids = series.request
+        request_headers = {
+            **HEADERS,
+            "Referer": str(
+                httpx.URL("https://www.zyctd.com/data/price.html").copy_with(
+                    params={"id": ids.tcm_id, "type": "1"}
+                )
+            ),
+        }
         body = {
             "init": 0,
             "tcmId": ids.tcm_id,
@@ -105,7 +112,7 @@ class ZyctdClient:
 
         for attempt in range(4):
             # A standalone Request avoids client-wide default headers.
-            request = httpx.Request("POST", ENDPOINT, headers=HEADERS, json=body)
+            request = httpx.Request("POST", ENDPOINT, headers=request_headers, json=body)
             try:
                 response = self._client.send(request, auth=None, follow_redirects=False)
             except httpx.TransportError:

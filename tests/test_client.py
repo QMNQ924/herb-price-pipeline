@@ -80,6 +80,27 @@ def test_request_body_headers_and_exact_raw_decimal_response():
     assert result.payload["data"]["price"] == Decimal("39.125")
 
 
+def test_referer_uses_the_requested_herb_tcm_id():
+    seen = []
+    series = SeriesConfig(
+        series_id="test-herb",
+        herb="测试药材",
+        market="测试市场",
+        origin=None,
+        specification="统货",
+        unit=None,
+        request=RequestIds(tcm_id="999", product_id=7, area_id=510199, m_id=1, mbs_id=2),
+    )
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={})
+
+    client_for(handler).fetch(series, [2026])
+
+    assert seen[0].headers["Referer"] == "https://www.zyctd.com/data/price.html?id=999&type=1"
+
+
 def test_external_client_and_hooks_cannot_be_injected():
     hooked = []
     injected = httpx.Client(
