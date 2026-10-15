@@ -43,18 +43,35 @@ python -m venv .venv
 python -m herb_price_pipeline.cli collect --config config/series.json --start-year 2020 --end-year 2026
 ```
 
-五种新药材分别执行以下命令，每个命令仅采集对应药材：
+五种新药材分别执行以下命令，每个命令仅采集对应药材。一次只复制执行一条；确认本批 exit code 为 `0`、质量报告无失败后，再执行下一条。
+
+黄芪：
 
 ```powershell
-# 黄芪
 python -m herb_price_pipeline.cli collect --config config/herbs/huangqi.json --start-year 2020 --end-year 2026
-# 当归
+```
+
+当归：
+
+```powershell
 python -m herb_price_pipeline.cli collect --config config/herbs/danggui.json --start-year 2020 --end-year 2026
-# 甘草
+```
+
+甘草：
+
+```powershell
 python -m herb_price_pipeline.cli collect --config config/herbs/gancao.json --start-year 2020 --end-year 2026
-# 白术
+```
+
+白术：
+
+```powershell
 python -m herb_price_pipeline.cli collect --config config/herbs/baizhu.json --start-year 2020 --end-year 2026
-# 茯苓
+```
+
+茯苓：
+
+```powershell
 python -m herb_price_pipeline.cli collect --config config/herbs/fuling.json --start-year 2020 --end-year 2026
 ```
 
@@ -183,7 +200,7 @@ docker compose run --rm app herb-db import-run \
 docker compose run --rm app herb-db verify
 ```
 
-每个批次都应重复导入一次，第二次结果应为 `inserted=0`、`revised=0`。在上述党参基线上加入五药材的 30 条系列、66,322 条记录后，预计总量为 6 herbs、38 series、85,561 observations，且无意外 revisions；最终以随后在服务器执行的 SQL 核验结果为准，不能仅凭本地 ledger 判定服务器导入完成。
+每个批次都应重复导入一次，第二次结果应为 `inserted_observations=0`、`revised_observations=0`。在上述党参基线上加入五药材的 30 条系列、66,322 条记录后，预计总量为 6 herbs、38 series、85,561 observations，且无意外 revisions；最终以随后在服务器执行的 SQL 核验结果为准，不能仅凭本地 ledger 判定服务器导入完成。
 
 手工创建一致性压缩备份：
 
