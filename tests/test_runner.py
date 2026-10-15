@@ -469,7 +469,7 @@ def test_rate_limit_aborts_batch_and_marks_later_series_skipped(
     assert _rows(result.csv_path) == []
 
 
-def test_access_block_continues_after_pause_and_keeps_response_evidence(tmp_path: Path) -> None:
+def test_access_block_aborts_batch_and_keeps_response_evidence(tmp_path: Path) -> None:
     requests = []
     pauses = []
     raw = b"access denied TOKEN_SENTINEL"
@@ -493,19 +493,23 @@ def test_access_block_continues_after_pause_and_keeps_response_evidence(tmp_path
             run_id=RUN_ID,
         )
 
-    assert len(requests) == 2
-    assert pauses == [3]
+    assert len(requests) == 1
+    assert pauses == []
+    assert result.exit_code == 1
     assert result.report["series"][0] == {
         "series_id": "first", "status": "failed", "error": "AccessBlocked: access blocked (HTTP 403)"
     }
-    assert result.report["series"][1]["series_id"] == "second"
-    assert result.report["series"][1]["status"] == "success"
-    assert result.report["failed_series"] == 1
-    assert result.report["successful_series"] == 1
-    assert result.report["skipped_series"] == 0
+    assert result.report["series"][1] == {"series_id": "second", "status": "skipped"}
+    assert (
+        result.report["requested_series"],
+        result.report["successful_series"],
+        result.report["failed_series"],
+        result.report["skipped_series"],
+    ) == (2, 0, 1, 1)
     assert (data_root / "raw" / "2026-10-14" / RUN_ID / "first.json").read_bytes() == raw
+    assert "TOKEN_SENTINEL" not in json.dumps(result.report)
     assert "TOKEN_SENTINEL" not in result.report_path.read_text(encoding="utf-8")
-    assert [row["series_id"] for row in _rows(result.csv_path)] == ["second"]
+    assert _rows(result.csv_path) == []
 
 
 def test_response_error_reports_missing_chart_list_without_body(tmp_path: Path) -> None:

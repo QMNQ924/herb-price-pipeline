@@ -158,7 +158,7 @@ def run_collection(
                 }
             )
         except Exception as exc:
-            abort_batch = isinstance(exc, RateLimitExceeded)
+            abort_batch = isinstance(exc, (RateLimitExceeded, AccessBlocked))
             raw_bytes = getattr(exc, "raw_bytes", None)
             if not raw_saved and isinstance(raw_bytes, bytes):
                 try:
