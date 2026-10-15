@@ -47,7 +47,7 @@ This is deployment phase 1. It delivers the database and data-loading foundation
 - Create: `src/herb_price_pipeline/database/settings.py`
 - Test: `tests/test_db_settings.py`
 
-- [ ] **Step 1: Write failing settings tests**
+- [x] **Step 1: Write failing settings tests**
 
 Create `tests/test_db_settings.py` with tests that clear database variables, require non-empty passwords, reject a root application user, and build a URL whose password is URL-encoded:
 
@@ -93,13 +93,13 @@ def test_database_url_encodes_credentials(monkeypatch):
     )
 ```
 
-- [ ] **Step 2: Run the tests and verify RED**
+- [x] **Step 2: Run the tests and verify RED**
 
 Run: `python -m pytest tests/test_db_settings.py -v`
 
 Expected: collection fails because `herb_price_pipeline.database.settings` does not exist.
 
-- [ ] **Step 3: Add runtime dependencies**
+- [x] **Step 3: Add runtime dependencies**
 
 Add these project dependencies in `pyproject.toml`:
 
@@ -112,11 +112,11 @@ dependencies = [
 ]
 ```
 
-- [ ] **Step 4: Implement `DatabaseSettings`**
+- [x] **Step 4: Implement `DatabaseSettings`**
 
 Create an immutable dataclass that reads `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, and `MYSQL_PASSWORD`, validates identifiers with `[A-Za-z0-9_]+`, rejects user `root`, validates port `1..65535`, and returns `sqlalchemy.URL.create("mysql+pymysql", username=user, password=password, host=host, port=port, database=database, query={"charset": "utf8mb4"})`.
 
-- [ ] **Step 5: Add a safe environment template**
+- [x] **Step 5: Add a safe environment template**
 
 Create `.env.example` containing non-secret values and explicit replacement markers:
 
@@ -130,7 +130,7 @@ MYSQL_ROOT_PASSWORD=replace-with-a-different-long-random-password
 TZ=Asia/Shanghai
 ```
 
-- [ ] **Step 6: Verify GREEN and commit**
+- [x] **Step 6: Verify GREEN and commit**
 
 Run: `python -m pytest tests/test_db_settings.py -v`
 
@@ -150,7 +150,7 @@ git commit -m "feat: add validated database settings"
 - Create: `src/herb_price_pipeline/database/session.py`
 - Test: `tests/test_db_models.py`
 
-- [ ] **Step 1: Write failing schema tests**
+- [x] **Step 1: Write failing schema tests**
 
 Create SQLite-backed tests that call `Base.metadata.create_all`, assert the eleven core tables exist, insert one observation, and verify these integrity errors:
 
@@ -177,13 +177,13 @@ def test_observation_is_unique_per_series_and_date(session, seeded_series):
 
 Also test unique `series_code`, unique `(herb_id, name)` specifications, unique `(run_id, series_id)` raw artifacts and quality rows, positive prices, and valid status check constraints.
 
-- [ ] **Step 2: Run schema tests and verify RED**
+- [x] **Step 2: Run schema tests and verify RED**
 
 Run: `python -m pytest tests/test_db_models.py -v`
 
 Expected: collection fails because the database models do not exist.
 
-- [ ] **Step 3: Implement the model layer**
+- [x] **Step 3: Implement the model layer**
 
 Implement `DeclarativeBase` models matching the approved design. Use `BIGINT` primary keys with an `Integer` SQLite variant, `Numeric(12, 4)` prices, `Date` quote dates, `DateTime(timezone=True)` timestamps, `JSON` source parameters and explicit `CheckConstraint` values instead of database-native enums.
 
@@ -201,7 +201,7 @@ CheckConstraint("unit_status IN ('unknown','verified','converted')", name="ck_pr
 
 Use cascading deletes only from a test or abandoned ingestion run to its quality/evidence rows. Do not cascade-delete dictionary, series, observation or revision history.
 
-- [ ] **Step 4: Implement engine and session factories**
+- [x] **Step 4: Implement engine and session factories**
 
 `database/session.py` must expose:
 
@@ -214,7 +214,7 @@ def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, expire_on_commit=False)
 ```
 
-- [ ] **Step 5: Verify GREEN and commit**
+- [x] **Step 5: Verify GREEN and commit**
 
 Run: `python -m pytest tests/test_db_models.py -v`
 
@@ -236,31 +236,31 @@ git commit -m "feat: define normalized market database schema"
 - Create: `migrations/versions/20261014_01_initial_market_schema.py`
 - Test: `tests/test_migrations.py`
 
-- [ ] **Step 1: Write a failing migration smoke test**
+- [x] **Step 1: Write a failing migration smoke test**
 
 Create a temporary SQLite database, set `DATABASE_URL` to its SQLAlchemy URL, run `alembic upgrade head`, and assert all core tables plus `alembic_version` exist. Then run `alembic downgrade base` and assert only SQLite internal tables remain.
 
-- [ ] **Step 2: Run the migration test and verify RED**
+- [x] **Step 2: Run the migration test and verify RED**
 
 Run: `python -m pytest tests/test_migrations.py -v`
 
 Expected: FAIL because `alembic.ini` and the initial revision do not exist.
 
-- [ ] **Step 3: Configure Alembic**
+- [x] **Step 3: Configure Alembic**
 
 `migrations/env.py` must import `Base.metadata`, prefer `DATABASE_URL` for tests and migrations, otherwise construct the URL from `DatabaseSettings`, enable `compare_type=True`, and render batch operations only for SQLite.
 
-- [ ] **Step 4: Write the initial migration explicitly**
+- [x] **Step 4: Write the initial migration explicitly**
 
 The revision must create all eleven core tables, foreign keys, check constraints, unique constraints and indexes from Task 2 in dependency order. `downgrade()` must remove them in reverse dependency order. Do not rely on runtime `Base.metadata.create_all()` inside the revision.
 
-- [ ] **Step 5: Verify upgrade, downgrade and metadata consistency**
+- [x] **Step 5: Verify upgrade, downgrade and metadata consistency**
 
 Run: `python -m pytest tests/test_migrations.py tests/test_db_models.py -v`
 
 Expected: all migration and model tests pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add alembic.ini migrations tests/test_migrations.py
@@ -273,11 +273,11 @@ git commit -m "feat: add initial database migration"
 - Create: `src/herb_price_pipeline/database/importer.py`
 - Test: `tests/test_db_importer.py`
 
-- [ ] **Step 1: Build isolated import fixtures**
+- [x] **Step 1: Build isolated import fixtures**
 
 The test fixture must copy the existing small response fixture into a temporary project-shaped `data/raw/<date>/<run_id>/` directory, generate a two-row UTF-8-SIG CSV with valid SHA-256 references, generate a matching quality report, and create the SQLite schema.
 
-- [ ] **Step 2: Write failing behavior tests**
+- [x] **Step 2: Write failing behavior tests**
 
 Cover these observable behaviors with complete test bodies and explicit assertions:
 
@@ -288,13 +288,13 @@ Cover these observable behaviors with complete test bodies and explicit assertio
 - `test_hash_mismatch_marks_run_failed_without_observations`
 - `test_row_identity_not_present_in_config_fails_atomically`
 
-- [ ] **Step 3: Run importer tests and verify RED**
+- [x] **Step 3: Run importer tests and verify RED**
 
 Run: `python -m pytest tests/test_db_importer.py -v`
 
 Expected: collection fails because `database.importer` does not exist.
 
-- [ ] **Step 4: Implement evidence-first import**
+- [x] **Step 4: Implement evidence-first import**
 
 Expose:
 
@@ -335,7 +335,7 @@ Implementation requirements:
 - On any exception, roll back imported data and update the run to `failed` with a sanitized error summary.
 - On success, update run counts and status to `success`.
 
-- [ ] **Step 5: Verify GREEN and commit**
+- [x] **Step 5: Verify GREEN and commit**
 
 Run: `python -m pytest tests/test_db_importer.py -v`
 
@@ -355,7 +355,7 @@ git commit -m "feat: import collector runs into mysql schema"
 - Test: `tests/test_db_cli.py`
 - Modify: `pyproject.toml`
 
-- [ ] **Step 1: Write failing CLI tests**
+- [x] **Step 1: Write failing CLI tests**
 
 Test parsing and delegated execution for:
 
@@ -366,13 +366,13 @@ herb-db verify
 
 The tests must inject a fake session factory and importer; they must not connect to a live database.
 
-- [ ] **Step 2: Run CLI tests and verify RED**
+- [x] **Step 2: Run CLI tests and verify RED**
 
 Run: `python -m pytest tests/test_db_cli.py -v`
 
 Expected: collection fails because `herb_price_pipeline.db_cli` does not exist.
 
-- [ ] **Step 3: Implement the CLI**
+- [x] **Step 3: Implement the CLI**
 
 `import-run` loads settings, creates the engine/session factory, calls `import_collection_run`, prints a JSON summary and returns zero only on success. `verify` executes `SELECT 1`, confirms the Alembic revision table exists, and prints database name plus revision without printing credentials.
 
@@ -384,7 +384,7 @@ herb-price = "herb_price_pipeline.cli:main"
 herb-db = "herb_price_pipeline.db_cli:main"
 ```
 
-- [ ] **Step 4: Verify GREEN and commit**
+- [x] **Step 4: Verify GREEN and commit**
 
 Run: `python -m pytest tests/test_db_cli.py -v`
 
@@ -405,7 +405,7 @@ git commit -m "feat: add database import cli"
 - Modify: `.gitignore`
 - Test: `tests/test_compose_config.py`
 
-- [ ] **Step 1: Write a failing static Compose policy test**
+- [x] **Step 1: Write a failing static Compose policy test**
 
 Parse `compose.yaml` and assert:
 
@@ -419,13 +419,13 @@ Parse `compose.yaml` and assert:
 
 Add `PyYAML>=6,<7` to the `dev` dependency group for this test.
 
-- [ ] **Step 2: Run the Compose policy test and verify RED**
+- [x] **Step 2: Run the Compose policy test and verify RED**
 
 Run: `python -m pytest tests/test_compose_config.py -v`
 
 Expected: FAIL because `compose.yaml` does not exist.
 
-- [ ] **Step 3: Implement the Compose service**
+- [x] **Step 3: Implement the Compose service**
 
 Create `compose.yaml` with one `mysql` service using `mysql:8.4.11`, `.env` substitution, loopback-only port binding, `mysqladmin ping` health check, named `mysql_data` volume, read-only `my.cnf` mount and `unless-stopped` restart policy.
 
@@ -447,7 +447,7 @@ long_query_time=1
 
 Add `.env`, `backups/`, and local Docker override files to `.gitignore` without ignoring `.env.example`.
 
-- [ ] **Step 4: Verify Compose syntax and policy**
+- [x] **Step 4: Verify Compose syntax and policy**
 
 Run:
 
@@ -458,7 +458,7 @@ docker compose --env-file .env.example config --quiet
 
 Expected: the test passes and Compose exits zero without starting containers.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add pyproject.toml .gitignore compose.yaml deploy/mysql/my.cnf tests/test_compose_config.py
@@ -472,21 +472,21 @@ git commit -m "feat: add low memory mysql compose service"
 - Create: `scripts/restore_mysql.sh`
 - Test: `tests/test_backup_scripts.py`
 
-- [ ] **Step 1: Write failing script policy tests**
+- [x] **Step 1: Write failing script policy tests**
 
 Read the scripts as text and assert backup uses `mysqldump --single-transaction --routines --events`, gzip compression, an explicit project `backups/mysql` directory and 7-day retention. Assert restore requires `CONFIRM_RESTORE=herb_market`, validates a `.sql.gz` input file and pipes through `gzip -dc` into the containerized MySQL client.
 
-- [ ] **Step 2: Run tests and verify RED**
+- [x] **Step 2: Run tests and verify RED**
 
 Run: `python -m pytest tests/test_backup_scripts.py -v`
 
 Expected: FAIL because the scripts do not exist.
 
-- [ ] **Step 3: Implement backup and restore scripts**
+- [x] **Step 3: Implement backup and restore scripts**
 
 Both scripts must use `set -euo pipefail`, resolve the repository root from the script location, create or read only `backups/mysql`, invoke `docker compose exec -T mysql`, avoid echoing passwords, and produce clear non-secret diagnostics. Restore must exit before connecting unless `CONFIRM_RESTORE` exactly matches the configured database name.
 
-- [ ] **Step 4: Verify GREEN and commit**
+- [x] **Step 4: Verify GREEN and commit**
 
 Run: `python -m pytest tests/test_backup_scripts.py -v`
 
@@ -505,7 +505,7 @@ git commit -m "feat: add mysql backup and restore tooling"
 - Modify: `README.md`
 - Generate locally: MySQL Docker volume and imported database rows
 
-- [ ] **Step 1: Document exact deployment commands**
+- [x] **Step 1: Document exact deployment commands**
 
 Add sections covering:
 
@@ -520,13 +520,13 @@ herb-db verify
 
 Also document Alibaba Cloud security-group policy, 2 GiB Swap prerequisite, backup cron command, off-host copy requirement, and the fact that port 3306 binds only to loopback.
 
-- [ ] **Step 2: Run the complete automated suite**
+- [x] **Step 2: Run the complete automated suite**
 
 Run: `python -m pytest -v`
 
 Expected: all legacy and new tests pass.
 
-- [ ] **Step 3: Start MySQL and apply migrations**
+- [x] **Step 3: Start MySQL and apply migrations**
 
 Create a local `.env` with generated development-only passwords, then run:
 
@@ -538,13 +538,13 @@ python -m alembic upgrade head
 
 Expected: MySQL reports healthy and Alembic reaches `20261014_01`.
 
-- [ ] **Step 4: Import the verified dangshen run twice**
+- [x] **Step 4: Import the verified dangshen run twice**
 
 Run the documented `herb-db import-run` command twice against run `20261014T104104891034Z`.
 
 Expected for both runs: 8 series and 19,239 current observations after completion; the second import inserts zero additional observations and creates no revisions.
 
-- [ ] **Step 5: Verify database counts and constraints**
+- [x] **Step 5: Verify database counts and constraints**
 
 Run `herb-db verify` plus read-only SQL that asserts:
 
@@ -556,11 +556,11 @@ SELECT COUNT(*) FROM series_quality;     -- 8
 SELECT COUNT(*) FROM price_revision;     -- 0
 ```
 
-- [ ] **Step 6: Exercise backup creation**
+- [x] **Step 6: Exercise backup creation**
 
 Run `bash scripts/backup_mysql.sh` and verify the generated `.sql.gz` is non-empty and `gzip -t` succeeds. Do not perform a destructive restore into the accepted database; restore testing uses a temporary database in a later deployment-hardening plan.
 
-- [ ] **Step 7: Commit documentation and perform final verification**
+- [x] **Step 7: Commit documentation and perform final verification**
 
 ```powershell
 git add README.md
