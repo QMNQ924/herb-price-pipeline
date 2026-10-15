@@ -27,7 +27,8 @@ def test_five_herb_configs_match_verified_coverage_manifest() -> None:
     assert set(coverage["markets"]) == MARKETS
     assert set(coverage["herbs"]) == set(EXPECTED.values())
 
-    all_series_ids: set[str] = set()
+    existing_ids = {item.series_id for item in load_series(ROOT / "config" / "series.json")}
+    all_series_ids = set(existing_ids)
     for filename, herb in EXPECTED.items():
         series = load_series(config_paths[filename])
         series_ids = [item.series_id for item in series]
@@ -41,14 +42,14 @@ def test_five_herb_configs_match_verified_coverage_manifest() -> None:
 
         herb_coverage = coverage["herbs"][herb]
         assert herb_coverage["config"] == f"config/herbs/{filename}"
-        assert set(herb_coverage["markets"]) == MARKETS
+        assert set(herb_coverage["coverage"]) == MARKETS
         config_ids_by_market: dict[str, set[str]] = {}
         for item in series:
             config_ids_by_market.setdefault(item.market, set()).add(item.series_id)
 
         covered_ids: set[str] = set()
         for market in MARKETS:
-            decision = herb_coverage["markets"][market]
+            decision = herb_coverage["coverage"][market]
             assert decision["status"] in {"available", "unavailable"}
             assert isinstance(decision["evidence"], str) and decision["evidence"].strip()
             assert isinstance(decision["series_ids"], list)
