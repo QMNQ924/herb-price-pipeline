@@ -1,0 +1,79 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-fuling-anguo-anhui-tongding",
+      "herb": "茯苓",
+      "market": "安国药市",
+      "origin": "安徽",
+      "specification": "统丁",
+      "unit": null,
+      "request": {
+        "tcmId": "167",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990001670200,
+        "mbsId": 16702
+      }
+    },
+    {
+      "series_id": "zyctd-fuling-anguo-anhui-zhongxinding",
+      "herb": "茯苓",
+      "market": "安国药市",
+      "origin": "安徽",
+      "specification": "中心丁",
+      "unit": null,
+      "request": {
+        "tcmId": "167",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990001670300,
+        "mbsId": 16703
+      }
+    },
+    {
+      "series_id": "zyctd-fuling-bozhou-anhui-zhongxinding",
+      "herb": "茯苓",
+      "market": "亳州药市",
+      "origin": "安徽",
+      "specification": "中心丁",
+      "unit": null,
+      "request": {
+        "tcmId": "167",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990001670400,
+        "mbsId": 16704
+      }
+    },
+    {
+      "series_id": "zyctd-fuling-hehuachi-yunnan-tongding",
+      "herb": "茯苓",
+      "market": "荷花池药市",
+      "origin": "云南",
+      "specification": "统丁",
+      "unit": null,
+      "request": {
+        "tcmId": "167",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990001671800,
+        "mbsId": 16718
+      }
+    },
+    {
+      "series_id": "zyctd-fuling-yulin-yunnan-tongding",
+      "herb": "茯苓",
+      "market": "玉林药市",
+      "origin": "云南",
+      "specification": "统丁",
+      "unit": null,
+      "request": {
+        "tcmId": "167",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990001670700,
+        "mbsId": 16707
+      }
+    }
+  ]
+}

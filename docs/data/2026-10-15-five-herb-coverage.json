@@ -1,0 +1,186 @@
+{
+  "checked_at": "2026-10-15T14:51:03+08:00",
+  "source": "https://www.zyctd.com/",
+  "markets": [
+    "安国药市",
+    "亳州药市",
+    "荷花池药市",
+    "玉林药市"
+  ],
+  "herbs": {
+    "黄芪": {
+      "config": "config/herbs/huangqi.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出黄芪（tcmId=283）的安国药市（areaId=130699）：家种统个 甘肃；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-huangqi-anguo-gansu-jiazhongtongge"
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出黄芪（tcmId=283）的亳州药市（areaId=341699）：家种统个 甘肃、过0.3筛片 甘肃；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-huangqi-bozhou-gansu-jiazhongtongge",
+            "zyctd-huangqi-bozhou-gansu-guo03shaipian"
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出黄芪（tcmId=283）的荷花池药市（areaId=510199）：指甲片 甘肃；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-huangqi-hehuachi-gansu-zhijiapian"
+          ]
+        },
+        "玉林药市": {
+          "status": "unavailable",
+          "evidence": "官网 getPriceDetailById 确认黄芪（tcmId=283）的玉林药市（areaId=450999）；getSpecByAreaId 列出中片（MId=14509990002830100、MbsId=28301）和小片（MId=14509990002830200、MbsId=28302）。以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0且药材、市场、ID一致，但列表及 TodayPriceInfo 的 MSpec 均只有中片或小片，未标产地；无法建立完整身份，未启用系列。",
+          "series_ids": []
+        }
+      }
+    },
+    "当归": {
+      "config": "config/herbs/danggui.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出当归（tcmId=131）的安国药市（areaId=130699）：药厂货 甘肃；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-danggui-anguo-gansu-yaochanghuo"
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出当归（tcmId=131）的亳州药市（areaId=341699）：箱装 甘肃、散把 甘肃、全归片 甘肃；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-danggui-bozhou-gansu-xiangzhuang",
+            "zyctd-danggui-bozhou-gansu-sanba",
+            "zyctd-danggui-bozhou-gansu-quanguipian"
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出当归（tcmId=131）的荷花池药市（areaId=510199）：统片 甘肃、散把 甘肃；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-danggui-hehuachi-gansu-tongpian",
+            "zyctd-danggui-hehuachi-gansu-sanba"
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出当归（tcmId=131）的玉林药市（areaId=450999）：箱装 甘肃；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-danggui-yulin-gansu-xiangzhuang"
+          ]
+        }
+      }
+    },
+    "甘草": {
+      "config": "config/herbs/gancao.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出甘草（tcmId=174）的安国药市（areaId=130699）：35丁 较广；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-gancao-anguo-jiaoguang-35ding"
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出甘草（tcmId=174）的亳州药市（areaId=341699）：毛草统 新疆、过0.3筛片 甘肃、58丁 较广、35丁 较广；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-gancao-bozhou-xinjiang-maocaotong",
+            "zyctd-gancao-bozhou-gansu-guo03shaipian",
+            "zyctd-gancao-bozhou-jiaoguang-58ding",
+            "zyctd-gancao-bozhou-jiaoguang-35ding"
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出甘草（tcmId=174）的荷花池药市（areaId=510199）：统片 甘肃；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-gancao-hehuachi-gansu-tongpian"
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出甘草（tcmId=174）的玉林药市（areaId=450999）：58丁 较广；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-gancao-yulin-jiaoguang-58ding"
+          ]
+        }
+      }
+    },
+    "白术": {
+      "config": "config/herbs/baizhu.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出白术（tcmId=34）的安国药市（areaId=130699）：统个 安徽、统个 河北；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-baizhu-anguo-anhui-tongge",
+            "zyctd-baizhu-anguo-hebei-tongge"
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出白术（tcmId=34）的亳州药市（areaId=341699）：统个 安徽、一年生 河北；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-baizhu-bozhou-anhui-tongge",
+            "zyctd-baizhu-bozhou-hebei-yiniansheng"
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出白术（tcmId=34）的荷花池药市（areaId=510199）：统片 安徽；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-baizhu-hehuachi-anhui-tongpian"
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出白术（tcmId=34）的玉林药市（areaId=450999）：统片 安徽、统片 河北；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-baizhu-yulin-anhui-tongpian",
+            "zyctd-baizhu-yulin-hebei-tongpian"
+          ]
+        }
+      }
+    },
+    "茯苓": {
+      "config": "config/herbs/fuling.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出茯苓（tcmId=167）的安国药市（areaId=130699）：统丁 安徽、中心丁 安徽；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-fuling-anguo-anhui-tongding",
+            "zyctd-fuling-anguo-anhui-zhongxinding"
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出茯苓（tcmId=167）的亳州药市（areaId=341699）：中心丁 安徽；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-fuling-bozhou-anhui-zhongxinding"
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出茯苓（tcmId=167）的荷花池药市（areaId=510199）：统丁 云南；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-fuling-hehuachi-yunnan-tongding"
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "官网价格页公开 getPriceDetailById、getSpecByAreaId 列出茯苓（tcmId=167）的玉林药市（areaId=450999）：统丁 云南；以 productId=7、init=0、years=2026 调用 getSpecPrice，业务状态为0，TodayPriceInfo 的 MName、MArea、MSpec、MBID、MID 均与所选系列一致；响应未标单位。",
+          "series_ids": [
+            "zyctd-fuling-yulin-yunnan-tongding"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-baizhu-anguo-anhui-tongge",
+      "herb": "白术",
+      "market": "安国药市",
+      "origin": "安徽",
+      "specification": "统个",
+      "unit": null,
+      "request": {
+        "tcmId": "34",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990000341000,
+        "mbsId": 3410
+      }
+    },
+    {
+      "series_id": "zyctd-baizhu-anguo-hebei-tongge",
+      "herb": "白术",
+      "market": "安国药市",
+      "origin": "河北",
+      "specification": "统个",
+      "unit": null,
+      "request": {
+        "tcmId": "34",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990000341100,
+        "mbsId": 3411
+      }
+    },
+    {
+      "series_id": "zyctd-baizhu-bozhou-anhui-tongge",
+      "herb": "白术",
+      "market": "亳州药市",
+      "origin": "安徽",
+      "specification": "统个",
+      "unit": null,
+      "request": {
+        "tcmId": "34",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990000341000,
+        "mbsId": 3410
+      }
+    },
+    {
+      "series_id": "zyctd-baizhu-bozhou-hebei-yiniansheng",
+      "herb": "白术",
+      "market": "亳州药市",
+      "origin": "河北",
+      "specification": "一年生",
+      "unit": null,
+      "request": {
+        "tcmId": "34",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990000341100,
+        "mbsId": 3411
+      }
+    },
+    {
+      "series_id": "zyctd-baizhu-hehuachi-anhui-tongpian",
+      "herb": "白术",
+      "market": "荷花池药市",
+      "origin": "安徽",
+      "specification": "统片",
+      "unit": null,
+      "request": {
+        "tcmId": "34",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990000341000,
+        "mbsId": 3410
+      }
+    },
+    {
+      "series_id": "zyctd-baizhu-yulin-anhui-tongpian",
+      "herb": "白术",
+      "market": "玉林药市",
+      "origin": "安徽",
+      "specification": "统片",
+      "unit": null,
+      "request": {
+        "tcmId": "34",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990000340200,
+        "mbsId": 3402
+      }
+    },
+    {
+      "series_id": "zyctd-baizhu-yulin-hebei-tongpian",
+      "herb": "白术",
+      "market": "玉林药市",
+      "origin": "河北",
+      "specification": "统片",
+      "unit": null,
+      "request": {
+        "tcmId": "34",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990000340400,
+        "mbsId": 3404
+      }
+    }
+  ]
+}

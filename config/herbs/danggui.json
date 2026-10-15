@@ -1,0 +1,109 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-danggui-anguo-gansu-yaochanghuo",
+      "herb": "当归",
+      "market": "安国药市",
+      "origin": "甘肃",
+      "specification": "药厂货",
+      "unit": null,
+      "request": {
+        "tcmId": "131",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990001310200,
+        "mbsId": 13102
+      }
+    },
+    {
+      "series_id": "zyctd-danggui-bozhou-gansu-xiangzhuang",
+      "herb": "当归",
+      "market": "亳州药市",
+      "origin": "甘肃",
+      "specification": "箱装",
+      "unit": null,
+      "request": {
+        "tcmId": "131",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990001310300,
+        "mbsId": 13103
+      }
+    },
+    {
+      "series_id": "zyctd-danggui-bozhou-gansu-sanba",
+      "herb": "当归",
+      "market": "亳州药市",
+      "origin": "甘肃",
+      "specification": "散把",
+      "unit": null,
+      "request": {
+        "tcmId": "131",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990001311600,
+        "mbsId": 13116
+      }
+    },
+    {
+      "series_id": "zyctd-danggui-bozhou-gansu-quanguipian",
+      "herb": "当归",
+      "market": "亳州药市",
+      "origin": "甘肃",
+      "specification": "全归片",
+      "unit": null,
+      "request": {
+        "tcmId": "131",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990001311700,
+        "mbsId": 13117
+      }
+    },
+    {
+      "series_id": "zyctd-danggui-hehuachi-gansu-tongpian",
+      "herb": "当归",
+      "market": "荷花池药市",
+      "origin": "甘肃",
+      "specification": "统片",
+      "unit": null,
+      "request": {
+        "tcmId": "131",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990001311000,
+        "mbsId": 13110
+      }
+    },
+    {
+      "series_id": "zyctd-danggui-hehuachi-gansu-sanba",
+      "herb": "当归",
+      "market": "荷花池药市",
+      "origin": "甘肃",
+      "specification": "散把",
+      "unit": null,
+      "request": {
+        "tcmId": "131",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990001311600,
+        "mbsId": 13116
+      }
+    },
+    {
+      "series_id": "zyctd-danggui-yulin-gansu-xiangzhuang",
+      "herb": "当归",
+      "market": "玉林药市",
+      "origin": "甘肃",
+      "specification": "箱装",
+      "unit": null,
+      "request": {
+        "tcmId": "131",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990001310300,
+        "mbsId": 13103
+      }
+    }
+  ]
+}

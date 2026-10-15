@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-huangqi-anguo-gansu-jiazhongtongge",
+      "herb": "黄芪",
+      "market": "安国药市",
+      "origin": "甘肃",
+      "specification": "家种统个",
+      "unit": null,
+      "request": {
+        "tcmId": "283",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990002831300,
+        "mbsId": 28313
+      }
+    },
+    {
+      "series_id": "zyctd-huangqi-bozhou-gansu-jiazhongtongge",
+      "herb": "黄芪",
+      "market": "亳州药市",
+      "origin": "甘肃",
+      "specification": "家种统个",
+      "unit": null,
+      "request": {
+        "tcmId": "283",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990002831300,
+        "mbsId": 28313
+      }
+    },
+    {
+      "series_id": "zyctd-huangqi-bozhou-gansu-guo03shaipian",
+      "herb": "黄芪",
+      "market": "亳州药市",
+      "origin": "甘肃",
+      "specification": "过0.3筛片",
+      "unit": null,
+      "request": {
+        "tcmId": "283",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990002831400,
+        "mbsId": 28314
+      }
+    },
+    {
+      "series_id": "zyctd-huangqi-hehuachi-gansu-zhijiapian",
+      "herb": "黄芪",
+      "market": "荷花池药市",
+      "origin": "甘肃",
+      "specification": "指甲片",
+      "unit": null,
+      "request": {
+        "tcmId": "283",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990002830600,
+        "mbsId": 28306
+      }
+    }
+  ]
+}
