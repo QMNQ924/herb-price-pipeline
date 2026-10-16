@@ -17,6 +17,9 @@ EXPECTED_TABLES = {
     "price_observation",
     "price_revision",
     "series_quality",
+    "herb_display_config",
+    "prediction_run",
+    "price_prediction",
 }
 
 

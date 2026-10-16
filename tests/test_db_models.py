@@ -10,11 +10,14 @@ from herb_price_pipeline.database.models import (
     Base,
     DataSource,
     Herb,
+    HerbDisplayConfig,
     HerbSpecification,
     IngestRun,
     Market,
     PriceObservation,
+    PricePrediction,
     PriceSeries,
+    PredictionRun,
     RawArtifact,
     Region,
     SeriesQuality,
@@ -34,6 +37,9 @@ EXPECTED_TABLES = {
     "price_observation",
     "price_revision",
     "series_quality",
+    "herb_display_config",
+    "prediction_run",
+    "price_prediction",
 }
 
 
@@ -204,6 +210,194 @@ def test_observation_rejects_invalid_unit_status(
 
 def test_ingest_run_rejects_invalid_status(session: Session) -> None:
     session.add(IngestRun(run_code="run-invalid", task_type="import", status="done"))
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_prediction_interval_rejects_lower_price_above_prediction(
+    session: Session, seeded_series: PriceSeries
+) -> None:
+    run = PredictionRun(
+        model_name="baseline",
+        model_version="1",
+        status="published",
+        generated_at=datetime.now(timezone.utc),
+    )
+    session.add(run)
+    session.flush()
+    session.add(
+        PricePrediction(
+            run_id=run.id,
+            series_id=seeded_series.id,
+            target_date=date(2026, 1, 4),
+            predicted_price=Decimal("50"),
+            lower_price=Decimal("51"),
+            upper_price=Decimal("52"),
+        )
+    )
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_prediction_interval_rejects_prediction_above_upper_price(
+    session: Session, seeded_series: PriceSeries
+) -> None:
+    run = PredictionRun(
+        model_name="baseline",
+        model_version="1",
+        status="published",
+        generated_at=datetime.now(timezone.utc),
+    )
+    session.add(run)
+    session.flush()
+    session.add(
+        PricePrediction(
+            run_id=run.id,
+            series_id=seeded_series.id,
+            target_date=date(2026, 1, 4),
+            predicted_price=Decimal("50"),
+            lower_price=Decimal("48"),
+            upper_price=Decimal("49"),
+        )
+    )
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+@pytest.mark.parametrize("field", ["predicted_price", "lower_price", "upper_price"])
+@pytest.mark.parametrize("invalid_price", [Decimal("0"), Decimal("-1")])
+def test_prediction_prices_must_be_positive(
+    session: Session,
+    seeded_series: PriceSeries,
+    field: str,
+    invalid_price: Decimal,
+) -> None:
+    run = PredictionRun(
+        model_name="baseline",
+        model_version="1",
+        status="published",
+        generated_at=datetime.now(timezone.utc),
+    )
+    session.add(run)
+    session.flush()
+    prices = {
+        "predicted_price": Decimal("50"),
+        "lower_price": Decimal("49"),
+        "upper_price": Decimal("51"),
+    }
+    prices[field] = invalid_price
+    session.add(
+        PricePrediction(
+            run_id=run.id,
+            series_id=seeded_series.id,
+            target_date=date(2026, 1, 4),
+            **prices,
+        )
+    )
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_prediction_is_unique_per_run_series_and_date(
+    session: Session, seeded_series: PriceSeries
+) -> None:
+    run = PredictionRun(
+        model_name="baseline",
+        model_version="1",
+        status="published",
+        generated_at=datetime.now(timezone.utc),
+    )
+    session.add(run)
+    session.flush()
+    values = {
+        "run_id": run.id,
+        "series_id": seeded_series.id,
+        "target_date": date(2026, 1, 4),
+        "predicted_price": Decimal("50"),
+        "lower_price": Decimal("49"),
+        "upper_price": Decimal("51"),
+    }
+    session.add(PricePrediction(**values))
+    session.commit()
+    session.add(PricePrediction(**values))
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_prediction_run_rejects_invalid_status(session: Session) -> None:
+    session.add(
+        PredictionRun(
+            model_name="baseline",
+            model_version="1",
+            status="complete",
+            generated_at=datetime.now(timezone.utc),
+        )
+    )
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_display_config_primary_series_is_unique(
+    session: Session, seeded_series: PriceSeries
+) -> None:
+    other_herb = Herb(code="huangqi", name="黄芪")
+    session.add(other_herb)
+    session.flush()
+    session.add_all(
+        [
+            HerbDisplayConfig(
+                herb_id=seeded_series.herb_id,
+                primary_series_id=seeded_series.id,
+                display_order=1,
+            ),
+            HerbDisplayConfig(
+                herb_id=other_herb.id,
+                primary_series_id=seeded_series.id,
+                display_order=2,
+            ),
+        ]
+    )
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_display_config_allows_only_one_row_per_herb(
+    session: Session, seeded_series: PriceSeries
+) -> None:
+    other_market = Market(code="bozhou", name="亳州药市")
+    other_series = PriceSeries(
+        series_code="zyctd-dangshen-bozhou-gansu-zhongtiao",
+        source_id=seeded_series.source_id,
+        herb_id=seeded_series.herb_id,
+        market=other_market,
+        origin_region_id=seeded_series.origin_region_id,
+        specification_id=seeded_series.specification_id,
+        source_params={},
+        unit_status="unknown",
+    )
+    session.add(other_series)
+    session.flush()
+    session.add_all(
+        [
+            HerbDisplayConfig(
+                herb_id=seeded_series.herb_id,
+                primary_series_id=seeded_series.id,
+                display_order=1,
+            ),
+            HerbDisplayConfig(
+                herb_id=seeded_series.herb_id,
+                primary_series_id=other_series.id,
+                display_order=2,
+            ),
+        ]
+    )
 
     with pytest.raises(IntegrityError):
         session.commit()
