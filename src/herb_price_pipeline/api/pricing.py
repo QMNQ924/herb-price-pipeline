@@ -13,7 +13,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.dependencies import get_db_session
-from herb_price_pipeline.api.errors import ApiError
+from herb_price_pipeline.api.errors import ApiError, PublicErrorEnvelope
 from herb_price_pipeline.database.models import (
     DataSource,
     HerbDisplayConfig,
@@ -294,7 +294,11 @@ def get_price_trend(
     )
 
 
-@router.get("/summary", response_model=PriceSummaryResponse)
+@router.get(
+    "/summary",
+    response_model=PriceSummaryResponse,
+    responses={422: {"model": PublicErrorEnvelope}},
+)
 def price_summary(
     query: Annotated[PriceRangeQuery, Query()],
     session: Session = Depends(get_db_session),
@@ -302,7 +306,11 @@ def price_summary(
     return get_price_summary(session, query)
 
 
-@router.get("/trend", response_model=PriceTrendResponse)
+@router.get(
+    "/trend",
+    response_model=PriceTrendResponse,
+    responses={422: {"model": PublicErrorEnvelope}},
+)
 def price_trend(
     query: Annotated[PriceTrendQuery, Query()],
     session: Session = Depends(get_db_session),

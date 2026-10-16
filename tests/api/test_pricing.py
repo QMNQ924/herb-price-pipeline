@@ -461,6 +461,13 @@ def test_pricing_openapi_has_explicit_query_and_response_models(client) -> None:
     assert trend_operation["responses"]["200"]["content"]["application/json"][
         "schema"
     ] == {"$ref": "#/components/schemas/PriceTrendResponse"}
+    public_error_schema = {"$ref": "#/components/schemas/PublicErrorEnvelope"}
+    assert summary_operation["responses"]["422"]["content"]["application/json"][
+        "schema"
+    ] == public_error_schema
+    assert trend_operation["responses"]["422"]["content"]["application/json"][
+        "schema"
+    ] == public_error_schema
     assert {parameter["name"] for parameter in summary_operation["parameters"]} == {
         "series_id",
         "start_date",
@@ -495,4 +502,12 @@ def test_pricing_openapi_has_explicit_query_and_response_models(client) -> None:
         "date",
         "price",
         "label",
+    }
+    assert schemas["PublicErrorEnvelope"]["properties"]["error"] == {
+        "$ref": "#/components/schemas/PublicError"
+    }
+    assert set(schemas["PublicError"]["properties"]) == {
+        "code",
+        "message",
+        "details",
     }
