@@ -1,0 +1,34 @@
+{
+  "herbs": [
+    {
+      "herb_code": "dangshen",
+      "primary_series_code": "zyctd-dangshen-anguo-gansu-zhongtiao",
+      "display_order": 1
+    },
+    {
+      "herb_code": "huangqi",
+      "primary_series_code": "zyctd-huangqi-anguo-gansu-jiazhongtongge",
+      "display_order": 2
+    },
+    {
+      "herb_code": "danggui",
+      "primary_series_code": "zyctd-danggui-bozhou-gansu-xiangzhuang",
+      "display_order": 3
+    },
+    {
+      "herb_code": "gancao",
+      "primary_series_code": "zyctd-gancao-bozhou-jiaoguang-58ding",
+      "display_order": 4
+    },
+    {
+      "herb_code": "baizhu",
+      "primary_series_code": "zyctd-baizhu-anguo-anhui-tongge",
+      "display_order": 5
+    },
+    {
+      "herb_code": "fuling",
+      "primary_series_code": "zyctd-fuling-anguo-anhui-zhongxinding",
+      "display_order": 6
+    }
+  ]
+}

@@ -10,6 +10,10 @@ from pathlib import Path
 
 from sqlalchemy import text
 
+from herb_price_pipeline.database.display_config import (
+    DisplayEntry,
+    apply_display_config,
+)
 from herb_price_pipeline.database.importer import import_collection_run
 from herb_price_pipeline.database.session import (
     create_database_engine,
@@ -28,6 +32,10 @@ def build_parser() -> argparse.ArgumentParser:
     import_run.add_argument("--csv", type=Path, required=True)
     import_run.add_argument("--report", type=Path, required=True)
     import_run.add_argument("--project-root", type=Path, default=Path("."))
+    configure_display = commands.add_parser(
+        "configure-display", help="configure homepage herb series"
+    )
+    configure_display.add_argument("--config", type=Path, required=True)
     commands.add_parser("verify", help="verify database connectivity and revision")
     return parser
 
@@ -55,6 +63,13 @@ def main(argv: list[str] | None = None) -> int:
                 args.project_root,
             )
             output = asdict(summary)
+        elif args.command == "configure-display":
+            document = json.loads(args.config.read_text(encoding="utf-8"))
+            entries = [DisplayEntry(**entry) for entry in document["herbs"]]
+            output = apply_display_config(
+                create_session_factory(engine),
+                entries,
+            )
         else:
             output = _verify(engine, settings.database)
     except Exception as exc:

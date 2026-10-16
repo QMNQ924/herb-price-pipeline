@@ -1,0 +1,215 @@
+from dataclasses import FrozenInstanceError
+import json
+from pathlib import Path
+
+import pytest
+from sqlalchemy import create_engine, func, select
+
+from herb_price_pipeline.database.display_config import (
+    DisplayEntry,
+    apply_display_config,
+)
+from herb_price_pipeline.database.models import (
+    Base,
+    DataSource,
+    Herb,
+    HerbDisplayConfig,
+    HerbSpecification,
+    Market,
+    PriceSeries,
+    Region,
+)
+from herb_price_pipeline.database.session import create_session_factory
+
+
+EXPECTED_DISPLAY_CONFIG = [
+    {
+        "herb_code": "dangshen",
+        "primary_series_code": "zyctd-dangshen-anguo-gansu-zhongtiao",
+        "display_order": 1,
+    },
+    {
+        "herb_code": "huangqi",
+        "primary_series_code": "zyctd-huangqi-anguo-gansu-jiazhongtongge",
+        "display_order": 2,
+    },
+    {
+        "herb_code": "danggui",
+        "primary_series_code": "zyctd-danggui-bozhou-gansu-xiangzhuang",
+        "display_order": 3,
+    },
+    {
+        "herb_code": "gancao",
+        "primary_series_code": "zyctd-gancao-bozhou-jiaoguang-58ding",
+        "display_order": 4,
+    },
+    {
+        "herb_code": "baizhu",
+        "primary_series_code": "zyctd-baizhu-anguo-anhui-tongge",
+        "display_order": 5,
+    },
+    {
+        "herb_code": "fuling",
+        "primary_series_code": "zyctd-fuling-anguo-anhui-zhongxinding",
+        "display_order": 6,
+    },
+]
+
+
+@pytest.fixture
+def seeded_display_database():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session_factory = create_session_factory(engine)
+    with session_factory.begin() as session:
+        source = DataSource(code="zyctd", name="中药材天地网")
+        dangshen = Herb(code="dangshen", name="党参")
+        huangqi = Herb(code="huangqi", name="黄芪")
+        anguo = Market(code="anguo", name="安国药市")
+        bozhou = Market(code="bozhou", name="亳州药市")
+        region = Region(code="gansu", name="甘肃", level="province")
+        dangshen_spec = HerbSpecification(herb=dangshen, name="中条")
+        huangqi_spec = HerbSpecification(herb=huangqi, name="甲中统个")
+        primary = PriceSeries(
+            series_code="zyctd-dangshen-anguo-gansu-zhongtiao",
+            source=source,
+            herb=dangshen,
+            market=anguo,
+            origin_region=region,
+            specification=dangshen_spec,
+            source_params={},
+            unit_status="unknown",
+        )
+        alternative = PriceSeries(
+            series_code="zyctd-dangshen-bozhou-gansu-zhongtiao",
+            source=source,
+            herb=dangshen,
+            market=bozhou,
+            origin_region=region,
+            specification=dangshen_spec,
+            source_params={},
+            unit_status="unknown",
+        )
+        huangqi_series = PriceSeries(
+            series_code="zyctd-huangqi-anguo-gansu-jiazhongtongge",
+            source=source,
+            herb=huangqi,
+            market=anguo,
+            origin_region=region,
+            specification=huangqi_spec,
+            source_params={},
+            unit_status="unknown",
+        )
+        session.add_all([primary, alternative, huangqi_series])
+
+    return session_factory
+
+
+def test_display_entry_is_frozen() -> None:
+    entry = DisplayEntry("dangshen", "series", 1)
+
+    with pytest.raises(FrozenInstanceError):
+        entry.display_order = 2
+
+
+def test_apply_display_config_is_idempotent(seeded_display_database) -> None:
+    entries = [
+        DisplayEntry(
+            herb_code="dangshen",
+            primary_series_code="zyctd-dangshen-anguo-gansu-zhongtiao",
+            display_order=1,
+        )
+    ]
+
+    first = apply_display_config(seeded_display_database, entries)
+    second = apply_display_config(seeded_display_database, entries)
+
+    assert first == {"configured": 1}
+    assert second == {"configured": 1}
+    with seeded_display_database() as session:
+        assert session.scalar(select(func.count()).select_from(HerbDisplayConfig)) == 1
+
+
+def test_apply_display_config_rejects_missing_herb(
+    seeded_display_database,
+) -> None:
+    entry = DisplayEntry(
+        "missing",
+        "zyctd-dangshen-anguo-gansu-zhongtiao",
+        1,
+    )
+
+    with pytest.raises(ValueError, match="herb.*missing"):
+        apply_display_config(seeded_display_database, [entry])
+
+
+def test_apply_display_config_rejects_missing_series(
+    seeded_display_database,
+) -> None:
+    entry = DisplayEntry("dangshen", "missing-series", 1)
+
+    with pytest.raises(ValueError, match="series.*missing-series"):
+        apply_display_config(seeded_display_database, [entry])
+
+
+def test_apply_display_config_rejects_series_from_another_herb(
+    seeded_display_database,
+) -> None:
+    entry = DisplayEntry(
+        "huangqi",
+        "zyctd-dangshen-anguo-gansu-zhongtiao",
+        1,
+    )
+
+    with pytest.raises(ValueError, match="does not belong.*huangqi"):
+        apply_display_config(seeded_display_database, [entry])
+
+
+def test_apply_display_config_updates_existing_row_and_restores_visibility(
+    seeded_display_database,
+) -> None:
+    apply_display_config(
+        seeded_display_database,
+        [
+            DisplayEntry(
+                "dangshen",
+                "zyctd-dangshen-anguo-gansu-zhongtiao",
+                1,
+            )
+        ],
+    )
+    with seeded_display_database.begin() as session:
+        config = session.scalar(select(HerbDisplayConfig))
+        config.public_visible = False
+
+    result = apply_display_config(
+        seeded_display_database,
+        [
+            DisplayEntry(
+                "dangshen",
+                "zyctd-dangshen-bozhou-gansu-zhongtiao",
+                9,
+            )
+        ],
+    )
+
+    assert result == {"configured": 1}
+    with seeded_display_database() as session:
+        config = session.scalar(select(HerbDisplayConfig))
+        alternative = session.scalar(
+            select(PriceSeries).where(
+                PriceSeries.series_code
+                == "zyctd-dangshen-bozhou-gansu-zhongtiao"
+            )
+        )
+        assert config.primary_series_id == alternative.id
+        assert config.display_order == 9
+        assert config.public_visible is True
+
+
+def test_repository_display_config_has_expected_entries_in_order() -> None:
+    config_path = Path(__file__).parents[1] / "config" / "display.json"
+
+    document = json.loads(config_path.read_text(encoding="utf-8"))
+
+    assert document == {"herbs": EXPECTED_DISPLAY_CONFIG}
