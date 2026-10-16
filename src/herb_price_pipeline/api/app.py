@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.catalog import router as catalog_router
+from herb_price_pipeline.api.comparison import router as comparison_router
 from herb_price_pipeline.api.errors import ApiError, error_payload
 from herb_price_pipeline.api.health import router as health_router
 from herb_price_pipeline.api.pricing import router as pricing_router
@@ -76,6 +77,7 @@ def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
     application.include_router(health_router)
     application.include_router(catalog_router)
     application.include_router(pricing_router)
+    application.include_router(comparison_router)
     return application
 
 
