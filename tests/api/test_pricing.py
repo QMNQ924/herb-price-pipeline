@@ -94,7 +94,9 @@ def test_summary_returns_latest_interval_statistics_and_cutoff_changes(
         "average_price": "51.2500",
         "range_change_percent": "50.00",
         "change_7d_percent": "9.09",
+        "change_7d_baseline_date": "2026-02-15",
         "change_30d_percent": "20.00",
+        "change_30d_baseline_date": "2026-01-25",
         "currency": "CNY",
         "display_unit": "元",
     }
@@ -122,10 +124,41 @@ def test_summary_filters_interval_but_finds_cutoff_baselines_in_series_history(
         "average_price": "57.5000",
         "range_change_percent": "9.09",
         "change_7d_percent": "9.09",
+        "change_7d_baseline_date": "2026-02-15",
         "change_30d_percent": "20.00",
+        "change_30d_baseline_date": "2026-01-25",
         "currency": "CNY",
         "display_unit": "元",
     }
+
+
+def test_summary_exposes_exact_cutoff_and_fallback_baseline_dates(
+    client,
+    session_factory: sessionmaker,
+    priced_series_id: int,
+) -> None:
+    replace_observations(
+        session_factory,
+        priced_series_id,
+        [
+            (date(2026, 1, 25), "50"),
+            (date(2026, 2, 15), "55"),
+            (date(2026, 2, 22), "54"),
+            (date(2026, 3, 1), "60"),
+        ],
+    )
+
+    response = client.get(
+        "/api/v1/prices/summary",
+        params={"series_id": priced_series_id},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["change_7d_percent"] == "11.11"
+    assert payload["change_7d_baseline_date"] == "2026-02-22"
+    assert payload["change_30d_percent"] == "20.00"
+    assert payload["change_30d_baseline_date"] == "2026-01-25"
 
 
 def test_summary_returns_null_changes_when_baselines_and_second_point_are_missing(
@@ -147,7 +180,9 @@ def test_summary_returns_null_changes_when_baselines_and_second_point_are_missin
     assert response.status_code == 200
     assert response.json()["range_change_percent"] is None
     assert response.json()["change_7d_percent"] is None
+    assert response.json()["change_7d_baseline_date"] is None
     assert response.json()["change_30d_percent"] is None
+    assert response.json()["change_30d_baseline_date"] is None
 
 
 def test_summary_empty_range_returns_null_public_values_and_unit_metadata(
@@ -172,7 +207,9 @@ def test_summary_empty_range_returns_null_public_values_and_unit_metadata(
         "average_price": None,
         "range_change_percent": None,
         "change_7d_percent": None,
+        "change_7d_baseline_date": None,
         "change_30d_percent": None,
+        "change_30d_baseline_date": None,
         "currency": "CNY",
         "display_unit": "元",
     }
@@ -443,7 +480,9 @@ def test_pricing_openapi_has_explicit_query_and_response_models(client) -> None:
         "average_price",
         "range_change_percent",
         "change_7d_percent",
+        "change_7d_baseline_date",
         "change_30d_percent",
+        "change_30d_baseline_date",
         "currency",
         "display_unit",
     }

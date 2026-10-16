@@ -4,6 +4,7 @@ from threading import Lock
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -35,6 +36,41 @@ def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
         return JSONResponse(
             status_code=error.status_code,
             content=jsonable_encoder(error_payload(error)),
+        )
+
+    @application.exception_handler(RequestValidationError)
+    async def handle_request_validation_error(
+        _request: Request,
+        error: RequestValidationError,
+    ) -> JSONResponse:
+        public_errors: list[dict[str, str]] = []
+        for item in error.errors():
+            location = item.get("loc", ())
+            field_parts = [
+                str(part)
+                for part in location[1:]
+                if isinstance(part, int)
+                or (
+                    isinstance(part, str)
+                    and part.replace("_", "").isalnum()
+                    and len(part) <= 64
+                )
+            ]
+            public_errors.append(
+                {
+                    "field": ".".join(field_parts) or "request",
+                    "message": "参数值不正确",
+                }
+            )
+        public_error = ApiError(
+            status_code=422,
+            code="VALIDATION_ERROR",
+            message="请求参数格式不正确",
+            details={"errors": public_errors},
+        )
+        return JSONResponse(
+            status_code=public_error.status_code,
+            content=jsonable_encoder(error_payload(public_error)),
         )
 
     application.include_router(health_router)

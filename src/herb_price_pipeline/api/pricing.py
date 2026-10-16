@@ -50,7 +50,9 @@ class PriceSummaryResponse(BaseModel):
     average_price: str | None
     range_change_percent: str | None
     change_7d_percent: str | None
+    change_7d_baseline_date: date | None
     change_30d_percent: str | None
+    change_30d_baseline_date: date | None
     currency: Literal["CNY"] = "CNY"
     display_unit: Literal["元"] = "元"
 
@@ -181,16 +183,22 @@ def _baseline_on_or_before(
     session: Session,
     series_id: int,
     cutoff: date,
-) -> Decimal | None:
-    return session.scalar(
-        select(PriceObservation.source_price)
+) -> ObservationPoint | None:
+    row = session.execute(
+        select(
+            PriceObservation.quote_date,
+            PriceObservation.source_price,
+        )
         .where(
             PriceObservation.series_id == series_id,
             PriceObservation.quote_date <= cutoff,
         )
         .order_by(PriceObservation.quote_date.desc())
         .limit(1)
-    )
+    ).one_or_none()
+    if row is None:
+        return None
+    return ObservationPoint(quote_date=row.quote_date, price=row.source_price)
 
 
 def get_price_summary(
@@ -214,7 +222,9 @@ def get_price_summary(
             average_price=None,
             range_change_percent=None,
             change_7d_percent=None,
+            change_7d_baseline_date=None,
             change_30d_percent=None,
+            change_30d_baseline_date=None,
         )
 
     latest = points[-1]
@@ -239,8 +249,18 @@ def get_price_summary(
         lowest_price=_format_price(min(prices)),
         average_price=_format_price(sum(prices) / Decimal(len(prices))),
         range_change_percent=_format_percent(range_change),
-        change_7d_percent=_format_percent(percent_change(latest.price, baseline_7d)),
-        change_30d_percent=_format_percent(percent_change(latest.price, baseline_30d)),
+        change_7d_percent=_format_percent(
+            percent_change(latest.price, baseline_7d.price if baseline_7d else None)
+        ),
+        change_7d_baseline_date=(
+            baseline_7d.quote_date if baseline_7d is not None else None
+        ),
+        change_30d_percent=_format_percent(
+            percent_change(latest.price, baseline_30d.price if baseline_30d else None)
+        ),
+        change_30d_baseline_date=(
+            baseline_30d.quote_date if baseline_30d is not None else None
+        ),
     )
 
 
