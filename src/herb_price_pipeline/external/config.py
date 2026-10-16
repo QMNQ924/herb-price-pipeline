@@ -1,7 +1,9 @@
 import csv
+import ipaddress
 import json
 import math
 import re
+import unicodedata
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -17,6 +19,7 @@ class ExternalConfigError(ValueError):
 
 
 _AREA_ID_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*\Z")
+_HOST_LABEL_PATTERN = re.compile(r"(?!-)[A-Za-z0-9-]{1,63}(?<!-)\Z")
 _WINDOWS_RESERVED_NAMES = {"con", "prn", "aux", "nul"} | {
     f"{prefix}{number}" for prefix in ("com", "lpt") for number in range(1, 10)
 }
@@ -105,12 +108,32 @@ def _finite_float(item: dict[str, Any], key: str, context: str) -> float:
 
 
 def _validate_https(value: str, context: str) -> str:
+    error = f"{context} must be an HTTPS URL"
+    if any(character.isspace() or unicodedata.category(character) == "Cc" for character in value):
+        raise ExternalConfigError(error)
     try:
         parsed = urlsplit(value)
+        parsed.port
     except ValueError as exc:
-        raise ExternalConfigError(f"{context} must be an HTTPS URL") from exc
-    if parsed.scheme != "https" or not parsed.netloc:
-        raise ExternalConfigError(f"{context} must be an HTTPS URL")
+        raise ExternalConfigError(error) from exc
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname is None
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        raise ExternalConfigError(error)
+    try:
+        ipaddress.ip_address(parsed.hostname)
+    except ValueError:
+        try:
+            ascii_hostname = parsed.hostname.encode("idna").decode("ascii").rstrip(".")
+        except UnicodeError as exc:
+            raise ExternalConfigError(error) from exc
+        if not ascii_hostname or len(ascii_hostname) > 253 or any(
+            not _HOST_LABEL_PATTERN.fullmatch(label) for label in ascii_hostname.split(".")
+        ):
+            raise ExternalConfigError(error)
     return value
 
 
@@ -137,7 +160,7 @@ def _parse_area(item: Any, context: str) -> ProductionArea:
         raise ExternalConfigError(f"{context}.weight must be in (0, 1]")
     raw_source_url = item.get("source_url")
     source_url = _validate_https(
-        raw_source_url.strip() if isinstance(raw_source_url, str) else "",
+        raw_source_url if isinstance(raw_source_url, str) else "",
         f"{context}.source_url",
     )
     return ProductionArea(
@@ -193,6 +216,9 @@ def load_production_areas(path: Path) -> dict[tuple[str, str], AreaMapping]:
         if status == "unresolved" and raw_areas:
             raise ExternalConfigError(f"{context} unresolved mapping must not contain areas")
         areas = tuple(_parse_area(area, f"{context}.areas[{area_index}]") for area_index, area in enumerate(raw_areas))
+        area_ids = [area.area_id for area in areas]
+        if len(area_ids) != len(set(area_ids)):
+            raise ExternalConfigError(f"{context} contains duplicate area_id")
         if status == "resolved" and abs(math.fsum(area.weight for area in areas) - 1.0) > 1e-9:
             raise ExternalConfigError(f"{context} resolved area weights must sum to 1")
         result[key] = AreaMapping(herb=herb, origin=origin, status=status, reason=reason, areas=areas)
@@ -287,7 +313,7 @@ def _parse_production_statistic(row: dict[str, str], context: str) -> Production
     period_start = _csv_date(row, "period_start", context)
     period_end = _csv_date(row, "period_end", context)
     assert value is not None and period_start is not None and period_end is not None
-    source_url = _validate_https(row["source_url"].strip(), f"{context}.source_url")
+    source_url = _validate_https(row["source_url"], f"{context}.source_url")
     return ProductionStatistic(
         record_id=_csv_text(row, "record_id", context),
         herb=_csv_text(row, "herb", context),
@@ -314,7 +340,7 @@ def _parse_policy_event(row: dict[str, str], context: str) -> PolicyEvent:
     published_at, known_from = _published_dates(row, context)
     effective_start = _csv_date(row, "effective_start", context)
     assert effective_start is not None
-    source_url = _validate_https(row["source_url"].strip(), f"{context}.source_url")
+    source_url = _validate_https(row["source_url"], f"{context}.source_url")
     return PolicyEvent(
         record_id=_csv_text(row, "record_id", context),
         herb=_csv_text(row, "herb", context),
@@ -345,7 +371,7 @@ def _parse_supply_signal(row: dict[str, str], context: str) -> SupplySignal:
     known_from = _csv_date(row, "known_from", context)
     value = _csv_decimal(row, "value", context)
     assert signal_date is not None and known_from is not None and value is not None
-    source_url = _validate_https(row["source_url"].strip(), f"{context}.source_url")
+    source_url = _validate_https(row["source_url"], f"{context}.source_url")
     return SupplySignal(
         record_id=_csv_text(row, "record_id", context),
         herb=_csv_text(row, "herb", context),

@@ -270,6 +270,18 @@ def test_load_production_areas_rejects_duplicate_herb_origin(tmp_path: Path) -> 
         config.load_production_areas(_write_json(tmp_path, [_resolved_mapping(), _resolved_mapping()]))
 
 
+def test_load_production_areas_rejects_duplicate_area_id_within_mapping(tmp_path: Path) -> None:
+    config = _external_config()
+    mapping = _resolved_mapping()
+    mapping["areas"] = [
+        _valid_area("gansu-dingxi-minxian", 0.5),
+        _valid_area("gansu-dingxi-minxian", 0.5),
+    ]
+
+    with pytest.raises(config.ExternalConfigError, match="duplicate.*area_id"):
+        config.load_production_areas(_write_json(tmp_path, [mapping]))
+
+
 @pytest.mark.parametrize(
     ("update", "match"),
     [
@@ -296,6 +308,19 @@ def test_load_production_areas_rejects_invalid_mapping_state(
 )
 def test_load_production_areas_rejects_out_of_range_coordinates(
     tmp_path: Path, field: str, value: float
+) -> None:
+    config = _external_config()
+    mapping = _resolved_mapping()
+    mapping["areas"][0][field] = value
+
+    with pytest.raises(config.ExternalConfigError, match=field):
+        config.load_production_areas(_write_json(tmp_path, [mapping]))
+
+
+@pytest.mark.parametrize("field", ["latitude", "longitude", "weight"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"), True, False])
+def test_load_production_areas_rejects_non_finite_or_boolean_numbers(
+    tmp_path: Path, field: str, value: float | bool
 ) -> None:
     config = _external_config()
     mapping = _resolved_mapping()
@@ -355,6 +380,42 @@ def test_load_production_areas_wraps_malformed_https_url(tmp_path: Path) -> None
 
     with pytest.raises(config.ExternalConfigError, match="source_url.*HTTPS"):
         config.load_production_areas(_write_json(tmp_path, [mapping]))
+
+
+@pytest.mark.parametrize(
+    "source_url",
+    [
+        "https://example.org:bad/path",
+        "https://exa mple.org/path",
+        "https://:443",
+        "https://user:secret@example.org/path",
+        "https://example.org/line\nbreak",
+        " https://example.org/path",
+    ],
+)
+def test_load_production_areas_rejects_invalid_https_url_details(
+    tmp_path: Path, source_url: str
+) -> None:
+    config = _external_config()
+    mapping = _resolved_mapping()
+    mapping["areas"][0]["source_url"] = source_url
+
+    with pytest.raises(config.ExternalConfigError, match="source_url.*HTTPS"):
+        config.load_production_areas(_write_json(tmp_path, [mapping]))
+
+
+def test_load_production_areas_accepts_https_url_with_normal_path_and_query(tmp_path: Path) -> None:
+    config = _external_config()
+    mapping = _resolved_mapping()
+    source_url = (
+        "https://example.org:8443/reports/2025/index.html"
+        "?next=https%3A%2F%2Fother.example%2Freport&q=hello%20world#section-2"
+    )
+    mapping["areas"][0]["source_url"] = source_url
+
+    loaded = config.load_production_areas(_write_json(tmp_path, [mapping]))
+
+    assert loaded[("党参", "甘肃")].areas[0].source_url == source_url
 
 
 def test_load_production_statistics_parses_dates_and_decimal(tmp_path: Path) -> None:
