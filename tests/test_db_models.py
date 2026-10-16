@@ -403,6 +403,22 @@ def test_display_config_allows_only_one_row_per_herb(
         session.commit()
 
 
+def test_display_config_defaults_to_public_and_accepts_valid_row(
+    session: Session, seeded_series: PriceSeries
+) -> None:
+    config = HerbDisplayConfig(
+        herb_id=seeded_series.herb_id,
+        primary_series_id=seeded_series.id,
+        display_order=1,
+    )
+    session.add(config)
+    session.commit()
+
+    stored = session.get(HerbDisplayConfig, seeded_series.herb_id)
+    assert stored is not None
+    assert stored.public_visible is True
+
+
 def test_session_factory_keeps_loaded_values_after_commit(engine) -> None:
     session_factory = create_session_factory(engine)
     with session_factory() as session:
