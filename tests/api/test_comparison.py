@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 from sqlalchemy import delete, event, update
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from herb_price_pipeline.database.models import (
     DataSource,
@@ -41,7 +41,7 @@ def comparable_params(catalog_data: CatalogData) -> dict[str, int]:
 
 
 def add_observation(
-    session,
+    session: Session,
     series_id: int,
     quote_date: date,
     price: str,
@@ -54,6 +54,45 @@ def add_observation(
             unit_status="unknown",
         )
     )
+
+
+def add_comparable_pair(
+    session: Session,
+    *,
+    source_id: int,
+    herb_id: int,
+    origin_id: int,
+    specification_id: int,
+    prefix: str,
+) -> None:
+    first_market = Market(code=f"{prefix}-first", name=f"{prefix}一号市场")
+    second_market = Market(code=f"{prefix}-second", name=f"{prefix}二号市场")
+    session.add_all([first_market, second_market])
+    session.flush()
+    first_series = PriceSeries(
+        series_code=f"{prefix}-first-series",
+        source_id=source_id,
+        herb_id=herb_id,
+        market_id=first_market.id,
+        origin_region_id=origin_id,
+        specification_id=specification_id,
+        source_params={},
+        unit_status="unknown",
+    )
+    second_series = PriceSeries(
+        series_code=f"{prefix}-second-series",
+        source_id=source_id,
+        herb_id=herb_id,
+        market_id=second_market.id,
+        origin_region_id=origin_id,
+        specification_id=specification_id,
+        source_params={},
+        unit_status="unknown",
+    )
+    session.add_all([first_series, second_series])
+    session.flush()
+    add_observation(session, first_series.id, date(2026, 1, 10), "901")
+    add_observation(session, second_series.id, date(2026, 1, 10), "902")
 
 
 def test_market_comparison_uses_latest_date_shared_by_two_markets(
@@ -128,50 +167,20 @@ def test_market_comparison_ignores_later_date_available_in_only_one_market(
     }
 
 
-def test_market_comparison_excludes_other_dimensions(
+def test_market_comparison_excludes_wrong_herb_with_comparable_markets(
     client,
     session_factory: sessionmaker,
     catalog_data: CatalogData,
     comparable_params: dict[str, int],
 ) -> None:
     with session_factory.begin() as session:
-        other_origin = Region(code="shanxi", name="山西", level="province")
-        other_spec = HerbSpecification(
-            herb_id=catalog_data.dangshen_id,
-            name="大条",
-        )
-        third_market = Market(code="chengdu", name="成都药市")
-        session.add_all([other_origin, other_spec, third_market])
-        session.flush()
-        wrong_origin = PriceSeries(
-            series_code="wrong-origin",
-            source_id=catalog_data.source_id,
-            herb_id=catalog_data.dangshen_id,
-            market_id=third_market.id,
-            origin_region_id=other_origin.id,
-            specification_id=catalog_data.dangshen_specification_id,
-            source_params={},
-            unit_status="unknown",
-        )
-        wrong_spec = PriceSeries(
-            series_code="wrong-spec",
-            source_id=catalog_data.source_id,
-            herb_id=catalog_data.dangshen_id,
-            market_id=catalog_data.anguo_market_id,
-            origin_region_id=catalog_data.gansu_region_id,
-            specification_id=other_spec.id,
-            source_params={},
-            unit_status="unknown",
-        )
-        session.add_all([wrong_origin, wrong_spec])
-        session.flush()
-        add_observation(session, wrong_origin.id, date(2026, 1, 10), "999")
-        add_observation(session, wrong_spec.id, date(2026, 1, 10), "999")
-        add_observation(
+        add_comparable_pair(
             session,
-            catalog_data.huangqi_series_id,
-            date(2026, 1, 10),
-            "999",
+            source_id=catalog_data.source_id,
+            herb_id=catalog_data.huangqi_id,
+            origin_id=catalog_data.gansu_region_id,
+            specification_id=catalog_data.dangshen_specification_id,
+            prefix="wrong-herb",
         )
 
     response = client.get(
@@ -179,15 +188,79 @@ def test_market_comparison_excludes_other_dimensions(
     )
 
     assert response.status_code == 200
-    payload = response.json()
-    assert payload["comparison_date"] == "2026-01-03"
-    assert {item["series_id"] for item in payload["markets"]} == {
+    assert response.json()["comparison_date"] == "2026-01-03"
+    assert {item["series_id"] for item in response.json()["markets"]} == {
         catalog_data.anguo_series_id,
         catalog_data.bozhou_series_id,
     }
 
 
-def test_market_comparison_excludes_disabled_series_and_sources(
+def test_market_comparison_excludes_wrong_origin_with_comparable_markets(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+    comparable_params: dict[str, int],
+) -> None:
+    with session_factory.begin() as session:
+        other_origin = Region(code="shanxi", name="山西", level="province")
+        session.add(other_origin)
+        session.flush()
+        add_comparable_pair(
+            session,
+            source_id=catalog_data.source_id,
+            herb_id=catalog_data.dangshen_id,
+            origin_id=other_origin.id,
+            specification_id=catalog_data.dangshen_specification_id,
+            prefix="wrong-origin",
+        )
+
+    response = client.get(
+        "/api/v1/prices/market-comparison", params=comparable_params
+    )
+
+    assert response.status_code == 200
+    assert response.json()["comparison_date"] == "2026-01-03"
+    assert {item["series_id"] for item in response.json()["markets"]} == {
+        catalog_data.anguo_series_id,
+        catalog_data.bozhou_series_id,
+    }
+
+
+def test_market_comparison_excludes_wrong_specification_with_comparable_markets(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+    comparable_params: dict[str, int],
+) -> None:
+    with session_factory.begin() as session:
+        other_specification = HerbSpecification(
+            herb_id=catalog_data.dangshen_id,
+            name="大条",
+        )
+        session.add(other_specification)
+        session.flush()
+        add_comparable_pair(
+            session,
+            source_id=catalog_data.source_id,
+            herb_id=catalog_data.dangshen_id,
+            origin_id=catalog_data.gansu_region_id,
+            specification_id=other_specification.id,
+            prefix="wrong-specification",
+        )
+
+    response = client.get(
+        "/api/v1/prices/market-comparison", params=comparable_params
+    )
+
+    assert response.status_code == 200
+    assert response.json()["comparison_date"] == "2026-01-03"
+    assert {item["series_id"] for item in response.json()["markets"]} == {
+        catalog_data.anguo_series_id,
+        catalog_data.bozhou_series_id,
+    }
+
+
+def test_market_comparison_excludes_member_with_disabled_data_source(
     client,
     session_factory: sessionmaker,
     catalog_data: CatalogData,
@@ -199,43 +272,20 @@ def test_market_comparison_excludes_disabled_series_and_sources(
             name="停用来源",
             enabled=False,
         )
-        third_market = Market(code="yulin", name="玉林药市")
-        fourth_market = Market(code="hehuachi", name="荷花池药市")
-        session.add_all([disabled_source, third_market, fourth_market])
+        session.add(disabled_source)
         session.flush()
-        disabled_by_source = PriceSeries(
-            series_code="disabled-source-series",
-            source_id=disabled_source.id,
-            herb_id=catalog_data.dangshen_id,
-            market_id=third_market.id,
-            origin_region_id=catalog_data.gansu_region_id,
-            specification_id=catalog_data.dangshen_specification_id,
-            source_params={},
-            unit_status="unknown",
+        session.execute(
+            update(PriceSeries)
+            .where(PriceSeries.id == catalog_data.bozhou_series_id)
+            .values(source_id=disabled_source.id)
         )
-        disabled_series = PriceSeries(
-            series_code="disabled-series",
-            source_id=catalog_data.source_id,
-            herb_id=catalog_data.dangshen_id,
-            market_id=fourth_market.id,
-            origin_region_id=catalog_data.gansu_region_id,
-            specification_id=catalog_data.dangshen_specification_id,
-            source_params={},
-            unit_status="unknown",
-            enabled=False,
-        )
-        session.add_all([disabled_by_source, disabled_series])
-        session.flush()
-        add_observation(session, disabled_by_source.id, date(2026, 1, 10), "999")
-        add_observation(session, disabled_series.id, date(2026, 1, 10), "999")
 
     response = client.get(
         "/api/v1/prices/market-comparison", params=comparable_params
     )
 
     assert response.status_code == 200
-    assert response.json()["comparison_date"] == "2026-01-03"
-    assert len(response.json()["markets"]) == 2
+    assert response.json() == EMPTY_COMPARISON
 
 
 def test_market_comparison_deduplicates_sources_using_lowest_series_id(
@@ -307,7 +357,7 @@ def test_market_comparison_applies_inclusive_date_range(
     assert response.json()["comparison_date"] == "2026-01-02"
 
 
-def test_market_comparison_returns_empty_when_only_one_market_is_eligible(
+def test_market_comparison_excludes_member_with_disabled_price_series(
     client,
     session_factory: sessionmaker,
     catalog_data: CatalogData,
