@@ -1,15 +1,30 @@
-from collections.abc import Callable
-from typing import Any
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from threading import Lock
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.errors import ApiError, error_payload
 from herb_price_pipeline.api.health import router as health_router
 
 
-def create_app(session_factory: Callable[[], Any] | None = None) -> FastAPI:
-    application = FastAPI(title="中药材行情分析与预测平台")
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    yield
+    engine = getattr(application.state, "application_owned_engine", None)
+    if engine is not None:
+        engine.dispose()
+
+
+def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
+    application = FastAPI(
+        title="中药材行情分析与预测平台",
+        lifespan=lifespan,
+    )
+    application.state.session_factory_lock = Lock()
     if session_factory is not None:
         application.state.session_factory = session_factory
 
@@ -17,7 +32,7 @@ def create_app(session_factory: Callable[[], Any] | None = None) -> FastAPI:
     async def handle_api_error(_request: Request, error: ApiError) -> JSONResponse:
         return JSONResponse(
             status_code=error.status_code,
-            content=error_payload(error),
+            content=jsonable_encoder(error_payload(error)),
         )
 
     application.include_router(health_router)
