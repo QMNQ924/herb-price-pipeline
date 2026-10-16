@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
@@ -14,7 +14,9 @@ from herb_price_pipeline.database.models import (
     HerbSpecification,
     Market,
     PriceObservation,
+    PricePrediction,
     PriceSeries,
+    PredictionRun,
     Region,
 )
 from tests.api.conftest import CatalogData
@@ -404,7 +406,12 @@ def test_dashboard_returns_required_public_sections_and_primary_data(
         item["series_id"] for item in payload["market_comparison"]["markets"]
     } == {catalog_data.anguo_series_id, catalog_data.bozhou_series_id}
     assert payload["ranking"]["period"] == "30d"
-    assert payload["prediction"] == {"enabled": False, "status": "preparing"}
+    assert payload["prediction"] == {
+        "enabled": False,
+        "status": "preparing",
+        "message": "预测模型正在准备中",
+        "points": [],
+    }
     assert [item["herb_id"] for item in payload["herb_overview"]] == [
         catalog_data.huangqi_id,
         catalog_data.dangshen_id,
@@ -424,6 +431,54 @@ def test_dashboard_returns_required_public_sections_and_primary_data(
                 assert_no_internal_fields(child)
 
     assert_no_internal_fields(payload)
+
+
+def test_dashboard_prediction_uses_latest_successful_global_run_for_selection(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+) -> None:
+    seed_dashboard_history(session_factory, catalog_data)
+    with session_factory.begin() as session:
+        run = PredictionRun(
+            model_name="prophet",
+            model_version="v2",
+            status="published",
+            trained_at=datetime(2026, 2, 28, 8, 0),
+            generated_at=datetime(2026, 3, 1, 8, 0),
+        )
+        session.add(run)
+        session.flush()
+        session.add(
+            PricePrediction(
+                run_id=run.id,
+                series_id=catalog_data.anguo_series_id,
+                target_date=date(2026, 3, 2),
+                predicted_price=Decimal("121"),
+                lower_price=Decimal("115"),
+                upper_price=Decimal("127"),
+            )
+        )
+
+    ready = client.get(
+        "/api/v1/dashboard", params={"herb_id": catalog_data.dangshen_id}
+    )
+    preparing = client.get(
+        "/api/v1/dashboard", params={"herb_id": catalog_data.huangqi_id}
+    )
+
+    assert ready.status_code == 200
+    assert ready.json()["prediction"]["enabled"] is True
+    assert ready.json()["prediction"]["status"] == "ready"
+    assert ready.json()["prediction"]["model_version"] == "v2"
+    assert ready.json()["prediction"]["points"][0]["predicted_price"] == "121.0000"
+    assert preparing.status_code == 200
+    assert preparing.json()["prediction"] == {
+        "enabled": False,
+        "status": "preparing",
+        "message": "预测模型正在准备中",
+        "points": [],
+    }
 
 
 @pytest.mark.parametrize(

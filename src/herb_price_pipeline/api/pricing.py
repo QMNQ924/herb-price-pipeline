@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
@@ -16,9 +16,13 @@ from herb_price_pipeline.api.dependencies import get_db_session
 from herb_price_pipeline.api.errors import ApiError, PublicErrorEnvelope
 from herb_price_pipeline.database.models import (
     DataSource,
+    Herb,
     HerbDisplayConfig,
+    HerbSpecification,
+    Market,
     PriceObservation,
     PriceSeries,
+    Region,
 )
 
 
@@ -38,6 +42,11 @@ class PriceRangeQuery(BaseModel):
 
 class PriceTrendQuery(PriceRangeQuery):
     granularity: Literal["day", "month"] = "day"
+
+
+class PriceDetailsQuery(PriceRangeQuery):
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=50, ge=1, le=200)
 
 
 class PriceSummaryResponse(BaseModel):
@@ -71,6 +80,28 @@ class PriceTrendResponse(BaseModel):
     points: list[PriceTrendPoint]
     currency: Literal["CNY"] = "CNY"
     display_unit: Literal["元"] = "元"
+
+
+class PriceDetailItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    date: date
+    herb: str
+    market: str
+    origin: str
+    specification: str
+    price: str
+    display_unit: Literal["元"] = "元"
+
+
+class PriceDetailsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[PriceDetailItem]
+    page: int
+    page_size: int
+    has_previous: bool
+    has_next: bool
 
 
 @dataclass(frozen=True)
@@ -125,10 +156,12 @@ def _validate_date_range(start_date: date | None, end_date: date | None) -> None
         )
 
 
-def _ensure_public_series(session: Session, series_id: int) -> None:
-    visible_series_id = session.scalar(
-        select(PriceSeries.id)
+def _ensure_public_series(session: Session, series_id: int) -> str:
+    herb_name = session.scalar(
+        select(Herb.name)
+        .select_from(PriceSeries)
         .join(DataSource, DataSource.id == PriceSeries.source_id)
+        .join(Herb, Herb.id == PriceSeries.herb_id)
         .join(
             HerbDisplayConfig,
             HerbDisplayConfig.herb_id == PriceSeries.herb_id,
@@ -140,12 +173,13 @@ def _ensure_public_series(session: Session, series_id: int) -> None:
             HerbDisplayConfig.public_visible.is_(True),
         )
     )
-    if visible_series_id is None:
+    if herb_name is None:
         raise ApiError(
             status_code=404,
             code="PRICE_SERIES_NOT_FOUND",
             message="未找到指定价格序列",
         )
+    return herb_name
 
 
 def _observation_query(
@@ -177,6 +211,86 @@ def _load_observations(
         ObservationPoint(quote_date=row.quote_date, price=row.source_price)
         for row in rows
     ]
+
+
+def _public_price_rows_query(
+    series_id: int,
+    start_date: date | None,
+    end_date: date | None,
+) -> Select:
+    statement = (
+        select(
+            PriceObservation.quote_date,
+            Herb.name.label("herb"),
+            Market.name.label("market"),
+            Region.name.label("origin"),
+            HerbSpecification.name.label("specification"),
+            PriceObservation.source_price,
+        )
+        .join(PriceSeries, PriceSeries.id == PriceObservation.series_id)
+        .join(Herb, Herb.id == PriceSeries.herb_id)
+        .join(Market, Market.id == PriceSeries.market_id)
+        .join(Region, Region.id == PriceSeries.origin_region_id)
+        .join(
+            HerbSpecification,
+            HerbSpecification.id == PriceSeries.specification_id,
+        )
+        .where(PriceObservation.series_id == series_id)
+    )
+    if start_date is not None:
+        statement = statement.where(PriceObservation.quote_date >= start_date)
+    if end_date is not None:
+        statement = statement.where(PriceObservation.quote_date <= end_date)
+    return statement.order_by(PriceObservation.quote_date.desc())
+
+
+def load_public_price_rows(
+    session: Session,
+    query: PriceRangeQuery,
+    *,
+    offset: int = 0,
+    limit: int | None = None,
+) -> list[PriceDetailItem]:
+    _validate_date_range(query.start_date, query.end_date)
+    _ensure_public_series(session, query.series_id)
+    statement = _public_price_rows_query(
+        query.series_id,
+        query.start_date,
+        query.end_date,
+    ).offset(offset)
+    if limit is not None:
+        statement = statement.limit(limit)
+    return [
+        PriceDetailItem(
+            date=row.quote_date,
+            herb=row.herb,
+            market=row.market,
+            origin=row.origin,
+            specification=row.specification,
+            price=_format_price(row.source_price),
+        )
+        for row in session.execute(statement).all()
+    ]
+
+
+def get_price_details(
+    session: Session,
+    query: PriceDetailsQuery,
+) -> PriceDetailsResponse:
+    offset = (query.page - 1) * query.page_size
+    rows = load_public_price_rows(
+        session,
+        query,
+        offset=offset,
+        limit=query.page_size + 1,
+    )
+    return PriceDetailsResponse(
+        items=rows[: query.page_size],
+        page=query.page,
+        page_size=query.page_size,
+        has_previous=query.page > 1,
+        has_next=len(rows) > query.page_size,
+    )
 
 
 def _baseline_on_or_before(
@@ -316,3 +430,20 @@ def price_trend(
     session: Session = Depends(get_db_session),
 ) -> PriceTrendResponse:
     return get_price_trend(session, query)
+
+
+@router.get(
+    "",
+    response_model=PriceDetailsResponse,
+    responses={
+        404: {"model": PublicErrorEnvelope},
+        422: {"model": PublicErrorEnvelope},
+        500: {"model": PublicErrorEnvelope},
+        503: {"model": PublicErrorEnvelope},
+    },
+)
+def price_details(
+    query: Annotated[PriceDetailsQuery, Query()],
+    session: Session = Depends(get_db_session),
+) -> PriceDetailsResponse:
+    return get_price_details(session, query)

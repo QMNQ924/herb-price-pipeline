@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from threading import Lock
@@ -6,14 +7,24 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.catalog import router as catalog_router
 from herb_price_pipeline.api.comparison import router as comparison_router
 from herb_price_pipeline.api.dashboard import router as dashboard_router
-from herb_price_pipeline.api.errors import ApiError, error_payload
+from herb_price_pipeline.api.errors import (
+    ApiError,
+    PublicErrorEnvelope,
+    error_payload,
+)
+from herb_price_pipeline.api.exports import router as exports_router
 from herb_price_pipeline.api.health import router as health_router
+from herb_price_pipeline.api.predictions import router as predictions_router
 from herb_price_pipeline.api.pricing import router as pricing_router
+
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -28,6 +39,10 @@ def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
     application = FastAPI(
         title="中药材行情分析与预测平台",
         lifespan=lifespan,
+        responses={
+            500: {"model": PublicErrorEnvelope},
+            503: {"model": PublicErrorEnvelope},
+        },
     )
     application.state.session_factory_lock = Lock()
     if session_factory is not None:
@@ -75,9 +90,43 @@ def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
             content=jsonable_encoder(error_payload(public_error)),
         )
 
+    @application.exception_handler(SQLAlchemyError)
+    async def handle_database_error(
+        _request: Request,
+        _error: SQLAlchemyError,
+    ) -> JSONResponse:
+        logger.exception("数据库访问失败")
+        public_error = ApiError(
+            status_code=503,
+            code="DATABASE_UNAVAILABLE",
+            message="数据库暂时不可用，请稍后重试",
+        )
+        return JSONResponse(
+            status_code=public_error.status_code,
+            content=jsonable_encoder(error_payload(public_error)),
+        )
+
+    @application.exception_handler(Exception)
+    async def handle_unexpected_error(
+        _request: Request,
+        _error: Exception,
+    ) -> JSONResponse:
+        logger.exception("未处理的服务器异常")
+        public_error = ApiError(
+            status_code=500,
+            code="INTERNAL_SERVER_ERROR",
+            message="服务器内部错误，请稍后重试",
+        )
+        return JSONResponse(
+            status_code=public_error.status_code,
+            content=jsonable_encoder(error_payload(public_error)),
+        )
+
     application.include_router(health_router)
     application.include_router(catalog_router)
     application.include_router(pricing_router)
+    application.include_router(exports_router)
+    application.include_router(predictions_router)
     application.include_router(comparison_router)
     application.include_router(dashboard_router)
     return application

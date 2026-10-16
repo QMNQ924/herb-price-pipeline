@@ -30,6 +30,10 @@ from herb_price_pipeline.api.pricing import (
     get_price_trend,
     percent_change,
 )
+from herb_price_pipeline.api.predictions import (
+    PredictionSeriesResponse,
+    get_series_prediction,
+)
 from herb_price_pipeline.database.models import (
     DataSource,
     PriceObservation,
@@ -105,13 +109,6 @@ class HerbOverviewItem(BaseModel):
     display_unit: Literal["元"] = "元"
 
 
-class PredictionPreparing(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    enabled: Literal[False] = False
-    status: Literal["preparing"] = "preparing"
-
-
 class DashboardResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -121,7 +118,7 @@ class DashboardResponse(BaseModel):
     market_comparison: MarketComparisonResponse
     ranking: RankingResponse
     herb_overview: list[HerbOverviewItem]
-    prediction: PredictionPreparing
+    prediction: PredictionSeriesResponse
     data_as_of: date | None
 
 
@@ -372,7 +369,7 @@ def get_dashboard(
         market_comparison=comparison,
         ranking=ranking,
         herb_overview=_build_overview(herbs, histories),
-        prediction=PredictionPreparing(),
+        prediction=get_series_prediction(session, selected.primary_series_id),
         data_as_of=data_as_of,
     )
 
