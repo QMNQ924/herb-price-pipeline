@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.dependencies import get_db_session
 from herb_price_pipeline.api.errors import ApiError
 from herb_price_pipeline.database.models import (
+    DataSource,
     Herb,
     HerbDisplayConfig,
     HerbSpecification,
@@ -17,7 +19,54 @@ from herb_price_pipeline.database.models import (
 router = APIRouter(prefix="/api/v1")
 
 
-def list_public_herbs(session: Session) -> list[dict[str, object]]:
+class HerbCatalogEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    code: str
+    name: str
+    primary_series_id: int
+
+
+class DimensionOption(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    code: str
+    name: str
+
+
+class SpecificationOption(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    name: str
+
+
+class SeriesCombination(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    series_id: int
+    market_id: int
+    market_code: str
+    market_name: str
+    origin_id: int
+    origin_code: str
+    origin_name: str
+    specification_id: int
+    specification_name: str
+
+
+class HerbFilterPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    markets: list[DimensionOption]
+    origins: list[DimensionOption]
+    specifications: list[SpecificationOption]
+    combinations: list[SeriesCombination]
+
+
+def list_public_herbs(session: Session) -> list[HerbCatalogEntry]:
     rows = session.execute(
         select(
             Herb.id,
@@ -30,17 +79,23 @@ def list_public_herbs(session: Session) -> list[dict[str, object]]:
         .order_by(HerbDisplayConfig.display_order, Herb.id)
     )
     return [
-        {
-            "id": row.id,
-            "code": row.code,
-            "name": row.name,
-            "primary_series_id": row.primary_series_id,
-        }
+        HerbCatalogEntry(
+            id=row.id,
+            code=row.code,
+            name=row.name,
+            primary_series_id=row.primary_series_id,
+        )
         for row in rows
     ]
 
 
-def get_herb_filters(session: Session, herb_id: int) -> dict[str, object]:
+def get_herb_filters(session: Session, herb_id: int) -> HerbFilterPayload:
+    """Return one deterministic series for each public dimension combination.
+
+    Data sources are intentionally not part of the public filtering contract. Only
+    enabled sources participate, and the lowest ``PriceSeries.id`` wins when two
+    enabled sources provide the same market, origin, and specification.
+    """
     public_herb_id = session.scalar(
         select(Herb.id)
         .join(HerbDisplayConfig, HerbDisplayConfig.herb_id == Herb.id)
@@ -68,6 +123,7 @@ def get_herb_filters(session: Session, herb_id: int) -> dict[str, object]:
             HerbSpecification.id.label("specification_id"),
             HerbSpecification.name.label("specification_name"),
         )
+        .join(DataSource, DataSource.id == PriceSeries.source_id)
         .join(Market, Market.id == PriceSeries.market_id)
         .join(Region, Region.id == PriceSeries.origin_region_id)
         .join(
@@ -77,6 +133,7 @@ def get_herb_filters(session: Session, herb_id: int) -> dict[str, object]:
         .where(
             PriceSeries.herb_id == herb_id,
             PriceSeries.enabled.is_(True),
+            DataSource.enabled.is_(True),
         )
         .order_by(
             Market.id,
@@ -86,64 +143,73 @@ def get_herb_filters(session: Session, herb_id: int) -> dict[str, object]:
         )
     ).all()
 
-    markets: dict[int, dict[str, object]] = {}
-    origins: dict[int, dict[str, object]] = {}
-    specifications: dict[int, dict[str, object]] = {}
-    combinations: list[dict[str, object]] = []
+    markets: dict[int, DimensionOption] = {}
+    origins: dict[int, DimensionOption] = {}
+    specifications: dict[int, SpecificationOption] = {}
+    combinations: list[SeriesCombination] = []
+    selected_dimensions: set[tuple[int, int, int]] = set()
     for row in rows:
+        dimensions = (
+            row.market_id,
+            row.origin_id,
+            row.specification_id,
+        )
+        if dimensions in selected_dimensions:
+            continue
+        selected_dimensions.add(dimensions)
         markets.setdefault(
             row.market_id,
-            {
-                "id": row.market_id,
-                "code": row.market_code,
-                "name": row.market_name,
-            },
+            DimensionOption(
+                id=row.market_id,
+                code=row.market_code,
+                name=row.market_name,
+            ),
         )
         origins.setdefault(
             row.origin_id,
-            {
-                "id": row.origin_id,
-                "code": row.origin_code,
-                "name": row.origin_name,
-            },
+            DimensionOption(
+                id=row.origin_id,
+                code=row.origin_code,
+                name=row.origin_name,
+            ),
         )
         specifications.setdefault(
             row.specification_id,
-            {
-                "id": row.specification_id,
-                "name": row.specification_name,
-            },
+            SpecificationOption(
+                id=row.specification_id,
+                name=row.specification_name,
+            ),
         )
         combinations.append(
-            {
-                "series_id": row.series_id,
-                "market_id": row.market_id,
-                "market_code": row.market_code,
-                "market_name": row.market_name,
-                "origin_id": row.origin_id,
-                "origin_code": row.origin_code,
-                "origin_name": row.origin_name,
-                "specification_id": row.specification_id,
-                "specification_name": row.specification_name,
-            }
+            SeriesCombination(
+                series_id=row.series_id,
+                market_id=row.market_id,
+                market_code=row.market_code,
+                market_name=row.market_name,
+                origin_id=row.origin_id,
+                origin_code=row.origin_code,
+                origin_name=row.origin_name,
+                specification_id=row.specification_id,
+                specification_name=row.specification_name,
+            )
         )
 
-    return {
-        "markets": list(markets.values()),
-        "origins": list(origins.values()),
-        "specifications": list(specifications.values()),
-        "combinations": combinations,
-    }
+    return HerbFilterPayload(
+        markets=list(markets.values()),
+        origins=list(origins.values()),
+        specifications=list(specifications.values()),
+        combinations=combinations,
+    )
 
 
-@router.get("/herbs")
-def herbs(session: Session = Depends(get_db_session)) -> list[dict[str, object]]:
+@router.get("/herbs", response_model=list[HerbCatalogEntry])
+def herbs(session: Session = Depends(get_db_session)) -> list[HerbCatalogEntry]:
     return list_public_herbs(session)
 
 
-@router.get("/herbs/{herb_id}/filters")
+@router.get("/herbs/{herb_id}/filters", response_model=HerbFilterPayload)
 def herb_filters(
     herb_id: int,
     session: Session = Depends(get_db_session),
-) -> dict[str, object]:
+) -> HerbFilterPayload:
     return get_herb_filters(session, herb_id)

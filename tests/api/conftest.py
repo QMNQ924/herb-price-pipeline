@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -27,8 +27,14 @@ from herb_price_pipeline.database.models import (
 
 @dataclass(frozen=True)
 class CatalogData:
+    source_id: int
     dangshen_id: int
     huangqi_id: int
+    anguo_market_id: int
+    bozhou_market_id: int
+    gansu_region_id: int
+    dangshen_specification_id: int
+    huangqi_specification_id: int
     anguo_series_id: int
     bozhou_series_id: int
     huangqi_series_id: int
@@ -41,6 +47,13 @@ def session_factory() -> Iterator[sessionmaker]:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+
+    def enable_foreign_keys(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    event.listen(engine, "connect", enable_foreign_keys)
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     try:
@@ -123,8 +136,14 @@ def catalog_data(session_factory: sessionmaker) -> CatalogData:
             )
 
     return CatalogData(
+        source_id=source.id,
         dangshen_id=dangshen.id,
         huangqi_id=huangqi.id,
+        anguo_market_id=anguo.id,
+        bozhou_market_id=bozhou.id,
+        gansu_region_id=gansu.id,
+        dangshen_specification_id=dangshen_spec.id,
+        huangqi_specification_id=huangqi_spec.id,
         anguo_series_id=anguo_series.id,
         bozhou_series_id=bozhou_series.id,
         huangqi_series_id=huangqi_series.id,
