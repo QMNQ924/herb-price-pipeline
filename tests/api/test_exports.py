@@ -10,6 +10,8 @@ import pytest
 from sqlalchemy import delete, update
 from sqlalchemy.orm import sessionmaker
 
+from herb_price_pipeline.api import exports as exports_api
+from herb_price_pipeline.api.pricing import PriceDetailItem, PriceRangeQuery
 from herb_price_pipeline.database.models import (
     Herb,
     HerbSpecification,
@@ -225,6 +227,83 @@ def test_csv_matches_filtered_json_rows_and_has_safe_headers(
     assert date.today().isoformat() in disposition
 
 
+def test_csv_stream_emits_first_row_without_consuming_remaining_rows() -> None:
+    consumed = 0
+
+    def lazy_rows():
+        nonlocal consumed
+        for day in (1, 2):
+            consumed += 1
+            if consumed > 1:
+                raise AssertionError("CSV stream consumed rows beyond the requested chunk")
+            yield PriceDetailItem(
+                date=date(2026, 1, day),
+                herb="党参",
+                market="安国药市",
+                origin="甘肃",
+                specification="中条",
+                price="50.0000",
+            )
+
+    stream = exports_api._stream_csv(lazy_rows())
+
+    assert next(stream) == "\ufeff"
+    assert next(stream) == "日期,药材,市场,产地,规格,价格,价格单位\r\n"
+    assert consumed == 0
+    assert next(stream) == "2026-01-01,党参,安国药市,甘肃,中条,50.0000,元\r\n"
+    assert consumed == 1
+
+
+def test_csv_export_does_not_call_eager_price_list_loader(
+    client,
+    catalog_data: CatalogData,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_if_called(*_args, **_kwargs):
+        raise AssertionError("CSV export must not load all rows into a list")
+
+    monkeypatch.setattr(
+        exports_api,
+        "load_public_price_rows",
+        fail_if_called,
+        raising=False,
+    )
+
+    response = client.get(
+        "/api/v1/exports/prices.csv",
+        params={"series_id": catalog_data.anguo_series_id},
+    )
+
+    assert response.status_code == 200
+
+
+def test_public_price_export_iterator_uses_streaming_execution_options(
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    iterator_factory = getattr(exports_api, "iter_public_price_rows", None)
+    assert callable(iterator_factory), "CSV export needs a dedicated lazy row iterator"
+    query = PriceRangeQuery(series_id=catalog_data.anguo_series_id)
+
+    with session_factory() as session:
+        execution_options: list[dict[str, object]] = []
+        execute = session.execute
+
+        def capture_execute(statement, *args, **kwargs):
+            execution_options.append(dict(statement.get_execution_options()))
+            return execute(statement, *args, **kwargs)
+
+        monkeypatch.setattr(session, "execute", capture_execute)
+        rows = iterator_factory(session, query)
+
+        first = next(rows)
+        rows.close()
+
+    assert first.date == date(2026, 1, 3)
+    assert execution_options == [{"stream_results": True, "yield_per": 500}]
+
+
 def test_csv_escapes_formula_text_and_never_exports_internal_fields(
     client,
     session_factory: sessionmaker,
@@ -265,18 +344,43 @@ def test_csv_escapes_formula_text_and_never_exports_internal_fields(
         assert internal not in text
 
 
-def test_csv_has_public_errors_and_concrete_openapi(client) -> None:
+def test_csv_has_public_errors_and_concrete_openapi(
+    client,
+    catalog_data: CatalogData,
+) -> None:
     missing = client.get("/api/v1/exports/prices.csv", params={"series_id": 999999})
     invalid = client.get("/api/v1/exports/prices.csv", params={"series_id": "secret"})
+    reversed_range = client.get(
+        "/api/v1/exports/prices.csv",
+        params={
+            "series_id": catalog_data.anguo_series_id,
+            "start_date": "2026-02-02",
+            "end_date": "2026-02-01",
+        },
+    )
+    success = client.get(
+        "/api/v1/exports/prices.csv",
+        params={"series_id": catalog_data.anguo_series_id},
+    )
 
     assert missing.status_code == 404
     assert missing.headers["content-type"].startswith("application/json")
     assert missing.json()["error"]["code"] == "PRICE_SERIES_NOT_FOUND"
     assert invalid.status_code == 422
     assert invalid.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert reversed_range.status_code == 422
+    assert reversed_range.headers["content-type"].startswith("application/json")
+    assert reversed_range.json()["error"]["code"] == "INVALID_DATE_RANGE"
     operation = client.get("/openapi.json").json()["paths"][
         "/api/v1/exports/prices.csv"
     ]["get"]
+    assert operation["responses"]["200"]["content"]["text/csv"]["schema"] == {
+        "type": "string",
+        "format": "binary",
+    }
+    assert success.headers["content-type"].split(";", 1)[0] in operation[
+        "responses"
+    ]["200"]["content"]
     error_schema = {"$ref": "#/components/schemas/PublicErrorEnvelope"}
     for status in ("404", "422", "500", "503"):
         assert operation["responses"][status]["content"]["application/json"][
