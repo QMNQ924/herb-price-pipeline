@@ -39,10 +39,39 @@ def _csv_line(values: tuple[str, ...]) -> str:
     return buffer.getvalue()
 
 
+class _PublicPriceRowIterator(Iterator[PriceDetailItem]):
+    def __init__(self, result) -> None:
+        self._result = result
+        self._rows = iter(result)
+        self._closed = False
+
+    def __next__(self) -> PriceDetailItem:
+        if self._closed:
+            raise StopIteration
+        try:
+            row = next(self._rows)
+            return PriceDetailItem(
+                date=row.quote_date,
+                herb=row.herb,
+                market=row.market,
+                origin=row.origin,
+                specification=row.specification,
+                price=_format_price(row.source_price),
+            )
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        if not self._closed:
+            self._closed = True
+            self._result.close()
+
+
 def iter_public_price_rows(
     session: Session,
     query: PriceRangeQuery,
-) -> Iterator[PriceDetailItem]:
+) -> _PublicPriceRowIterator:
     statement = _public_price_rows_query(
         query.series_id,
         query.start_date,
@@ -51,33 +80,30 @@ def iter_public_price_rows(
         stream_results=True,
         yield_per=CSV_STREAM_BATCH_SIZE,
     )
-    with session.execute(statement) as result:
-        for row in result:
-            yield PriceDetailItem(
-                date=row.quote_date,
-                herb=row.herb,
-                market=row.market,
-                origin=row.origin,
-                specification=row.specification,
-                price=_format_price(row.source_price),
-            )
+    result = session.execute(statement)
+    return _PublicPriceRowIterator(result)
 
 
 def _stream_csv(rows: Iterable[PriceDetailItem]) -> Iterator[str]:
-    yield "\ufeff"
-    yield _csv_line(CSV_HEADER)
-    for row in rows:
-        yield _csv_line(
-            (
-                row.date.isoformat(),
-                _safe_csv_text(row.herb),
-                _safe_csv_text(row.market),
-                _safe_csv_text(row.origin),
-                _safe_csv_text(row.specification),
-                row.price,
-                row.display_unit,
+    try:
+        yield "\ufeff"
+        yield _csv_line(CSV_HEADER)
+        for row in rows:
+            yield _csv_line(
+                (
+                    row.date.isoformat(),
+                    _safe_csv_text(row.herb),
+                    _safe_csv_text(row.market),
+                    _safe_csv_text(row.origin),
+                    _safe_csv_text(row.specification),
+                    row.price,
+                    row.display_unit,
+                )
             )
-        )
+    finally:
+        close = getattr(rows, "close", None)
+        if close is not None:
+            close()
 
 
 @router.get(

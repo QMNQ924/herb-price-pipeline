@@ -4,13 +4,17 @@ import csv
 import io
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 from urllib.parse import quote
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import delete, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
 from herb_price_pipeline.api import exports as exports_api
+from herb_price_pipeline.api.app import create_app
 from herb_price_pipeline.api.pricing import PriceDetailItem, PriceRangeQuery
 from herb_price_pipeline.database.models import (
     Herb,
@@ -254,6 +258,35 @@ def test_csv_stream_emits_first_row_without_consuming_remaining_rows() -> None:
     assert consumed == 1
 
 
+def test_csv_stream_close_closes_lazy_row_iterator() -> None:
+    class ClosingRows:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def __iter__(self):
+            yield PriceDetailItem(
+                date=date(2026, 1, 1),
+                herb="党参",
+                market="安国药市",
+                origin="甘肃",
+                specification="中条",
+                price="50.0000",
+            )
+
+        def close(self) -> None:
+            self.closed = True
+
+    rows = ClosingRows()
+    stream = exports_api._stream_csv(rows)
+    next(stream)
+    next(stream)
+    next(stream)
+
+    stream.close()
+
+    assert rows.closed is True
+
+
 def test_csv_export_does_not_call_eager_price_list_loader(
     client,
     catalog_data: CatalogData,
@@ -297,11 +330,105 @@ def test_public_price_export_iterator_uses_streaming_execution_options(
         monkeypatch.setattr(session, "execute", capture_execute)
         rows = iterator_factory(session, query)
 
+        assert execution_options == [{"stream_results": True, "yield_per": 500}]
         first = next(rows)
         rows.close()
 
     assert first.date == date(2026, 1, 3)
     assert execution_options == [{"stream_results": True, "yield_per": 500}]
+
+
+def test_public_price_export_iterator_executes_before_consuming_and_closes_result(
+    catalog_data: CatalogData,
+) -> None:
+    class TrackingResult:
+        def __init__(self) -> None:
+            self.consumed = 0
+            self.closed = False
+            self._rows = iter(
+                [
+                    SimpleNamespace(
+                        quote_date=date(2026, 1, 3),
+                        herb="党参",
+                        market="安国药市",
+                        origin="甘肃",
+                        specification="中条",
+                        source_price=Decimal("52.34567"),
+                    ),
+                    SimpleNamespace(
+                        quote_date=date(2026, 1, 2),
+                        herb="党参",
+                        market="安国药市",
+                        origin="甘肃",
+                        specification="中条",
+                        source_price=Decimal("51.2"),
+                    ),
+                ]
+            )
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            row = next(self._rows)
+            self.consumed += 1
+            return row
+
+        def close(self) -> None:
+            self.closed = True
+
+    class TrackingSession:
+        def __init__(self, result: TrackingResult) -> None:
+            self.result = result
+            self.executed = False
+
+        def execute(self, _statement):
+            self.executed = True
+            return self.result
+
+    result = TrackingResult()
+    session = TrackingSession(result)
+
+    rows = exports_api.iter_public_price_rows(
+        session,
+        PriceRangeQuery(series_id=catalog_data.anguo_series_id),
+    )
+
+    assert session.executed is True
+    assert result.consumed == 0
+    assert next(rows).date == date(2026, 1, 3)
+    assert result.consumed == 1
+    rows.close()
+    assert result.closed is True
+
+
+def test_csv_query_failure_is_public_503_before_streaming(
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failing_session_factory():
+        session = session_factory()
+
+        def fail_execute(*_args, **_kwargs):
+            raise SQLAlchemyError("private database detail")
+
+        monkeypatch.setattr(session, "execute", fail_execute)
+        return session
+
+    with TestClient(
+        create_app(failing_session_factory),
+        raise_server_exceptions=False,
+    ) as failure_client:
+        response = failure_client.get(
+            "/api/v1/exports/prices.csv",
+            params={"series_id": catalog_data.anguo_series_id},
+        )
+
+    assert response.status_code == 503
+    assert response.headers["content-type"].startswith("application/json")
+    assert response.json()["error"]["code"] == "DATABASE_UNAVAILABLE"
+    assert "private database detail" not in response.text
 
 
 def test_csv_escapes_formula_text_and_never_exports_internal_fields(
