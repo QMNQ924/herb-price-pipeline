@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import type { Component } from 'vue'
 import { describe, expect, it } from 'vitest'
 
-import { routes } from '../src/router'
+import router, { routes } from '../src/router'
 
 const expectedRoutes = [
   { path: '/', name: 'dashboard', title: '行情总览' },
@@ -32,5 +32,12 @@ describe('公开页面路由', () => {
     const wrapper = mount(view.default)
 
     expect(wrapper.get('h1').text()).toBe(title)
+  })
+
+  it('导航后把中文页面标题写入文档标题', async () => {
+    await router.push('/prices')
+    await router.isReady()
+
+    expect(document.title).toBe('历史价格 - 中药材价格行情')
   })
 })

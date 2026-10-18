@@ -9,3 +9,9 @@ backups
 data
 docs
 tests
+web/node_modules
+web/dist
+web/.tmp
+web/coverage
+web/playwright-report
+web/test-results

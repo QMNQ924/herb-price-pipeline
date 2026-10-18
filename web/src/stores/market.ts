@@ -1,7 +1,11 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import { apiClient, normalizeApiFailure } from '../api/client'
+import {
+  apiClient,
+  isRequestCanceled,
+  normalizeApiFailure,
+} from '../api/client'
 import type { Herb } from '../api/types'
 
 function parseHerbId(value: string | number | null | undefined): number | null {
@@ -21,6 +25,7 @@ export const useMarketStore = defineStore('market', () => {
   const loading = ref(false)
   const error = ref<string | null>(null)
   let latestRequest = 0
+  let herbLoadController: AbortController | null = null
 
   const currentHerb = computed(
     () => herbs.value.find((herb) => herb.id === currentHerbId.value) ?? null,
@@ -35,12 +40,24 @@ export const useMarketStore = defineStore('market', () => {
     return true
   }
 
+  function cancelHerbLoad(): void {
+    latestRequest += 1
+    herbLoadController?.abort()
+    herbLoadController = null
+    loading.value = false
+  }
+
   async function loadHerbs(preferredHerbId?: string | number | null): Promise<void> {
     const requestId = ++latestRequest
+    herbLoadController?.abort()
+    const controller = new AbortController()
+    herbLoadController = controller
     loading.value = true
     error.value = null
     try {
-      const response = await apiClient.get<Herb[]>('/herbs')
+      const response = await apiClient.get<Herb[]>('/herbs', {
+        signal: controller.signal,
+      })
       if (requestId !== latestRequest) {
         return
       }
@@ -57,10 +74,15 @@ export const useMarketStore = defineStore('market', () => {
       if (requestId !== latestRequest) {
         return
       }
-      error.value = normalizeApiFailure(requestError).message
+      if (!isRequestCanceled(requestError)) {
+        error.value = normalizeApiFailure(requestError).message
+      }
     } finally {
       if (requestId === latestRequest) {
         loading.value = false
+        if (herbLoadController === controller) {
+          herbLoadController = null
+        }
       }
     }
   }
@@ -71,6 +93,7 @@ export const useMarketStore = defineStore('market', () => {
     currentHerb,
     loading,
     error,
+    cancelHerbLoad,
     loadHerbs,
     setCurrentHerb,
   }

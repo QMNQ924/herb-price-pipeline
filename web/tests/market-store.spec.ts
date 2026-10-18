@@ -1,4 +1,9 @@
-import { AxiosHeaders, type AxiosAdapter, type AxiosResponse } from 'axios'
+import {
+  AxiosError,
+  AxiosHeaders,
+  type AxiosAdapter,
+  type AxiosResponse,
+} from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -130,5 +135,75 @@ describe('药材市场状态', () => {
     expect(store.herbs).toEqual(herbs)
     expect(store.currentHerbId).toBe(2)
     expect(store.loading).toBe(false)
+  })
+
+  it('新加载会真实中止旧请求信号', async () => {
+    const signals: AbortSignal[] = []
+    let markFirstStarted: () => void = () => undefined
+    const firstStarted = new Promise<void>((resolve) => {
+      markFirstStarted = resolve
+    })
+    useAdapter((config) => {
+      const signal = config.signal
+      if (!(signal instanceof AbortSignal)) {
+        throw new Error('缺少请求取消信号')
+      }
+      signals.push(signal)
+      if (signals.length === 1) {
+        markFirstStarted()
+      }
+      return new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          reject(new AxiosError('canceled', 'ERR_CANCELED', config))
+        })
+        if (signals.length === 2) {
+          resolve(ok(config, herbs))
+        }
+      })
+    })
+    const store = useMarketStore()
+
+    const older = store.loadHerbs(1)
+    await firstStarted
+    const newer = store.loadHerbs(2)
+    await Promise.all([older, newer])
+
+    expect(signals).toHaveLength(2)
+    expect(signals[0].aborted).toBe(true)
+    expect(signals[1].aborted).toBe(false)
+    expect(store.currentHerbId).toBe(2)
+    expect(store.error).toBeNull()
+  })
+
+  it('主动取消不显示错误并立即结束加载状态', async () => {
+    useAdapter(
+      (config) =>
+        new Promise((_resolve, reject) => {
+          config.signal?.addEventListener?.('abort', () => {
+            reject(new AxiosError('canceled', 'ERR_CANCELED', config))
+          })
+        }),
+    )
+    const store = useMarketStore()
+
+    const loading = store.loadHerbs()
+    store.cancelHerbLoad()
+    await loading
+
+    expect(store.loading).toBe(false)
+    expect(store.error).toBeNull()
+  })
+
+  it('请求超时显示固定中文错误并结束加载状态', async () => {
+    useAdapter(async (config) => {
+      throw new AxiosError('timeout at https://secret.example.test', 'ETIMEDOUT', config)
+    })
+    const store = useMarketStore()
+
+    await store.loadHerbs()
+
+    expect(store.loading).toBe(false)
+    expect(store.error).toBe('请求超时，请稍后重试')
+    expect(store.error).not.toContain('secret.example.test')
   })
 })
