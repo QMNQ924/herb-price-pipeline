@@ -24,6 +24,12 @@ const inputId = `herb-selector-${useId()}`
 const statusId = `${inputId}-status`
 const isEmpty = computed(() => props.herbs.length === 0)
 const isDisabled = computed(() => props.disabled || props.loading || isEmpty.value)
+const hasValidSelection = computed(
+  () => props.modelValue !== null && props.herbs.some((herb) => herb.id === props.modelValue),
+)
+const displayValue = computed(() =>
+  props.loading || isEmpty.value || !hasValidSelection.value ? '' : props.modelValue,
+)
 
 function selectHerb(event: Event) {
   const value = (event.target as HTMLSelectElement).value
@@ -37,17 +43,23 @@ function selectHerb(event: Event) {
     <div class="select-wrap">
       <select
         :id="inputId"
-        :value="modelValue ?? ''"
+        :value="displayValue"
         :disabled="isDisabled"
         :aria-describedby="disabled && !loading && !isEmpty ? statusId : undefined"
         @change="selectHerb"
       >
-        <option v-if="loading" value="">药材加载中</option>
-        <option v-else-if="isEmpty" value="">暂无可选药材</option>
-        <option v-else-if="modelValue === null" value="" disabled>请选择药材</option>
-        <option v-for="herb in herbs" :key="herb.id" :value="herb.id">
-          {{ herb.name }}
-        </option>
+        <template v-if="loading">
+          <option value="">药材加载中</option>
+        </template>
+        <template v-else-if="isEmpty">
+          <option value="">暂无可选药材</option>
+        </template>
+        <template v-else>
+          <option v-if="!hasValidSelection" value="" disabled>请选择药材</option>
+          <option v-for="herb in herbs" :key="herb.id" :value="herb.id">
+            {{ herb.name }}
+          </option>
+        </template>
       </select>
     </div>
     <p v-if="disabled && !loading && !isEmpty" :id="statusId" class="selector-status">
@@ -101,13 +113,13 @@ select {
 
 select:disabled {
   background: var(--color-canvas-deep);
-  color: var(--color-muted);
+  color: var(--color-muted-strong);
   cursor: not-allowed;
 }
 
 .selector-status {
   margin: 0;
-  color: var(--color-muted);
+  color: var(--color-muted-strong);
   font-size: var(--text-sm);
 }
 

@@ -1,17 +1,19 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import App from '../src/App.vue'
 import { routes } from '../src/router'
+
+enableAutoUnmount(afterEach)
 
 describe('应用外壳', () => {
   it('只提供全局头部、语义主内容区与路由出口', async () => {
     const page = defineComponent({ template: '<p data-page>页面内容</p>' })
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/', component: page }],
+      routes: routes.map(({ path }) => ({ path, component: page })),
     })
     await router.push('/')
     await router.isReady()

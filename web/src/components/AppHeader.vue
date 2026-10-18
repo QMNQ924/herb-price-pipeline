@@ -1,9 +1,21 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
 const isMenuOpen = ref(false)
+const menuButton = ref<HTMLButtonElement | null>(null)
+const firstMobileLink = ref<HTMLAnchorElement | null>(null)
+const mobileNavigation = ref<HTMLElement | null>(null)
+
+interface BackgroundState {
+  bodyOverflow: string
+  main: HTMLElement | null
+  mainHadInert: boolean
+}
+
+let backgroundState: BackgroundState | null = null
+let mobileMediaQuery: MediaQueryList | null = null
 
 interface NavigationItem {
   label: string
@@ -19,25 +31,146 @@ const navigation: readonly NavigationItem[] = [
   { label: '数据明细', path: '/data' },
 ]
 
-function closeMenu() {
-  isMenuOpen.value = false
+function setFirstMobileLink(value: Element | ComponentPublicInstance | null) {
+  const element = value instanceof Element ? value : value?.$el
+  firstMobileLink.value = element instanceof HTMLAnchorElement ? element : null
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    closeMenu()
+function lockBackground() {
+  if (backgroundState) {
+    return
+  }
+
+  const main = document.querySelector<HTMLElement>('.app-main')
+  backgroundState = {
+    bodyOverflow: document.body.style.overflow,
+    main,
+    mainHadInert: main?.hasAttribute('inert') ?? false,
+  }
+  document.body.style.overflow = 'hidden'
+  main?.setAttribute('inert', '')
+}
+
+function restoreBackground() {
+  if (!backgroundState) {
+    return
+  }
+
+  document.body.style.overflow = backgroundState.bodyOverflow
+  if (backgroundState.main) {
+    if (backgroundState.mainHadInert) {
+      backgroundState.main.setAttribute('inert', '')
+    } else {
+      backgroundState.main.removeAttribute('inert')
+    }
+  }
+  backgroundState = null
+}
+
+async function openMenu() {
+  if (isMenuOpen.value) {
+    return
+  }
+
+  lockBackground()
+  isMenuOpen.value = true
+  await nextTick()
+  if (isMenuOpen.value) {
+    firstMobileLink.value?.focus()
   }
 }
 
-watch(() => route.fullPath, closeMenu)
-onMounted(() => document.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
+async function closeMenu(restoreFocus = true) {
+  if (!isMenuOpen.value) {
+    return
+  }
+
+  isMenuOpen.value = false
+  restoreBackground()
+  await nextTick()
+  if (restoreFocus) {
+    menuButton.value?.focus()
+  }
+}
+
+function toggleMenu() {
+  if (isMenuOpen.value) {
+    void closeMenu()
+  } else {
+    void openMenu()
+  }
+}
+
+function focusableMenuElements(): HTMLElement[] {
+  const links = Array.from(
+    mobileNavigation.value?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [],
+  )
+  return menuButton.value ? [menuButton.value, ...links] : links
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (!isMenuOpen.value) {
+    return
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    void closeMenu()
+    return
+  }
+
+  if (event.key !== 'Tab') {
+    return
+  }
+
+  const focusable = focusableMenuElements()
+  const first = focusable[0]
+  const last = focusable.at(-1)
+  const active = document.activeElement
+  if (!first || !last) {
+    return
+  }
+
+  if (event.shiftKey && (active === first || !focusable.includes(active as HTMLElement))) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && (active === last || !focusable.includes(active as HTMLElement))) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+function onBreakpointChange(event: MediaQueryListEvent) {
+  if (!event.matches) {
+    void closeMenu(false)
+  }
+}
+
+watch(
+  () => route.fullPath,
+  () => void closeMenu(),
+)
+
+onMounted(() => {
+  document.addEventListener('keydown', onKeydown)
+  if (typeof window.matchMedia === 'function') {
+    mobileMediaQuery = window.matchMedia('(max-width: 767px)')
+    mobileMediaQuery.addEventListener('change', onBreakpointChange)
+  }
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  mobileMediaQuery?.removeEventListener('change', onBreakpointChange)
+  mobileMediaQuery = null
+  restoreBackground()
+})
 </script>
 
 <template>
   <header class="app-header">
     <div class="header-inner">
-      <RouterLink class="brand" to="/" aria-label="本草行情首页" @click="closeMenu">
+      <RouterLink class="brand" to="/" aria-label="本草行情首页" @click="closeMenu()">
         <span class="brand-mark" data-brand-mark aria-hidden="true">药</span>
         <span class="brand-name" data-brand-name>本草行情</span>
       </RouterLink>
@@ -58,12 +191,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       </nav>
 
       <button
+        ref="menuButton"
         class="menu-toggle"
         type="button"
         aria-controls="mobile-navigation"
         :aria-expanded="isMenuOpen"
         :aria-label="isMenuOpen ? '关闭导航菜单' : '打开导航菜单'"
-        @click="isMenuOpen = !isMenuOpen"
+        @click="toggleMenu"
       >
         <span aria-hidden="true" />
         <span aria-hidden="true" />
@@ -73,17 +207,24 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   </header>
 
   <div v-show="isMenuOpen" class="mobile-layer">
-    <button class="mobile-backdrop" type="button" aria-label="关闭导航菜单" @click="closeMenu" />
-    <nav id="mobile-navigation" class="mobile-navigation" aria-label="移动导航">
+    <button
+      class="mobile-backdrop"
+      type="button"
+      tabindex="-1"
+      aria-label="关闭导航菜单"
+      @click="closeMenu()"
+    />
+    <nav id="mobile-navigation" ref="mobileNavigation" class="mobile-navigation" aria-label="移动导航">
       <RouterLink
-        v-for="item in navigation"
+        v-for="(item, index) in navigation"
         :key="item.path"
+        :ref="index === 0 ? setFirstMobileLink : undefined"
         :to="item.path"
         class="mobile-nav-link"
         :class="{ 'mobile-nav-link--featured': item.featured }"
         active-class="mobile-nav-link--active"
         exact-active-class="mobile-nav-link--active"
-        @click="closeMenu"
+        @click="closeMenu()"
       >
         {{ item.label }}
       </RouterLink>
@@ -94,7 +235,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 <style scoped>
 .app-header {
   position: sticky;
-  z-index: 20;
+  z-index: var(--z-header);
   top: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--color-line) 88%, transparent);
   background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
@@ -237,6 +378,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
   .mobile-layer {
     position: fixed;
+    z-index: var(--z-drawer);
     inset: 64px 0 0;
     display: block;
   }

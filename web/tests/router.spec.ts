@@ -1,8 +1,10 @@
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import type { Component } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import router, { routes } from '../src/router'
+
+enableAutoUnmount(afterEach)
 
 const expectedRoutes = [
   { path: '/', name: 'dashboard', title: '行情总览' },
