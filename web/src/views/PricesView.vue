@@ -1,3 +1,3 @@
 <template>
-  <main><h1>历史价格</h1></main>
+  <section><h1>历史价格</h1></section>
 </template>
