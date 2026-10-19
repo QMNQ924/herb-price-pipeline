@@ -55,6 +55,14 @@ describe('前端工程边界', () => {
     expect(manifest.packageManager).toMatch(/^npm@\d+\.\d+\.\d+$/u)
   })
 
+  it('本地开发时把接口请求转发到后端而不是回退为页面文档', () => {
+    const viteSource = readText('../vite.config.ts')
+
+    expect(viteSource).toContain("'/api/v1':")
+    expect(viteSource).not.toMatch(/^\s*['"]\/api['"]\s*:/mu)
+    expect(viteSource).toContain("target: 'http://127.0.0.1:8000'")
+  })
+
   it('忽略本地环境、日志、覆盖率和端到端测试产物', () => {
     const webIgnore = readText('../.gitignore')
     const dockerIgnore = readText('../../.dockerignore')

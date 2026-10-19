@@ -1,10 +1,34 @@
+import type { AxiosAdapter } from 'axios'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import type { Component } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { apiClient } from '../src/api/client'
 import router, { routes } from '../src/router'
 
+vi.mock('../src/lib/echarts', () => ({
+  initChart: vi.fn(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() })),
+}))
+
 enableAutoUnmount(afterEach)
+
+const originalAdapter = apiClient.defaults.adapter
+const emptyHerbsAdapter: AxiosAdapter = async (config) => ({
+  data: [],
+  status: 200,
+  statusText: 'OK',
+  headers: {},
+  config,
+})
+
+beforeEach(() => {
+  apiClient.defaults.adapter = emptyHerbsAdapter
+})
+
+afterEach(() => {
+  apiClient.defaults.adapter = originalAdapter
+})
 
 const expectedRoutes = [
   { path: '/', name: 'dashboard', title: '行情总览' },
@@ -31,7 +55,7 @@ describe('公开页面路由', () => {
 
     const loader = route?.component as () => Promise<{ default: Component }>
     const view = await loader()
-    const wrapper = mount(view.default)
+    const wrapper = mount(view.default, { global: { plugins: [createPinia()] } })
 
     expect(wrapper.get('h1').text()).toBe(title)
   })
