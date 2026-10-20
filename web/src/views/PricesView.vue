@@ -8,7 +8,7 @@ import PriceHistoryChart from '../components/PriceHistoryChart.vue'
 import PriceSummaryGrid from '../components/PriceSummaryGrid.vue'
 import SeriesFilters from '../components/SeriesFilters.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
-import { compactQuery, dateRangeIsValid, queryDate, queryText } from '../lib/exploration'
+import { compactQuery, dateRangeIsValid, formatChineseDate, queryDate, queryText } from '../lib/exploration'
 
 const route = useRoute()
 const router = useRouter()
@@ -226,7 +226,10 @@ onBeforeUnmount(cancelPriceRequests)
 
     <template v-else>
       <p class="latest-price">
-        近期参考价格
+        <span>
+          近期参考价格
+          <small v-if="summary?.latest_date">实际报价日期 {{ formatChineseDate(summary.latest_date) }}</small>
+        </span>
         <strong>{{ summary?.latest_price === null || summary?.latest_price === undefined ? '暂无足够历史数据' : `${summary.latest_price} 元` }}</strong>
       </p>
       <div v-if="summaryError" class="local-error" role="alert">
@@ -269,6 +272,8 @@ onBeforeUnmount(cancelPriceRequests)
 .local-error button, .page-error button { padding: var(--space-2) var(--space-4); border: 1px solid var(--color-primary-dark); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-primary-dark); cursor: pointer; }
 .latest-price { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); padding: var(--space-5); border-radius: var(--radius-card); background: var(--color-ink); color: #fff; }
 .latest-price strong { font-size: var(--text-xl); }
+.latest-price span { display: grid; gap: var(--space-1); }
+.latest-price small { color: rgba(255,255,255,.76); font-size: var(--text-sm); }
 .related-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .related-actions a { padding: var(--space-3) var(--space-5); border: 1px solid var(--color-primary-dark); border-radius: var(--radius-control); color: var(--color-primary-dark); text-decoration: none; }
 .related-actions a:last-child { background: var(--color-primary-dark); color: #fff; }

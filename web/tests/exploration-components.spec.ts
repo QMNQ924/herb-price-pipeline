@@ -1,11 +1,33 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Herb, HerbFilters, PriceSummary } from '../src/api/types'
+import type { Herb, HerbFilters, MultiMarketTrendSeries, PriceSummary } from '../src/api/types'
+import MultiMarketTrendChart from '../src/components/MultiMarketTrendChart.vue'
 import PriceSummaryGrid from '../src/components/PriceSummaryGrid.vue'
 import SeriesFilters from '../src/components/SeriesFilters.vue'
 
 enableAutoUnmount(afterEach)
+
+const chartMocks = vi.hoisted(() => {
+  const setOption = vi.fn()
+  const resize = vi.fn()
+  const dispose = vi.fn()
+  const initChart = vi.fn(() => ({ setOption, resize, dispose }))
+  return { setOption, resize, dispose, initChart }
+})
+
+vi.mock('../src/lib/echarts', () => ({ initChart: chartMocks.initChart }))
+
+beforeEach(() => {
+  chartMocks.setOption.mockReset()
+  chartMocks.resize.mockReset()
+  chartMocks.dispose.mockReset()
+  chartMocks.initChart.mockClear()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 const herbs: Herb[] = [
   { id: 1, code: 'dangshen', name: '党参', primary_series_id: 101 },
@@ -186,5 +208,44 @@ describe('价格摘要', () => {
       '暂无足够历史数据',
     ])
     expect(wrapper.text()).not.toMatch(/公斤|千克|市斤|kg/i)
+  })
+})
+
+describe('多市场趋势图', () => {
+  it('减弱动效、响应尺寸变化、提供读屏明细并在卸载时销毁', async () => {
+    let observerCallback: ResizeObserverCallback | undefined
+    const disconnect = vi.fn()
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observerCallback = callback }
+      observe = vi.fn()
+      disconnect = disconnect
+    })
+    const series: MultiMarketTrendSeries[] = [
+      {
+        series_id: 101,
+        market_id: 10,
+        market_name: '亳州市场',
+        points: [{ date: '2026-03-01', price: '100.00', label: '价格' }],
+      },
+      {
+        series_id: 102,
+        market_id: 20,
+        market_name: '成都市场',
+        points: [{ date: '2026-03-01', price: '95.00', label: '价格' }],
+      },
+    ]
+    const wrapper = mount(MultiMarketTrendChart, { props: { series } })
+    await flushPromises()
+
+    const option = chartMocks.setOption.mock.calls.at(-1)?.[0] as { animation: boolean }
+    expect(option.animation).toBe(false)
+    expect(wrapper.get('[aria-label="多市场价格读屏明细"]').text()).toContain('成都市场 2026-03-01 95.00 元')
+    window.dispatchEvent(new Event('resize'))
+    observerCallback?.([], {} as ResizeObserver)
+    expect(chartMocks.resize).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+    expect(disconnect).toHaveBeenCalledOnce()
+    expect(chartMocks.dispose).toHaveBeenCalledOnce()
   })
 })

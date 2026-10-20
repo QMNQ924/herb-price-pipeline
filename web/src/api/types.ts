@@ -53,6 +53,13 @@ export interface PriceTrend {
   display_unit: DisplayUnit
 }
 
+export interface MultiMarketTrendSeries {
+  series_id: number
+  market_id: number
+  market_name: string
+  points: PricePoint[]
+}
+
 export interface PriceSummary {
   latest_price: DecimalString | null
   latest_date: DateString | null

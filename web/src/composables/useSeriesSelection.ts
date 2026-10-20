@@ -194,4 +194,3 @@ export function useSeriesSelection(options: SeriesSelectionOptions = {}) {
     selectSpecification,
   }
 }
-

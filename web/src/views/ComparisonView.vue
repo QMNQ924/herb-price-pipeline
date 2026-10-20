@@ -3,8 +3,13 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { apiClient, isRequestCanceled, normalizeApiFailure } from '../api/client'
-import type { MarketComparison as MarketComparisonData } from '../api/types'
+import type {
+  MarketComparison as MarketComparisonData,
+  MultiMarketTrendSeries,
+  PriceTrend,
+} from '../api/types'
 import MarketComparison from '../components/MarketComparison.vue'
+import MultiMarketTrendChart from '../components/MultiMarketTrendChart.vue'
 import SeriesFilters from '../components/SeriesFilters.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
 import { compactQuery, dateRangeIsValid, queryDate } from '../lib/exploration'
@@ -21,10 +26,24 @@ const endDate = ref(queryDate(route.query, 'end_date'))
 const comparison = ref<MarketComparisonData | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
+const marketTrends = ref<MultiMarketTrendSeries[]>([])
+const trendLoading = ref(false)
+const trendError = ref<string | null>(null)
 let controller: AbortController | null = null
 let latestRequest = 0
+let trendController: AbortController | null = null
+let latestTrendRequest = 0
 
 const invalidDateRange = computed(() => !dateRangeIsValid(startDate.value, endDate.value))
+const comparableSeries = computed(() => {
+  if (selection.originId.value === null || selection.specificationId.value === null) return []
+  const matching = (selection.filters.value?.combinations ?? []).filter((combination) => (
+    combination.origin_id === selection.originId.value
+    && combination.specification_id === selection.specificationId.value
+  ))
+  const uniqueBySeries = new Map(matching.map((combination) => [combination.series_id, combination]))
+  return [...uniqueBySeries.values()]
+})
 
 function syncUrl(): void {
   void router.replace({ query: compactQuery({
@@ -41,6 +60,13 @@ function cancelRequest(): void {
   controller?.abort()
   controller = null
   loading.value = false
+}
+
+function cancelTrendRequest(): void {
+  latestTrendRequest += 1
+  trendController?.abort()
+  trendController = null
+  trendLoading.value = false
 }
 
 async function loadComparison(): Promise<void> {
@@ -81,17 +107,67 @@ async function loadComparison(): Promise<void> {
   }
 }
 
+async function loadMarketTrends(): Promise<void> {
+  cancelTrendRequest()
+  marketTrends.value = []
+  trendError.value = null
+  if (comparableSeries.value.length < 2 || invalidDateRange.value) return
+
+  const requestId = ++latestTrendRequest
+  const requestController = new AbortController()
+  trendController = requestController
+  trendLoading.value = true
+  const series = comparableSeries.value
+  try {
+    const responses = await Promise.all(series.map((combination) => (
+      apiClient.get<PriceTrend>('/prices/trend', {
+        params: {
+          series_id: combination.series_id,
+          ...(startDate.value ? { start_date: startDate.value } : {}),
+          ...(endDate.value ? { end_date: endDate.value } : {}),
+          granularity: 'day',
+        },
+        signal: requestController.signal,
+      })
+    )))
+    if (requestId !== latestTrendRequest) return
+    marketTrends.value = responses.map((response, index) => ({
+      series_id: series[index].series_id,
+      market_id: series[index].market_id,
+      market_name: series[index].market_name,
+      points: response.data.points,
+    }))
+  } catch (requestError: unknown) {
+    if (requestId !== latestTrendRequest || isRequestCanceled(requestError)) return
+    requestController.abort()
+    trendError.value = normalizeApiFailure(requestError).message
+  } finally {
+    if (requestId === latestTrendRequest) {
+      trendLoading.value = false
+      if (trendController === requestController) trendController = null
+    }
+  }
+}
+
+function loadComparisonData(): void {
+  void loadComparison()
+  void loadMarketTrends()
+}
+
 function changeHerb(value: number | null): void { selection.selectHerb(value); syncUrl() }
 function changeOrigin(value: number | null): void { selection.selectOrigin(value); syncUrl() }
 function changeSpecification(value: number | null): void { selection.selectSpecification(value); syncUrl() }
-function changeDates(): void { syncUrl(); void loadComparison() }
+function changeDates(): void { syncUrl(); loadComparisonData() }
 
 watch(selection.seriesId, () => {
   syncUrl()
-  void loadComparison()
+  loadComparisonData()
 })
 
-onBeforeUnmount(cancelRequest)
+onBeforeUnmount(() => {
+  cancelRequest()
+  cancelTrendRequest()
+})
 </script>
 
 <template>
@@ -143,6 +219,20 @@ onBeforeUnmount(cancelRequest)
       </section>
       <MarketComparison :comparison="comparison" />
     </template>
+
+    <article v-if="seriesId !== null && !invalidDateRange" class="trend-card" aria-labelledby="market-trend-title">
+      <header>
+        <p class="eyebrow">历史走势</p>
+        <h2 id="market-trend-title">多市场价格趋势</h2>
+      </header>
+      <div v-if="trendError" class="trend-state" role="alert">
+        <span>{{ trendError }}</span>
+        <button type="button" name="重新加载多市场趋势" @click="loadMarketTrends">重新加载</button>
+      </div>
+      <p v-else-if="trendLoading" class="trend-state" role="status">多市场趋势加载中</p>
+      <p v-else-if="comparableSeries.length < 2 || marketTrends.every((item) => item.points.length === 0)" class="trend-state" role="status">暂无同规格跨市场趋势数据</p>
+      <MultiMarketTrendChart v-else :series="marketTrends" />
+    </article>
   </section>
 </template>
 
@@ -161,5 +251,10 @@ onBeforeUnmount(cancelRequest)
 .comparison-metrics article { display: grid; gap: var(--space-2); padding: var(--space-5); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-card); }
 .comparison-metrics span { color: var(--color-muted-strong); font-size: var(--text-sm); }
 .comparison-metrics strong { font-size: var(--text-xl); }
+.trend-card { min-width: 0; padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-card); }
+.trend-card header h2, .trend-card header p, .trend-state { margin: 0; }
+.trend-card header h2 { margin-top: var(--space-1); font-family: var(--font-serif); font-size: var(--text-xl); }
+.trend-state { display: flex; min-height: 260px; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-4); color: var(--color-muted-strong); text-align: center; }
+.trend-state button { padding: var(--space-2) var(--space-4); border: 1px solid var(--color-primary-dark); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-primary-dark); cursor: pointer; }
 @media (max-width: 560px) { .date-tools { flex-direction: column; } .date-tools input { width: 100%; } .comparison-metrics { grid-template-columns: minmax(0, 1fr); } }
 </style>

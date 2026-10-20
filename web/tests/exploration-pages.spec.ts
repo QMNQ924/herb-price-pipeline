@@ -204,13 +204,16 @@ describe('历史价格页', () => {
       herb: '1', market: '10', origin: '30', specification: '50', granularity: 'month',
     })
     const option = chartMocks.setOption.mock.calls.at(-1)?.[0] as {
+      legend: { data: string[] }
       xAxis: { data: string[] }
       series: Array<{ data: Array<number | null> }>
       tooltip: { formatter: (params: Array<{ axisValue: string; data: number }>) => string }
     }
+    expect(option.legend.data).toEqual(['月均价格'])
     expect(option.xAxis.data).toEqual(['2026-01-01', '2026-02-01', '2026-03-01'])
     expect(option.series[0].data).toEqual([80, null, 100])
-    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).toContain('价格：100 元')
+    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).toContain('月均价格：100 元')
+    expect(wrapper.text()).toContain('实际报价日期 2026年3月1日')
   })
 
   it('筛选未唯一确定序列时不请求摘要或趋势并显示精确引导', async () => {
@@ -255,9 +258,33 @@ describe('历史价格页', () => {
       '暂无足够历史数据',
       '暂无足够历史数据',
     ])
+    expect(wrapper.text()).not.toContain('实际报价日期')
     await wrapper.get('button[name="月度"]').trigger('click')
     await flushPromises()
     expect(granularities).toEqual(['day', 'month'])
+  })
+
+  it('日度趋势显示中文价格图例与日度提示', async () => {
+    const dayTrend: PriceTrend = {
+      ...trend,
+      points: [{ date: '2026-03-01', price: '100.00', label: '价格' }],
+    }
+    const adapter: AxiosAdapter = async (config) => {
+      const common = commonResponse(config)
+      if (common) return common
+      if (config.url === '/prices/summary') return ok(config, summary)
+      if (config.url === '/prices/trend') return ok(config, dayTrend)
+      throw new Error('未处理的测试请求')
+    }
+    await mountAt(PricesView, '/prices?herb=1&market=10&origin=30&specification=50', adapter)
+
+    const option = chartMocks.setOption.mock.calls.at(-1)?.[0] as {
+      legend: { data: string[] }
+      tooltip: { formatter: (params: Array<{ axisValue: string; data: number }>) => string }
+    }
+    expect(option.legend.data).toEqual(['价格'])
+    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).toContain('价格：100 元')
+    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).not.toContain('月均价格')
   })
 
   it('切换唯一序列会中止旧价格请求且过期响应不得覆盖新结果', async () => {
@@ -407,12 +434,28 @@ describe('历史价格页', () => {
 describe('市场对比页', () => {
   it('只按药材、产地、规格请求共同日期快照并展示最高最低价差', async () => {
     let requestedParams: unknown
+    const trendParams: unknown[] = []
     const adapter: AxiosAdapter = async (config) => {
       const common = commonResponse(config)
       if (common) return common
       if (config.url === '/prices/market-comparison') {
         requestedParams = config.params
         return ok(config, comparison)
+      }
+      if (config.url === '/prices/trend') {
+        trendParams.push(config.params)
+        return ok(config, {
+          ...trend,
+          points: config.params?.series_id === 101
+            ? [
+                { date: '2026-01-01', price: '80.00', label: '价格' },
+                { date: '2026-03-01', price: '100.00', label: '价格' },
+              ]
+            : [
+                { date: '2026-02-01', price: '92.00', label: '价格' },
+                { date: '2026-03-01', price: '95.00', label: '价格' },
+              ],
+        })
       }
       throw new Error('未处理的测试请求')
     }
@@ -438,13 +481,37 @@ describe('市场对比页', () => {
     expect(wrapper.text()).toContain('95.00 元')
     expect(wrapper.text()).toContain('价差')
     expect(wrapper.text()).toContain('5.00 元')
+    expect(trendParams).toEqual([
+      { series_id: 101, start_date: '2026-01-01', end_date: '2026-03-31', granularity: 'day' },
+      { series_id: 102, start_date: '2026-01-01', end_date: '2026-03-31', granularity: 'day' },
+    ])
+    const trendOption = chartMocks.setOption.mock.calls
+      .map((call) => call[0] as { legend?: { data: string[] }; xAxis?: { data: string[] }; series?: Array<{ name: string; data: Array<number | null> }>; tooltip?: { formatter: (params: Array<{ axisValue: string; seriesName: string; data: number }>) => string } })
+      .find((option) => option.legend?.data.includes('亳州市场'))
+    expect(trendOption?.legend?.data).toEqual(['亳州市场', '成都市场'])
+    expect(trendOption?.xAxis?.data).toEqual(['2026-01-01', '2026-02-01', '2026-03-01'])
+    expect(trendOption?.series?.map((series) => series.data)).toEqual([
+      [80, null, 100],
+      [null, 92, 95],
+    ])
+    const trendTooltip = trendOption?.tooltip?.formatter([
+      { axisValue: '2026-03-01', seriesName: '亳州市场', data: 100 },
+      { axisValue: '2026-03-01', seriesName: '成都市场', data: 95 },
+    ])
+    expect(trendTooltip).toContain('2026年3月1日')
+    expect(trendTooltip).toContain('亳州市场：100 元')
+    expect(wrapper.get('[aria-label="多市场价格读屏明细"]').text()).toContain('亳州市场 2026-01-01 80.00 元')
   })
 
   it('后端无共同日期时显示精确空态且不伪造图表', async () => {
     const adapter: AxiosAdapter = async (config) => {
       const common = commonResponse(config)
       if (common) return common
-      return ok(config, { ...comparison, comparison_date: null, markets: [], highest_price: null, lowest_price: null, spread: null, reason: '暂无同规格跨市场数据' })
+      if (config.url === '/prices/market-comparison') {
+        return ok(config, { ...comparison, comparison_date: null, markets: [], highest_price: null, lowest_price: null, spread: null, reason: '暂无同规格跨市场数据' })
+      }
+      if (config.url === '/prices/trend') return ok(config, { ...trend, points: [] })
+      throw new Error('未处理的测试请求')
     }
     const { wrapper } = await mountAt(
       ComparisonView,
@@ -453,6 +520,108 @@ describe('市场对比页', () => {
     )
     expect(wrapper.text()).toContain('暂无同规格跨市场数据')
     expect(chartMocks.initChart).not.toHaveBeenCalled()
+  })
+
+  it('日期变化中止全部旧趋势请求并以共享信号刷新每个市场', async () => {
+    const signals: AbortSignal[] = []
+    const params: Array<Record<string, unknown>> = []
+    const adapter: AxiosAdapter = async (config) => {
+      const common = commonResponse(config)
+      if (common) return common
+      if (config.url === '/prices/market-comparison') return ok(config, comparison)
+      if (config.url === '/prices/trend') {
+        const signal = config.signal as AbortSignal
+        signals.push(signal)
+        params.push(config.params as Record<string, unknown>)
+        if (config.params?.start_date === '2026-02-01') return ok(config, trend)
+        return new Promise((_resolve, reject) => signal.addEventListener('abort', () => {
+          reject(new AxiosError('已取消', 'ERR_CANCELED', config))
+        }))
+      }
+      throw new Error('未处理的测试请求')
+    }
+    const { wrapper } = await mountAt(
+      ComparisonView,
+      '/comparison?herb=1&origin=30&specification=50',
+      adapter,
+    )
+    await wrapper.get('input[name="开始日期"]').setValue('2026-02-01')
+    await flushPromises()
+
+    expect(signals).toHaveLength(4)
+    expect(signals[0]).toBe(signals[1])
+    expect(signals[0].aborted).toBe(true)
+    expect(signals[1].aborted).toBe(true)
+    expect(signals[2]).toBe(signals[3])
+    expect(signals[2].aborted).toBe(false)
+    expect(params.slice(-2)).toEqual([
+      { series_id: 101, start_date: '2026-02-01', granularity: 'day' },
+      { series_id: 102, start_date: '2026-02-01', granularity: 'day' },
+    ])
+  })
+
+  it('趋势失败可局部重试且不会清空共同日期快照', async () => {
+    let failTrend = true
+    const failedBatchSignals: AbortSignal[] = []
+    const adapter: AxiosAdapter = async (config) => {
+      const common = commonResponse(config)
+      if (common) return common
+      if (config.url === '/prices/market-comparison') return ok(config, comparison)
+      if (config.url === '/prices/trend') {
+        if (failTrend) {
+          const signal = config.signal as AbortSignal
+          failedBatchSignals.push(signal)
+          if (config.params?.series_id === 101) throw new Error('内部趋势路径')
+          return new Promise((_resolve, reject) => signal.addEventListener('abort', () => {
+            reject(new AxiosError('已取消', 'ERR_CANCELED', config))
+          }))
+        }
+        return ok(config, trend)
+      }
+      throw new Error('未处理的测试请求')
+    }
+    const { wrapper } = await mountAt(
+      ComparisonView,
+      '/comparison?herb=1&origin=30&specification=50',
+      adapter,
+    )
+
+    expect(wrapper.text()).toContain('共同日期 2026年3月1日')
+    expect(wrapper.get('[role="alert"]').text()).toContain('请求失败，请稍后重试')
+    expect(failedBatchSignals).toHaveLength(2)
+    expect(failedBatchSignals[0]).toBe(failedBatchSignals[1])
+    expect(failedBatchSignals[0].aborted).toBe(true)
+    failTrend = false
+    await wrapper.get('button[name="重新加载多市场趋势"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[aria-label="多市场价格读屏明细"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('共同日期 2026年3月1日')
+  })
+
+  it('仅有一个匹配价格序列时显示多市场趋势空态且不请求趋势', async () => {
+    const singleMarketFilters: HerbFilters = {
+      ...filters,
+      markets: filters.markets.slice(0, 1),
+      combinations: filters.combinations.slice(0, 1),
+    }
+    const requests: string[] = []
+    const adapter: AxiosAdapter = async (config) => {
+      requests.push(config.url ?? '')
+      if (config.url === '/herbs') return ok(config, herbs)
+      if (config.url === '/herbs/1/filters') return ok(config, singleMarketFilters)
+      if (config.url === '/prices/market-comparison') {
+        return ok(config, { ...comparison, comparison_date: null, markets: [], highest_price: null, lowest_price: null, spread: null, reason: '暂无同规格跨市场数据' })
+      }
+      throw new Error('未处理的测试请求')
+    }
+    const { wrapper } = await mountAt(
+      ComparisonView,
+      '/comparison?herb=1&origin=30&specification=50',
+      adapter,
+    )
+
+    expect(wrapper.text()).toContain('暂无同规格跨市场趋势数据')
+    expect(requests).not.toContain('/prices/trend')
   })
 })
 

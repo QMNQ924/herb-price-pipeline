@@ -72,4 +72,3 @@ export function monthLabel(point: PricePoint | null, index: number, points: read
   const month = (offset % 12) + 1
   return `${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-01`
 }
-

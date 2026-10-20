@@ -83,4 +83,3 @@ onBeforeUnmount(() => {
 .prediction-chart { width: 100%; height: 380px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; padding: 0; border: 0; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 </style>
-

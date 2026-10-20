@@ -28,14 +28,16 @@ let resizeObserver: ResizeObserver | null = null
 
 function option() {
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  const seriesName = props.granularity === 'month' ? '月均价格' : '价格'
   return {
     animation: !reducedMotion,
-    grid: { top: 24, right: 18, bottom: 40, left: 52 },
+    legend: { data: [seriesName], top: 0, textStyle: { color: '#665f56' } },
+    grid: { top: 44, right: 18, bottom: 40, left: 52 },
     tooltip: {
       trigger: 'axis',
       formatter(params: Array<{ axisValue: string; data: number | null }>) {
         const point = params[0]
-        return point && point.data !== null ? `${point.axisValue}<br/>价格：${point.data} 元` : ''
+        return point && point.data !== null ? `${point.axisValue}<br/>${seriesName}：${point.data} 元` : ''
       },
     },
     xAxis: {
@@ -51,7 +53,7 @@ function option() {
       splitLine: { lineStyle: { color: '#eee9e1' } },
     },
     series: [{
-      name: props.granularity === 'month' ? '月均价格' : '价格',
+      name: seriesName,
       type: 'line',
       connectNulls: false,
       smooth: props.granularity === 'day',
@@ -154,4 +156,3 @@ h2 {
 .chart-state button { padding: var(--space-2) var(--space-4); border: 1px solid var(--color-primary-dark); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-primary-dark); cursor: pointer; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; padding: 0; border: 0; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 </style>
-
