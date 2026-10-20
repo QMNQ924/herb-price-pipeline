@@ -1,224 +1,118 @@
-# 中药材历史价格采集
+# 中药材行情分析与预测平台
 
-本项目从中药材天地网（zyctd）的公开价格接口采集指定日度价格序列，保存原始响应、标准化 CSV 和质量报告，便于复核来源与数据缺口。现有 `config/series.json` 保留 8 条党参序列；新增的 `config/herbs/huangqi.json`、`danggui.json`、`gancao.json`、`baizhu.json`、`fuling.json`（均位于 `config/herbs/`）共配置 30 条系列，覆盖黄芪、当归、甘草、白术和茯苓。来源身份与市场覆盖证据见 [五药材覆盖记录](docs/data/2026-10-15-five-herb-coverage.json)，正式采集批次及数量见 [五药材运行 ledger](docs/data/2026-10-15-five-herb-runs.json)。
+本项目包含两条相互独立但共享数据库的数据链路：
 
-党参配置如下：
+- 采集与入库：保存可追溯的中药材历史价格，并通过 Alembic 和导入命令维护 MySQL；
+- Web MVP：面向普通用户提供六种药材的行情总览、历史趋势、市场对比、数据明细和 CSV 导出。
 
-| `series_id` | 市场 | 产地 | 规格 |
-| --- | --- | --- | --- |
-| `zyctd-dangshen-anguo-gansu-zhongtiao` | 安国药市 | 甘肃 | 中条 |
-| `zyctd-dangshen-anguo-gansu-xiaotiao` | 安国药市 | 甘肃 | 小条 |
-| `zyctd-dangshen-bozhou-gansu-zhongtiao` | 亳州药市 | 甘肃 | 中条 |
-| `zyctd-dangshen-bozhou-gansu-xiaotiao` | 亳州药市 | 甘肃 | 小条 |
-| `zyctd-dangshen-hehuachi-gansu-zhongtiao` | 荷花池药市 | 甘肃 | 中条 |
-| `zyctd-dangshen-hehuachi-gansu-xiaotiao` | 荷花池药市 | 甘肃 | 小条 |
-| `zyctd-dangshen-yulin-gansu-zhongtiao` | 玉林药市 | 甘肃 | 中条 |
-| `zyctd-dangshen-yulin-gansu-xiaotiao` | 玉林药市 | 甘肃 | 小条 |
+当前 Web MVP 不在服务器训练或调用预测模型。首页和独立页面已保留醒目的“价格预测”入口；没有已发布预测结果时，接口和页面明确显示“预测模型正在准备中”，不生成假数据。用户端价格统一显示为“元”，不标注或推断重量单位。
 
-五种新药材在四个市场的已启用系列数如下：
+## 文档入口
 
-| 药材 | 配置文件 | 安国药市 | 亳州药市 | 荷花池药市 | 玉林药市 | 合计 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 黄芪 | `config/herbs/huangqi.json` | 1 | 2 | 1 | 0（来源缺产地，停用） | 4 |
-| 当归 | `config/herbs/danggui.json` | 1 | 3 | 2 | 1 | 7 |
-| 甘草 | `config/herbs/gancao.json` | 1 | 4 | 1 | 1 | 7 |
-| 白术 | `config/herbs/baizhu.json` | 2 | 2 | 1 | 2 | 7 |
-| 茯苓 | `config/herbs/fuling.json` | 2 | 1 | 1 | 1 | 5 |
+| 文档 | 用途 |
+| --- | --- |
+| [Web MVP 部署手册](docs/deployment-web-mvp.md) | 首次部署、升级、备份、回滚和 2 核 2GB 资源建议 |
+| [Web MVP 接口说明](docs/api-web-mvp.md) | 全部公开接口、查询参数、示例和统计口径 |
+| [Web MVP 测试与验收](docs/testing-web-mvp.md) | 本机验证证据、目标服务器命令和人工验收清单 |
+| [MVP 设计](docs/superpowers/specs/2026-10-16-historical-price-mvp-design.md) | 产品边界、页面结构和验收标准 |
 
-黄芪玉林来源虽返回价格，但未标产地，无法核实完整系列身份，因此未加入配置。
+## 架构
 
-## 安装与运行（Windows PowerShell）
+```text
+浏览器
+  │
+  ▼
+Nginx：Vue 3 静态文件、单页路由、/api 反向代理、压缩与限流
+  │
+  ▼
+FastAPI：目录、行情、统计、比较、导出与预测读取契约
+  │
+  ▼
+MySQL 8.4：六种药材历史价格、首页展示配置与后续预测结果
+```
 
-需要 Python 3.11 或更新版本。在项目根目录执行：
+Docker Compose 中只有 Nginx 对外提供 HTTP；API 不映射宿主机端口，MySQL 仅绑定 `127.0.0.1:3306`。采集程序和本地模型训练不进入用户请求链路。
+
+## 页面与公开接口
+
+用户页面：
+
+- `/`：行情总览；
+- `/prices`：历史价格；
+- `/comparison`：市场对比；
+- `/data`：数据明细与导出；
+- `/prediction`：价格预测状态或已发布结果。
+
+公开接口统一使用 `/api/v1` 前缀。直接运行 FastAPI 开发服务时可使用 `/docs` 交互式接口页；生产 Nginx 不公开该路径，字段、统计规则和调用示例以[接口说明](docs/api-web-mvp.md)为准。
+
+## 本地开发
+
+### 后端
+
+需要 Python 3.11 或更新版本。Windows PowerShell 示例：
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
-.venv\Scripts\python -m pytest -v
+$env:PYTHONPATH = "src"
+.venv\Scripts\python -m pytest
 ```
 
-以下命令使用已激活虚拟环境中的 `python`；如果没有激活，把命令开头的 `python` 换成 `.venv\Scripts\python`。采集配置中的全部序列（2020 至 2026 年，包含起止年份）：
+若要让本地 API 读取 MySQL，先按[部署手册](docs/deployment-web-mvp.md)完成迁移和首页展示配置，再设置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD`，然后运行：
 
 ```powershell
-python -m herb_price_pipeline.cli collect --config config/series.json --start-year 2020 --end-year 2026
+.venv\Scripts\python -m uvicorn herb_price_pipeline.api.app:app --reload
 ```
 
-五种新药材分别执行以下命令，每个命令仅采集对应药材。一次只复制执行一条；确认本批 exit code 为 `0`、质量报告无失败后，再执行下一条。
+### 前端
 
-黄芪：
-
-```powershell
-python -m herb_price_pipeline.cli collect --config config/herbs/huangqi.json --start-year 2020 --end-year 2026
-```
-
-当归：
-
-```powershell
-python -m herb_price_pipeline.cli collect --config config/herbs/danggui.json --start-year 2020 --end-year 2026
-```
-
-甘草：
-
-```powershell
-python -m herb_price_pipeline.cli collect --config config/herbs/gancao.json --start-year 2020 --end-year 2026
-```
-
-白术：
-
-```powershell
-python -m herb_price_pipeline.cli collect --config config/herbs/baizhu.json --start-year 2020 --end-year 2026
-```
-
-茯苓：
-
-```powershell
-python -m herb_price_pipeline.cli collect --config config/herbs/fuling.json --start-year 2020 --end-year 2026
-```
-
-一个药材一个 run，按顺序低频执行；每次重试产生新的 `run_id`，失败和重试产物按药材及批次隔离。请检查当前命令的质量报告再继续下一药材，避免把多个命令并行发送。
-
-只采集一条序列时，`--config` 必须指向包含该 `series_id` 的配置；例如原党参配置仍可使用：
-
-```powershell
-python -m herb_price_pipeline.cli collect --config config/series.json --series-id zyctd-dangshen-hehuachi-gansu-xiaotiao --start-year 2020 --end-year 2026
-```
-
-黄芪单条示例：
-
-```powershell
-python -m herb_price_pipeline.cli collect --config config/herbs/huangqi.json --series-id zyctd-huangqi-anguo-gansu-jiazhongtongge --start-year 2020 --end-year 2026
-```
-
-命令输出依次给出本次 `run_id`、各序列状态、CSV 路径和报告路径。返回码 `0` 表示所选序列全部成功；返回码 `1` 表示至少一条序列失败，具体状态见报告。参数或配置错误也会使命令以非零码退出，并显示错误信息。
-
-## 输出与数据含义
-
-默认输出根目录为 `data/`，可用 `--data-root` 更改。以下用 ledger 中黄芪正式批次的真实路径说明目录结构；后续采集使用各自新生成的 `run_id`：
-
-```text
-data/
-├─ raw/2026-10-15/20261015T072242518032Z/zyctd-huangqi-anguo-gansu-jiazhongtongge.json
-├─ processed/20261015T072242518032Z/prices.csv  # 本次成功解析的价格记录
-├─ reports/20261015T072242518032Z/quality.json # 成功、失败和质量指标
-└─ .runs/20261015T072242518032Z/               # 运行 ID 预留标记，防止重名覆盖
-```
-
-`--data-root` 可以使用相对路径或绝对路径；相对路径从当前工作目录解析。解析后的目录必须与项目根目录位于同一 Windows 驱动器。CSV 的 `raw_path` 使用相对于项目根目录的路径；跨驱动器时无法生成可移植的相对引用，因此程序会在预留运行 ID、创建输出目录或发起网络请求前拒绝该配置。
-
-每次运行生成独立 `run_id`，已有运行的产物会保留。成功解析的序列会保存原始响应；失败的序列仅在取得响应字节时才会保存原始响应。CSV 中的 `raw_path` 和 `raw_sha256` 指向并校验对应的原始响应，`fetched_at` 记录采集时间。报告包含记录数、首末日期、缺失天数、最长缺口、重复或冲突记录数以及价格变化次数。
-
-当前来源没有经过确认的价格单位，因此配置中的 `unit` 为 `null`，CSV 的 `unit` 留空、`unit_status` 为 `unknown`。不要擅自将价格标为“元/公斤”或其他单位。连续日期即使价格相同也保留为多条记录；缺失日期只在质量报告中列出，不进行插值或补齐。缺失天数统计的是首条与末条已解析记录之间未出现的日期，序列即使有缺口也可能采集成功。2026-10-14 的试采中，荷花池药市甘肃中条序列在 2024-01-17 与 2025-08-25 两条记录之间有 585 个缺失日；这是当次来源响应的结果，后续采集可能变化。
-
-2026-10-15 五药材正式批次中，26 个长历史系列在首末记录之间仅缺 2023-01-04；另外四个短历史系列的来源记录只从下列日期开始：
-
-| 药材 | 市场与规格 | 首条记录日期 |
-| --- | --- | --- |
-| 当归 | 亳州药市、甘肃、全归片 | 2025-05-01 |
-| 当归 | 荷花池药市、甘肃、散把 | 2025-09-02 |
-| 甘草 | 亳州药市、较广、58丁 | 2025-05-01 |
-| 甘草 | 亳州药市、较广、35丁 | 2025-09-18 |
-
-ledger 中的 `period` 为请求年份范围（2020–2026），不代表每条系列从 2020 年起都有记录；这些短历史系列不能据此视为拥有完整的 2020 年以来历史。
-
-采集使用公开接口，不需要 Cookie、Token 或登录状态。批量采集在相邻序列之间至少间隔 3 秒；请保持低频访问。遇到 `AccessBlocked` 或限流 `RateLimitExceeded`（RateLimit）时，中止当前批次，当前序列标为 `failed`，后续未执行序列标为 `skipped`；请暂停后续药材采集并检查报告，不要连续重跑。在长期采集或再分发数据前，应自行核实网站条款与授权范围。
-
-试采产物可用 `--data-root data/probes` 单独保存；`data/probes/` 已加入 `.gitignore`，避免将试采响应误提交。正式批次仍使用默认 `data/`，其配置、覆盖证据和运行 ledger 保留在版本控制中。
-
-## 增加序列
-
-先从公开页面或响应核实目标序列的品种、市场、产地、规格，以及 `tcmId`、`productId`、`areaId`、`mId`、`mbsId` 的准确对应关系，再在对应药材配置的 `series` 数组添加一项：党参使用 `config/series.json`，五种新药材使用上表对应的 `config/herbs/` 文件。`series_id` 应唯一且使用适合文件名的小写字母、数字及分隔符。`herb`、`market`、`origin`、`specification` 必须与来源响应中的身份信息一致，否则该序列会在校验时失败。仅在确认来源单位后填写 `unit`；未知时保持 `null`。保存配置后可先用对应的 `--config` 和 `--series-id` 对新增序列进行单条试采，并检查原始响应、CSV 和质量报告。
-
-## MySQL 数据库与 Docker 部署
-
-数据库采用 MySQL 8.4 LTS，面向 30–50 种药材共用一套规范化表结构。价格事实表按“价格序列 + 日期”唯一，重复导入不会增加记录；来源修订会写入 `price_revision`。当前单位未知的数据只保存来源价格，`normalized_price` 和 `normalized_unit` 保持空值。
-
-首次部署先复制环境模板，并将两个示例密码替换为不同的长随机密码：
+需要 Node.js 22 和 npm。进入 `web/` 后执行：
 
 ```bash
-cp .env.example .env
-chmod 600 .env
-docker compose --env-file .env config --quiet
-docker compose up -d mysql
-docker compose ps
+npm ci
+npm run test -- --run
+npm run build
+npm run test:e2e
+npm run dev
 ```
 
-MySQL 宿主机端口仅绑定 `127.0.0.1:3306`，不要在阿里云安全组开放 3306。安全组只需按实际需要允许受限来源的 SSH，以及后续网站使用的 80/443。服务器应配置约 2 GiB Swap 作为峰值保护；Swap 不能替代日常内存容量。
+开发服务器把 `/api/v1` 请求代理到本地 FastAPI。生产构建由 `web/Dockerfile` 完成，并由 Nginx 提供静态文件。
 
-服务器宿主机不需要安装新版 Python；迁移和导入工具在 Python 3.13 容器中运行：
+## 自动化验证
 
 ```bash
-docker compose build app
-docker compose run --rm app python -m alembic upgrade head
+python -m pytest
+cd web
+npm run test -- --run
+npm run build
+npm run test:e2e
+npm audit --audit-level=high
+cd ..
+python -m pytest tests/test_compose_config.py
 ```
 
-导入已验证的党参批次并检查数据库：
+上述命令验证代码和配置约束，不等于真实服务器、Docker 守护进程或生产数据库已经通过验收。当前证据和仍需在目标服务器执行的命令见[测试与验收文档](docs/testing-web-mvp.md)。
+
+## 数据采集与入库
+
+现有配置覆盖党参、黄芪、当归、甘草、白术和茯苓。党参配置位于 `config/series.json`，其余五种药材位于 `config/herbs/`。采集命令示例：
 
 ```bash
-docker compose run --rm app herb-db import-run \
-  --config config/series.json \
-  --csv data/processed/20261014T104104891034Z/prices.csv \
-  --report data/reports/20261014T104104891034Z/quality.json \
-  --project-root .
-docker compose run --rm app herb-db verify
+herb-price collect --config config/series.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/huangqi.json --start-year 2020 --end-year 2026
 ```
 
-这是导入五药材前的党参基线：8 条价格序列（8 series）、19,239 条当前价格（19,239 observations）、8 个原始证据文件、8 条质量记录和 0 条初始修订记录。再次执行同一导入命令时，新增记录数和修订记录数都应为 0。
+每次运行使用独立 `run_id`，原始响应、标准化 CSV 和质量报告分别保存在 `data/raw/`、`data/processed/` 和 `data/reports/`。五药材的来源覆盖与正式运行记录见：
 
-在项目根目录依次导入 ledger 中五个已验证的正式批次，配置、CSV 和报告须保持以下配对：
+- [覆盖记录](docs/data/2026-10-15-five-herb-coverage.json)
+- [运行记录](docs/data/2026-10-15-five-herb-runs.json)
 
-```bash
-# 黄芪
-docker compose run --rm app herb-db import-run \
-  --config config/herbs/huangqi.json \
-  --csv data/processed/20261015T072242518032Z/prices.csv \
-  --report data/reports/20261015T072242518032Z/quality.json \
-  --project-root .
-# 当归
-docker compose run --rm app herb-db import-run \
-  --config config/herbs/danggui.json \
-  --csv data/processed/20261015T072412829149Z/prices.csv \
-  --report data/reports/20261015T072412829149Z/quality.json \
-  --project-root .
-# 甘草
-docker compose run --rm app herb-db import-run \
-  --config config/herbs/gancao.json \
-  --csv data/processed/20261015T072446923258Z/prices.csv \
-  --report data/reports/20261015T072446923258Z/quality.json \
-  --project-root .
-# 白术
-docker compose run --rm app herb-db import-run \
-  --config config/herbs/baizhu.json \
-  --csv data/processed/20261015T072522098903Z/prices.csv \
-  --report data/reports/20261015T072522098903Z/quality.json \
-  --project-root .
-# 茯苓
-docker compose run --rm app herb-db import-run \
-  --config config/herbs/fuling.json \
-  --csv data/processed/20261015T072605547209Z/prices.csv \
-  --report data/reports/20261015T072605547209Z/quality.json \
-  --project-root .
-docker compose run --rm app herb-db verify
-```
+导入前必须先执行数据库迁移；只导入已核验且配置、CSV、质量报告相互匹配的批次。不要把历史行数或本地运行记录当作目标服务器已经导入成功的证据。
 
-每个批次都应重复导入一次，第二次结果应为 `inserted_observations=0`、`revised_observations=0`。在上述党参基线上加入五药材的 30 条系列、66,322 条记录后，预计总量为 6 herbs、38 series、85,561 observations，且无意外 revisions；最终以随后在服务器执行的 SQL 核验结果为准，不能仅凭本地 ledger 判定服务器导入完成。
+## 安全边界
 
-手工创建一致性压缩备份：
-
-```bash
-bash scripts/backup_mysql.sh
-gzip -t backups/mysql/*.sql.gz
-```
-
-可在 `crontab -e` 中安排每日备份，例如每天 03:20 执行：
-
-```cron
-20 3 * * * cd /opt/herb-price-pipeline && /usr/bin/bash scripts/backup_mysql.sh >> /var/log/herb-mysql-backup.log 2>&1
-```
-
-恢复操作会覆盖当前数据库内容，脚本要求显式提供数据库名确认：
-
-```bash
-CONFIRM_RESTORE=herb_market bash scripts/restore_mysql.sh backups/mysql/<backup>.sql.gz
-```
-
-服务器同一块云盘上的备份不能替代异地备份。至少每周把 `backups/mysql/`、`data/raw/`、质量报告和关键模型文件复制到 OSS 或另一台独立设备，并定期在临时数据库执行恢复演练。
+- `.env` 不提交到版本库，生产密码只通过环境变量注入；
+- 不在公网或安全组开放 3306；
+- 用户端不展示采集批次、记录数、原始文件、哈希或质量报告；
+- CSV 只输出公开列，并对公式前缀进行安全转义；
+- 模型继续在本地训练，服务器只读取经过校验并已发布的预测结果。
