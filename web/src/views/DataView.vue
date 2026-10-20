@@ -162,7 +162,7 @@ onBeforeUnmount(cancelRequest)
       <p v-if="details.items.length === 0" class="state-card" role="status">当前条件暂无价格记录</p>
       <div v-else class="table-wrap">
         <table>
-          <thead><tr><th>日期</th><th>药材</th><th>市场</th><th>产地</th><th>规格</th><th>价格</th></tr></thead>
+          <thead><tr><th scope="col">日期</th><th scope="col">药材</th><th scope="col">市场</th><th scope="col">产地</th><th scope="col">规格</th><th scope="col">价格</th></tr></thead>
           <tbody>
             <tr v-for="item in details.items" :key="`${item.date}-${item.market}-${item.specification}`">
               <td>{{ item.date }}</td><td>{{ item.herb }}</td><td>{{ item.market }}</td><td>{{ item.origin }}</td><td>{{ item.specification }}</td><td>{{ item.price }} 元</td>

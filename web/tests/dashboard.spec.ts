@@ -192,6 +192,25 @@ afterEach(() => {
 })
 
 describe('首页仪表盘', () => {
+  it('首次请求完成前显示中文加载状态，完成后再展示行情内容', async () => {
+    let resolveHerbs: ((response: AxiosResponse<Herb[]>) => void) | undefined
+    const adapter: AxiosAdapter = async (config) => {
+      if (config.url === '/herbs') {
+        return new Promise((resolve) => { resolveHerbs = resolve })
+      }
+      if (config.url === '/dashboard') return ok(config, dashboardFixture())
+      throw new Error('未处理的测试请求')
+    }
+    const { wrapper } = await mountDashboard(adapter)
+
+    expect(wrapper.get('[role="status"]').text()).toContain('首页行情加载中')
+    resolveHerbs?.(ok({} as InternalAxiosRequestConfig, herbs))
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('首页行情加载中')
+    expect(wrapper.text()).toContain('党参行情概览')
+  })
+
   it('展示预测主卡、四项指标、趋势、市场、排行、六种药材与数据截止日期', async () => {
     const { wrapper } = await mountDashboard(dashboardAdapter())
 
@@ -361,10 +380,13 @@ describe('首页仪表盘', () => {
     expect(trendCard.text()).not.toContain('2026-02-01 100.00 元')
   })
 
-  it('首次聚合请求失败时保留各区块结构并提供页面重试', async () => {
+  it('首次聚合请求失败时保留各区块结构，重试后恢复真实内容', async () => {
+    let dashboardAttempts = 0
     const adapter: AxiosAdapter = async (config) => {
       if (config.url === '/herbs') return ok(config, herbs)
-      throw new Error('private host failure')
+      dashboardAttempts += 1
+      if (dashboardAttempts === 1) throw new Error('private host failure')
+      return ok(config, dashboardFixture())
     }
     const { wrapper } = await mountDashboard(adapter)
 
@@ -376,6 +398,32 @@ describe('首页仪表盘', () => {
     expect(wrapper.text()).toContain('市场对比')
     expect(wrapper.text()).toContain('近期涨跌排行')
     expect(wrapper.text()).toContain('六种药材行情概览')
+
+    await wrapper.get('button[name="重新加载首页"]').trigger('click')
+    await flushPromises()
+
+    expect(dashboardAttempts).toBe(2)
+    expect(wrapper.text()).not.toContain('请求失败，请稍后重试')
+    expect(wrapper.text()).toContain('党参行情概览')
+  })
+
+  it('涨跌值缺失时显示中文空态而不渲染空值字样', async () => {
+    const base = dashboardFixture()
+    const payload = dashboardFixture({
+      summary: {
+        ...base.summary,
+        change_7d_percent: null,
+        change_7d_baseline_date: null,
+        change_30d_percent: null,
+        change_30d_baseline_date: null,
+      },
+    })
+    const { wrapper } = await mountDashboard(dashboardAdapter(payload))
+    const metrics = wrapper.findAll('[data-testid="price-metric"]')
+
+    expect(metrics.find((metric) => metric.text().includes('近7日涨跌'))?.text()).toContain('暂无数据')
+    expect(metrics.find((metric) => metric.text().includes('近30日涨跌'))?.text()).toContain('暂无数据')
+    expect(wrapper.text()).not.toMatch(/\bnull\b|\bundefined\b/iu)
   })
 
   it('公众首页不显示内部字段、英文标注或重量单位', async () => {

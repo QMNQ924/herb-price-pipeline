@@ -120,6 +120,10 @@ onBeforeUnmount(() => {
     <div v-else-if="loading" class="chart-state" role="status">价格趋势加载中</div>
     <div v-else-if="!hasData" class="chart-state" role="status">当前范围暂无历史价格数据</div>
     <div class="chart-wrap" :class="{ 'is-hidden': !showChart }">
+      <p v-if="showChart" class="chart-legend">
+        <span aria-hidden="true" />
+        {{ granularity === 'month' ? '月均价格' : '价格' }}
+      </p>
       <div ref="chartElement" class="chart" role="img" aria-label="历史价格趋势图" :aria-hidden="!showChart" />
       <ul v-if="showChart" class="visually-hidden" aria-label="历史价格读屏明细">
         <li v-for="point in trend?.points ?? []" :key="point.date">{{ point.date }} {{ point.price }} 元</li>
@@ -152,6 +156,8 @@ h2 {
 
 .chart-wrap { position: relative; }
 .chart-wrap.is-hidden { height: 0; overflow: hidden; visibility: hidden; }
+.chart-legend { display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin: var(--space-4) 0 0; color: var(--color-muted-strong); font-size: var(--text-sm); }
+.chart-legend span { width: 18px; height: 3px; border-radius: 999px; background: var(--color-primary); }
 .chart-state { display: grid; min-height: 300px; place-items: center; gap: var(--space-3); color: var(--color-muted-strong); text-align: center; }
 .chart-state button { padding: var(--space-2) var(--space-4); border: 1px solid var(--color-primary-dark); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-primary-dark); cursor: pointer; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; padding: 0; border: 0; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }

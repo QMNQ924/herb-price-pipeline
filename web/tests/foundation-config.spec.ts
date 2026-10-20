@@ -41,7 +41,13 @@ describe('前端工程边界', () => {
     expect(node.compilerOptions?.types).toEqual(['node'])
     expect(node.include).toEqual(['vite.config.ts'])
     expect(test.compilerOptions?.types).toEqual(['vite/client', 'vitest/globals', 'node'])
-    expect(test.include).toEqual(['tests/**/*.ts', 'src/**/*.ts', 'src/**/*.vue'])
+    expect(test.include).toEqual([
+      'tests/**/*.ts',
+      'e2e/**/*.ts',
+      'playwright.config.ts',
+      'src/**/*.ts',
+      'src/**/*.vue',
+    ])
   })
 
   it('脚本检查三类 TypeScript 项目并声明运行环境', () => {
@@ -53,6 +59,29 @@ describe('前端工程边界', () => {
     expect(manifest.scripts.build).toBe('npm run typecheck && vite build')
     expect(manifest.engines?.node).toBe('>=22.12.0')
     expect(manifest.packageManager).toMatch(/^npm@\d+\.\d+\.\d+$/u)
+  })
+
+  it('单元测试加载统一环境且端到端测试由项目本地服务独立启动', () => {
+    const viteSource = readText('../vite.config.ts')
+    const playwrightSource = readText('../playwright.config.ts')
+    const manifest = readJson<PackageManifest>('../package.json')
+    const test = readJson<TypeScriptConfig>('../tsconfig.test.json')
+
+    expect(viteSource).toContain("setupFiles: './tests/setup.ts'")
+    const viteLauncher = readText('../e2e/start-vite.mjs')
+
+    expect(playwrightSource).toContain("command: 'node ./e2e/start-vite.mjs'")
+    expect(playwrightSource).toContain("globalTeardown: './e2e/global-teardown.ts'")
+    expect(viteLauncher).toContain("from 'vite'")
+    expect(playwrightSource).toContain('reuseExistingServer: false')
+    expect(manifest.scripts['test:e2e']).toBe('playwright test')
+    expect(test.include).toEqual([
+      'tests/**/*.ts',
+      'e2e/**/*.ts',
+      'playwright.config.ts',
+      'src/**/*.ts',
+      'src/**/*.vue',
+    ])
   })
 
   it('本地开发时把接口请求转发到后端而不是回退为页面文档', () => {

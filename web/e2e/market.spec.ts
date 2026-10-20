@@ -1,0 +1,348 @@
+import { expect, test, type Page } from '@playwright/test'
+
+interface RecordedRequest {
+  pathname: string
+  query: Record<string, string>
+}
+
+interface MockOptions {
+  emptyComparison?: boolean
+}
+
+const herbs = [
+  { id: 1, code: 'dangshen', name: '党参', primary_series_id: 101 },
+  { id: 2, code: 'huangqi', name: '黄芪', primary_series_id: 201 },
+  { id: 3, code: 'danggui', name: '当归', primary_series_id: 301 },
+  { id: 4, code: 'gancao', name: '甘草', primary_series_id: 401 },
+  { id: 5, code: 'baizhu', name: '白术', primary_series_id: 501 },
+  { id: 6, code: 'fuling', name: '茯苓', primary_series_id: 601 },
+]
+
+const filters = {
+  markets: [
+    { id: 10, code: 'bozhou', name: '亳州市场' },
+    { id: 20, code: 'chengdu', name: '成都市场' },
+  ],
+  origins: [{ id: 30, code: 'gansu', name: '甘肃' }],
+  specifications: [{ id: 50, name: '统货' }],
+  combinations: [
+    {
+      series_id: 101,
+      market_id: 10,
+      market_code: 'bozhou',
+      market_name: '亳州市场',
+      origin_id: 30,
+      origin_code: 'gansu',
+      origin_name: '甘肃',
+      specification_id: 50,
+      specification_name: '统货',
+    },
+    {
+      series_id: 102,
+      market_id: 20,
+      market_code: 'chengdu',
+      market_name: '成都市场',
+      origin_id: 30,
+      origin_code: 'gansu',
+      origin_name: '甘肃',
+      specification_id: 50,
+      specification_name: '统货',
+    },
+  ],
+}
+
+const summary = {
+  latest_price: '100.00',
+  latest_date: '2026-03-01',
+  highest_price: '105.00',
+  lowest_price: '80.00',
+  average_price: '92.50',
+  range_change_percent: '25.00',
+  change_7d_percent: null,
+  change_7d_baseline_date: null,
+  change_30d_percent: null,
+  change_30d_baseline_date: null,
+  currency: 'CNY',
+  display_unit: '元',
+}
+
+const dailyTrend = {
+  points: [
+    { date: '2026-02-01', price: '80.00', label: '价格' },
+    { date: '2026-03-01', price: '100.00', label: '价格' },
+  ],
+  currency: 'CNY',
+  display_unit: '元',
+}
+
+const monthlyTrend = {
+  points: [
+    { date: '2026-01-01', price: '82.00', label: '月均价格' },
+    { date: '2026-03-01', price: '98.00', label: '月均价格' },
+  ],
+  currency: 'CNY',
+  display_unit: '元',
+}
+
+function dashboard(herbId: number) {
+  const herb = herbs.find((item) => item.id === herbId) ?? herbs[0]
+  return {
+    herb,
+    summary: {
+      ...summary,
+      latest_price: herbId === 2 ? '36.00' : '100.00',
+      change_7d_percent: null,
+      change_30d_percent: null,
+    },
+    trend: {
+      range: '1y',
+      ...dailyTrend,
+    },
+    market_comparison: {
+      comparison_date: '2026-03-01',
+      markets: [
+        { market_id: 10, market_code: 'bozhou', market_name: '亳州市场', series_id: 101, price: '100.00' },
+        { market_id: 20, market_code: 'chengdu', market_name: '成都市场', series_id: 102, price: '95.00' },
+      ],
+      highest_price: '100.00',
+      lowest_price: '95.00',
+      spread: '5.00',
+      reason: null,
+      currency: 'CNY',
+      display_unit: '元',
+    },
+    ranking: {
+      period: '30d',
+      items: [
+        {
+          herb_id: 1,
+          herb_code: 'dangshen',
+          herb_name: '党参',
+          series_id: 101,
+          latest_price: '100.00',
+          latest_date: '2026-03-01',
+          baseline_date: '2026-02-01',
+          change_percent: '4.00',
+          currency: 'CNY',
+          display_unit: '元',
+        },
+      ],
+      missing_count: 0,
+      currency: 'CNY',
+      display_unit: '元',
+    },
+    herb_overview: herbs.map((item, index) => ({
+      herb_id: item.id,
+      herb_code: item.code,
+      herb_name: item.name,
+      series_id: item.primary_series_id,
+      latest_price: index === 5 ? null : `${30 + index}.00`,
+      latest_date: index === 5 ? null : '2026-03-01',
+      change_30d_percent: null,
+      change_30d_baseline_date: null,
+      currency: 'CNY',
+      display_unit: '元',
+    })),
+    prediction: {
+      enabled: false,
+      status: 'preparing',
+      message: '预测模型正在准备中',
+      points: [],
+    },
+    data_as_of: '2026-03-01',
+  }
+}
+
+async function mockPublicApi(page: Page, options: MockOptions = {}): Promise<RecordedRequest[]> {
+  const requests: RecordedRequest[] = []
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url())
+    const query = Object.fromEntries(url.searchParams.entries())
+    requests.push({ pathname: url.pathname, query })
+
+    if (url.pathname === '/api/v1/herbs') {
+      await route.fulfill({ json: herbs })
+      return
+    }
+    if (/^\/api\/v1\/herbs\/\d+\/filters$/u.test(url.pathname)) {
+      await route.fulfill({ json: filters })
+      return
+    }
+    if (url.pathname === '/api/v1/dashboard') {
+      await route.fulfill({ json: dashboard(Number(url.searchParams.get('herb_id') ?? 1)) })
+      return
+    }
+    if (url.pathname === '/api/v1/prices/summary') {
+      await route.fulfill({ json: summary })
+      return
+    }
+    if (url.pathname === '/api/v1/prices/trend') {
+      const isMonthly = url.searchParams.get('granularity') === 'month'
+      const seriesId = Number(url.searchParams.get('series_id'))
+      const payload = isMonthly
+        ? monthlyTrend
+        : {
+            ...dailyTrend,
+            points: dailyTrend.points.map((point) => ({
+              ...point,
+              price: seriesId === 102 ? `${Number(point.price) - 5}.00` : point.price,
+            })),
+          }
+      await route.fulfill({ json: payload })
+      return
+    }
+    if (url.pathname === '/api/v1/prices/market-comparison') {
+      await route.fulfill({
+        json: options.emptyComparison
+          ? {
+              comparison_date: null,
+              markets: [],
+              highest_price: null,
+              lowest_price: null,
+              spread: null,
+              reason: 'NO_COMMON_DATE',
+              currency: 'CNY',
+              display_unit: '元',
+            }
+          : {
+              comparison_date: '2026-03-01',
+              markets: [
+                { market_id: 10, market_code: 'bozhou', market_name: '亳州市场', series_id: 101, price: '100.00' },
+                { market_id: 20, market_code: 'chengdu', market_name: '成都市场', series_id: 102, price: '95.00' },
+              ],
+              highest_price: '100.00',
+              lowest_price: '95.00',
+              spread: '5.00',
+              reason: null,
+              currency: 'CNY',
+              display_unit: '元',
+            },
+      })
+      return
+    }
+    if (url.pathname === '/api/v1/prices') {
+      await route.fulfill({
+        json: {
+          items: [
+            {
+              date: '2026-03-01',
+              herb: '党参',
+              market: '亳州市场',
+              origin: '甘肃',
+              specification: '统货',
+              price: '100.00',
+              display_unit: '元',
+            },
+          ],
+          page: Number(url.searchParams.get('page') ?? 1),
+          page_size: Number(url.searchParams.get('page_size') ?? 50),
+          has_previous: false,
+          has_next: false,
+        },
+      })
+      return
+    }
+    if (/^\/api\/v1\/predictions\/\d+$/u.test(url.pathname)) {
+      await route.fulfill({
+        json: {
+          enabled: false,
+          status: 'preparing',
+          message: '预测模型正在准备中',
+          points: [],
+        },
+      })
+      return
+    }
+    await route.fulfill({
+      status: 404,
+      json: { code: 'NOT_FOUND', message: '测试接口不存在' },
+    })
+  })
+  return requests
+}
+
+async function expectVisibleLabelsAreChinese(page: Page): Promise<void> {
+  const visibleText = await page.locator('body').innerText()
+  expect(visibleText).not.toMatch(/\b[A-Za-z]{2,}\b/u)
+}
+
+test('用户可以切换药材、查看月均价格并进入同条件明细', async ({ page }) => {
+  const requests = await mockPublicApi(page)
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: '行情总览' })).toBeVisible()
+  await expect(
+    page.locator('[data-testid="price-metric"]').filter({ hasText: '近7日涨跌' }).getByText('暂无数据'),
+  ).toBeVisible()
+  await expect(
+    page.locator('[data-testid="price-metric"]').filter({ hasText: '近30日涨跌' }).getByText('暂无数据'),
+  ).toBeVisible()
+  await expectVisibleLabelsAreChinese(page)
+  await page.getByLabel('选择药材').selectOption('2')
+  await expect(page.getByText('黄芪行情概览')).toBeVisible()
+  await expect.poll(() => requests.some((request) => (
+    request.pathname === '/api/v1/dashboard' && request.query.herb_id === '2'
+  ))).toBe(true)
+
+  await page.getByRole('link', { name: '历史价格', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '历史价格' })).toBeVisible()
+  await page.getByLabel('选择市场').selectOption('10')
+  await page.getByLabel('选择产地').selectOption('30')
+  await page.getByLabel('选择规格').selectOption('50')
+  await expect(page.getByText('实际报价日期 2026年3月1日')).toBeVisible()
+
+  await page.getByRole('button', { name: '月度' }).click()
+  await expect(page.getByText('月均价格', { exact: true })).toBeVisible()
+  await expectVisibleLabelsAreChinese(page)
+  await expect.poll(() => requests.some((request) => (
+    request.pathname === '/api/v1/prices/trend'
+    && request.query.series_id === '101'
+    && request.query.granularity === 'month'
+  ))).toBe(true)
+
+  await page.getByRole('link', { name: '查看同条件数据明细' }).click()
+  await expect(page.getByRole('heading', { name: '数据明细' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: '价格' })).toBeVisible()
+  const exportLink = page.getByRole('link', { name: '导出当前数据' })
+  await expect(exportLink).toHaveAttribute('href', '/api/v1/exports/prices.csv?series_id=101')
+  await expect.poll(() => requests.some((request) => (
+    request.pathname === '/api/v1/prices'
+    && request.query.series_id === '101'
+    && request.query.page === '1'
+    && request.query.page_size === '50'
+  ))).toBe(true)
+  await expectVisibleLabelsAreChinese(page)
+})
+
+test('无共同日期时展示真实空态且预测未启用时不展示虚假结果', async ({ page }) => {
+  await mockPublicApi(page, { emptyComparison: true })
+
+  await page.goto('/comparison?herb=1&origin=30&specification=50')
+  await expect(page.getByRole('heading', { level: 1, name: '市场对比' })).toBeVisible()
+  await expect(page.getByText('暂无同规格跨市场数据', { exact: true })).toBeVisible()
+  await expect(page.getByText('当前筛选下暂无法形成可比市场')).toBeVisible()
+  await expect(page.getByText('NO_COMMON_DATE')).toHaveCount(0)
+  await expectVisibleLabelsAreChinese(page)
+
+  await page.getByRole('link', { name: '价格预测', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '价格预测' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '预测模型正在准备中' })).toBeVisible()
+  await expect(page.getByText('不展示虚假数值')).toBeVisible()
+  await expect(page.getByLabel('预测价格读屏明细')).toHaveCount(0)
+  await expectVisibleLabelsAreChinese(page)
+})
+
+test('手机宽度下首页没有页面级横向溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await mockPublicApi(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: '行情总览' })).toBeVisible()
+  await expect(page.getByText('六种药材行情概览')).toBeVisible()
+
+  const overflow = await page.evaluate(() => ({
+    body: document.body.scrollWidth - document.body.clientWidth,
+    document: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }))
+  expect(overflow.body).toBeLessThanOrEqual(0)
+  expect(overflow.document).toBeLessThanOrEqual(0)
+})

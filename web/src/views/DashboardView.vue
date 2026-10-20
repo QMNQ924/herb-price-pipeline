@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
       />
     </header>
 
-    <LoadingPanel v-if="pageLoading && !dashboard" message="首页行情加载中" />
+    <LoadingPanel v-if="(market.loading || pageLoading) && !dashboard" message="首页行情加载中" />
     <EmptyPanel v-else-if="market.error || pageError" :message="market.error ?? pageError ?? '暂无数据'">
       <button class="retry-button" type="button" name="重新加载首页" @click="retryPage">重新加载</button>
     </EmptyPanel>
