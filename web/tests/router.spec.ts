@@ -2,6 +2,7 @@ import type { AxiosAdapter } from 'axios'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import type { Component } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiClient } from '../src/api/client'
@@ -55,7 +56,13 @@ describe('公开页面路由', () => {
 
     const loader = route?.component as () => Promise<{ default: Component }>
     const view = await loader()
-    const wrapper = mount(view.default, { global: { plugins: [createPinia()] } })
+    const testRouter = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path, component: view.default }],
+    })
+    await testRouter.push(path)
+    await testRouter.isReady()
+    const wrapper = mount(view.default, { global: { plugins: [createPinia(), testRouter] } })
 
     expect(wrapper.get('h1').text()).toBe(title)
   })
