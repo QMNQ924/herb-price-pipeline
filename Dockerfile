@@ -14,4 +14,9 @@ COPY config ./config
 
 RUN python -m pip install --no-cache-dir .
 
+RUN groupadd --system app \
+    && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app
+
+USER app
+
 CMD ["herb-db", "verify"]

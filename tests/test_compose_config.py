@@ -24,10 +24,26 @@ def test_compose_references_environment_for_all_passwords() -> None:
     document = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
     environment = document["services"]["mysql"]["environment"]
 
-    assert environment["MYSQL_DATABASE"] == "${MYSQL_DATABASE}"
-    assert environment["MYSQL_USER"] == "${MYSQL_USER}"
-    assert environment["MYSQL_PASSWORD"] == "${MYSQL_PASSWORD}"
-    assert environment["MYSQL_ROOT_PASSWORD"] == "${MYSQL_ROOT_PASSWORD}"
+    assert environment["MYSQL_DATABASE"] == "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"
+    assert environment["MYSQL_USER"] == "${MYSQL_USER:?MYSQL_USER is required}"
+    assert environment["MYSQL_PASSWORD"] == "${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}"
+    assert environment["MYSQL_ROOT_PASSWORD"] == (
+        "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}"
+    )
+
+
+def test_python_services_use_the_same_required_database_configuration() -> None:
+    document = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+
+    for service_name in ("app", "api"):
+        environment = document["services"][service_name]["environment"]
+        assert environment["MYSQL_DATABASE"] == (
+            "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"
+        )
+        assert environment["MYSQL_USER"] == "${MYSQL_USER:?MYSQL_USER is required}"
+        assert environment["MYSQL_PASSWORD"] == (
+            "${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}"
+        )
 
 
 def test_mysql_configuration_limits_memory_and_connections() -> None:
@@ -108,6 +124,14 @@ def test_runtime_images_use_exact_version_tags() -> None:
         r"FROM\s+\S+:(?:latest|[0-9]+|[0-9]+\.[0-9]+)(?:\s|$)",
         web_dockerfile,
     )
+    assert "USER app" in api_dockerfile
+
+
+def test_docker_context_excludes_all_secret_environment_variants() -> None:
+    ignore_lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+
+    assert ".env*" in ignore_lines
+    assert "!.env.example" in ignore_lines
 
 
 def test_nginx_preserves_api_uri_and_supports_spa_routes() -> None:
