@@ -64,6 +64,7 @@ describe('前端工程边界', () => {
   it('单元测试加载统一环境且端到端测试由项目本地服务独立启动', () => {
     const viteSource = readText('../vite.config.ts')
     const playwrightSource = readText('../playwright.config.ts')
+    const globalTeardownSource = readText('../e2e/global-teardown.ts')
     const manifest = readJson<PackageManifest>('../package.json')
     const test = readJson<TypeScriptConfig>('../tsconfig.test.json')
 
@@ -73,6 +74,7 @@ describe('前端工程边界', () => {
     expect(playwrightSource).toContain("command: 'node ./e2e/start-vite.mjs'")
     expect(playwrightSource).toContain("globalTeardown: './e2e/global-teardown.ts'")
     expect(viteLauncher).toContain("from 'vite'")
+    expect(globalTeardownSource).toContain('AbortSignal.timeout(')
     expect(playwrightSource).toContain('reuseExistingServer: false')
     expect(manifest.scripts['test:e2e']).toBe('playwright test')
     expect(test.include).toEqual([

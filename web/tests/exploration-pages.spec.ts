@@ -236,12 +236,12 @@ describe('历史价格页', () => {
       herb: '1', market: '10', origin: '30', specification: '50', granularity: 'month',
     })
     const option = chartMocks.setOption.mock.calls.at(-1)?.[0] as {
-      legend: { data: string[] }
+      legend: { show: boolean; data: string[] }
       xAxis: { data: string[] }
       series: Array<{ data: Array<number | null> }>
       tooltip: { formatter: (params: Array<{ axisValue: string; data: number }>) => string }
     }
-    expect(option.legend.data).toEqual(['月均价格'])
+    expect(option.legend).toMatchObject({ show: false, data: ['月均价格'] })
     expect(option.xAxis.data).toEqual(['2026-01-01', '2026-02-01', '2026-03-01'])
     expect(option.series[0].data).toEqual([80, null, 100])
     expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).toContain('月均价格：100 元')
@@ -311,10 +311,10 @@ describe('历史价格页', () => {
     await mountAt(PricesView, '/prices?herb=1&market=10&origin=30&specification=50', adapter)
 
     const option = chartMocks.setOption.mock.calls.at(-1)?.[0] as {
-      legend: { data: string[] }
+      legend: { show: boolean; data: string[] }
       tooltip: { formatter: (params: Array<{ axisValue: string; data: number }>) => string }
     }
-    expect(option.legend.data).toEqual(['价格'])
+    expect(option.legend).toMatchObject({ show: false, data: ['价格'] })
     expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).toContain('价格：100 元')
     expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).not.toContain('月均价格')
   })

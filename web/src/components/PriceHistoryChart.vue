@@ -31,7 +31,7 @@ function option() {
   const seriesName = props.granularity === 'month' ? '月均价格' : '价格'
   return {
     animation: !reducedMotion,
-    legend: { data: [seriesName], top: 0, textStyle: { color: '#665f56' } },
+    legend: { show: false, data: [seriesName] },
     grid: { top: 44, right: 18, bottom: 40, left: 52 },
     tooltip: {
       trigger: 'axis',

@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+
 import { expect, test, type Page } from '@playwright/test'
 
 interface RecordedRequest {
@@ -7,6 +9,7 @@ interface RecordedRequest {
 
 interface MockOptions {
   emptyComparison?: boolean
+  singleMarket?: boolean
 }
 
 const herbs = [
@@ -165,7 +168,15 @@ async function mockPublicApi(page: Page, options: MockOptions = {}): Promise<Rec
       return
     }
     if (/^\/api\/v1\/herbs\/\d+\/filters$/u.test(url.pathname)) {
-      await route.fulfill({ json: filters })
+      await route.fulfill({
+        json: options.singleMarket
+          ? {
+              ...filters,
+              markets: filters.markets.slice(0, 1),
+              combinations: filters.combinations.slice(0, 1),
+            }
+          : filters,
+      })
       return
     }
     if (url.pathname === '/api/v1/dashboard') {
@@ -242,6 +253,17 @@ async function mockPublicApi(page: Page, options: MockOptions = {}): Promise<Rec
       })
       return
     }
+    if (url.pathname === '/api/v1/exports/prices.csv') {
+      await route.fulfill({
+        status: 200,
+        headers: {
+          'Content-Disposition': 'attachment; filename="herb-prices.csv"',
+          'Content-Type': 'text/csv; charset=utf-8',
+        },
+        body: '\uFEFF日期,药材,市场,产地,规格,价格\r\n2026-03-01,党参,亳州市场,甘肃,统货,100.00\r\n',
+      })
+      return
+    }
     if (/^\/api\/v1\/predictions\/\d+$/u.test(url.pathname)) {
       await route.fulfill({
         json: {
@@ -263,7 +285,7 @@ async function mockPublicApi(page: Page, options: MockOptions = {}): Promise<Rec
 
 async function expectVisibleLabelsAreChinese(page: Page): Promise<void> {
   const visibleText = await page.locator('body').innerText()
-  expect(visibleText).not.toMatch(/\b[A-Za-z]{2,}\b/u)
+  expect(visibleText).not.toMatch(/[A-Za-z]+/u)
 }
 
 test('用户可以切换药材、查看月均价格并进入同条件明细', async ({ page }) => {
@@ -300,18 +322,53 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
     && request.query.granularity === 'month'
   ))).toBe(true)
 
+  await page.getByLabel('开始日期').fill('2026-01-01')
+  await page.getByLabel('结束日期').fill('2026-03-31')
+  await page.getByLabel('结束日期').press('Tab')
+  await expect(page).toHaveURL(/start_date=2026-01-01/u)
+  await expect(page).toHaveURL(/end_date=2026-03-31/u)
+
   await page.getByRole('link', { name: '查看同条件数据明细' }).click()
   await expect(page.getByRole('heading', { name: '数据明细' })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: '价格' })).toBeVisible()
   const exportLink = page.getByRole('link', { name: '导出当前数据' })
-  await expect(exportLink).toHaveAttribute('href', '/api/v1/exports/prices.csv?series_id=101')
+  await expect(exportLink).toHaveAttribute(
+    'href',
+    '/api/v1/exports/prices.csv?series_id=101&start_date=2026-01-01&end_date=2026-03-31',
+  )
   await expect.poll(() => requests.some((request) => (
     request.pathname === '/api/v1/prices'
     && request.query.series_id === '101'
     && request.query.page === '1'
     && request.query.page_size === '50'
   ))).toBe(true)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    exportLink.click(),
+  ])
+  expect(download.suggestedFilename()).toBe('herb-prices.csv')
+  const downloadPath = await download.path()
+  expect(downloadPath).not.toBeNull()
+  expect(await readFile(downloadPath as string, 'utf8')).toBe(
+    '\uFEFF日期,药材,市场,产地,规格,价格\r\n2026-03-01,党参,亳州市场,甘肃,统货,100.00\r\n',
+  )
+  expect(
+    requests.filter((request) => request.pathname === '/api/v1/exports/prices.csv').map((request) => request.query),
+  ).toEqual([{ series_id: '101', start_date: '2026-01-01', end_date: '2026-03-31' }])
   await expectVisibleLabelsAreChinese(page)
+})
+
+test('同产地同规格仅一个市场系列时不请求多市场趋势', async ({ page }) => {
+  const requests = await mockPublicApi(page, { emptyComparison: true, singleMarket: true })
+
+  await page.goto('/comparison?herb=1&origin=30&specification=50')
+  await expect(page.getByRole('heading', { level: 1, name: '市场对比' })).toBeVisible()
+  await expect(page.getByText('暂无同规格跨市场数据', { exact: true })).toBeVisible()
+  await expect(page.getByText('暂无同规格跨市场趋势数据', { exact: true })).toBeVisible()
+  await expect.poll(() => requests.some((request) => (
+    request.pathname === '/api/v1/prices/market-comparison'
+  ))).toBe(true)
+  expect(requests.filter((request) => request.pathname === '/api/v1/prices/trend')).toEqual([])
 })
 
 test('无共同日期时展示真实空态且预测未启用时不展示虚假结果', async ({ page }) => {
