@@ -260,7 +260,7 @@ async function mockPublicApi(page: Page, options: MockOptions = {}): Promise<Rec
           'Content-Disposition': 'attachment; filename="herb-prices.csv"',
           'Content-Type': 'text/csv; charset=utf-8',
         },
-        body: '\uFEFF日期,药材,市场,产地,规格,价格\r\n2026-03-01,党参,亳州市场,甘肃,统货,100.00\r\n',
+        body: '\uFEFF日期,药材,市场,产地,规格,价格,价格单位\r\n2026-03-01,党参,亳州市场,甘肃,统货,100.00,元\r\n',
       })
       return
     }
@@ -350,7 +350,7 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
   const downloadPath = await download.path()
   expect(downloadPath).not.toBeNull()
   expect(await readFile(downloadPath as string, 'utf8')).toBe(
-    '\uFEFF日期,药材,市场,产地,规格,价格\r\n2026-03-01,党参,亳州市场,甘肃,统货,100.00\r\n',
+    '\uFEFF日期,药材,市场,产地,规格,价格,价格单位\r\n2026-03-01,党参,亳州市场,甘肃,统货,100.00,元\r\n',
   )
   expect(
     requests.filter((request) => request.pathname === '/api/v1/exports/prices.csv').map((request) => request.query),
