@@ -157,7 +157,7 @@ export function useSeriesSelection(options: SeriesSelectionOptions = {}) {
   }
 
   function retryFilters(): void {
-    void loadFilters(false)
+    void loadFilters(true)
   }
 
   onMounted(() => {

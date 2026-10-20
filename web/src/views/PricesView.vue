@@ -8,7 +8,15 @@ import PriceHistoryChart from '../components/PriceHistoryChart.vue'
 import PriceSummaryGrid from '../components/PriceSummaryGrid.vue'
 import SeriesFilters from '../components/SeriesFilters.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
-import { compactQuery, dateRangeIsValid, formatChineseDate, queryDate, queryText } from '../lib/exploration'
+import {
+  calendarRangeStart,
+  compactQuery,
+  dateRangeIsValid,
+  formatChineseDate,
+  localIsoDate,
+  queryDate,
+  queryText,
+} from '../lib/exploration'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,6 +40,12 @@ let summaryRequest = 0
 let trendRequest = 0
 
 const invalidDateRange = computed(() => !dateRangeIsValid(startDate.value, endDate.value))
+const latestPriceText = computed(() => {
+  if (summaryLoading.value) return '正在加载'
+  if (summaryError.value) return '暂时无法获取'
+  if (summary.value === null) return '—'
+  return summary.value.latest_price === null ? '暂无足够历史数据' : `${summary.value.latest_price} 元`
+})
 const detailsHref = computed(() => `/data?${new URLSearchParams(compactQuery({
   herb: selection.herbId.value,
   market: selection.marketId.value,
@@ -156,12 +170,9 @@ function selectRange(range: '1m' | '3m' | '1y' | 'all'): void {
     startDate.value = ''
     endDate.value = ''
   } else {
-    const end = endDate.value ? new Date(`${endDate.value}T00:00:00Z`) : new Date()
-    const start = new Date(end)
-    if (range === '1y') start.setUTCFullYear(start.getUTCFullYear() - 1)
-    else start.setUTCMonth(start.getUTCMonth() - (range === '3m' ? 3 : 1))
-    endDate.value = end.toISOString().slice(0, 10)
-    startDate.value = start.toISOString().slice(0, 10)
+    const end = endDate.value || localIsoDate(new Date())
+    endDate.value = end
+    startDate.value = calendarRangeStart(end, range)
   }
   changeDates()
 }
@@ -230,7 +241,7 @@ onBeforeUnmount(cancelPriceRequests)
           近期参考价格
           <small v-if="summary?.latest_date">实际报价日期 {{ formatChineseDate(summary.latest_date) }}</small>
         </span>
-        <strong>{{ summary?.latest_price === null || summary?.latest_price === undefined ? '暂无足够历史数据' : `${summary.latest_price} 元` }}</strong>
+        <strong>{{ latestPriceText }}</strong>
       </p>
       <div v-if="summaryError" class="local-error" role="alert">
         <span>{{ summaryError }}</span>

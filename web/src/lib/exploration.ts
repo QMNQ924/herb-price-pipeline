@@ -43,6 +43,28 @@ export function formatChineseDate(value: string): string {
   return `${year}年${month}月${day}日`
 }
 
+function paddedDate(year: number, month: number, day: number): string {
+  return [
+    year.toString().padStart(4, '0'),
+    month.toString().padStart(2, '0'),
+    day.toString().padStart(2, '0'),
+  ].join('-')
+}
+
+export function localIsoDate(value: Date): string {
+  return paddedDate(value.getFullYear(), value.getMonth() + 1, value.getDate())
+}
+
+export function calendarRangeStart(endDate: string, range: '1m' | '3m' | '1y'): string {
+  const [year, month, day] = endDate.split('-').map(Number)
+  const monthsToSubtract = range === '1y' ? 12 : range === '3m' ? 3 : 1
+  const targetMonthIndex = year * 12 + month - 1 - monthsToSubtract
+  const targetYear = Math.floor(targetMonthIndex / 12)
+  const targetMonth = targetMonthIndex - targetYear * 12 + 1
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate()
+  return paddedDate(targetYear, targetMonth, Math.min(day, lastDay))
+}
+
 export function fillMissingMonths(points: readonly PricePoint[]): Array<PricePoint | null> {
   if (points.length < 2) return [...points]
   const byMonth = new Map(points.map((point) => [point.date.slice(0, 7), point]))

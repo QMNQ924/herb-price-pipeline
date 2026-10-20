@@ -158,9 +158,9 @@ onBeforeUnmount(cancelRequest)
       <button type="button" name="重新加载数据明细" @click="loadDetails">重新加载</button>
     </div>
     <p v-else-if="loading" class="state-card" role="status">数据明细加载中</p>
-    <p v-else-if="details && details.items.length === 0" class="state-card" role="status">当前条件暂无价格记录</p>
     <template v-else-if="details">
-      <div class="table-wrap">
+      <p v-if="details.items.length === 0" class="state-card" role="status">当前条件暂无价格记录</p>
+      <div v-else class="table-wrap">
         <table>
           <thead><tr><th>日期</th><th>药材</th><th>市场</th><th>产地</th><th>规格</th><th>价格</th></tr></thead>
           <tbody>
@@ -170,7 +170,11 @@ onBeforeUnmount(cancelRequest)
           </tbody>
         </table>
       </div>
-      <nav class="pagination" aria-label="数据明细分页">
+      <nav
+        v-if="details.items.length > 0 || details.has_previous || details.has_next"
+        class="pagination"
+        aria-label="数据明细分页"
+      >
         <button type="button" name="上一页" :disabled="!details.has_previous" @click="previousPage">上一页</button>
         <span>第 {{ details.page }} 页</span>
         <button type="button" name="下一页" :disabled="!details.has_next" @click="nextPage">下一页</button>

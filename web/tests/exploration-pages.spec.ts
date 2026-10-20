@@ -167,6 +167,38 @@ afterEach(() => {
 })
 
 describe('历史价格页', () => {
+  it('筛选首次失败后重试会恢复网址中的完整唯一序列', async () => {
+    let filterAttempts = 0
+    const requests: string[] = []
+    const adapter: AxiosAdapter = async (config) => {
+      requests.push(config.url ?? '')
+      if (config.url === '/herbs') return ok(config, herbs)
+      if (config.url === '/herbs/1/filters') {
+        filterAttempts += 1
+        if (filterAttempts === 1) throw new Error('临时筛选失败')
+        return ok(config, filters)
+      }
+      if (config.url === '/prices/summary') return ok(config, summary)
+      if (config.url === '/prices/trend') return ok(config, trend)
+      throw new Error('未处理的测试请求')
+    }
+    const { wrapper } = await mountAt(
+      PricesView,
+      '/prices?herb=1&market=10&origin=30&specification=50',
+      adapter,
+    )
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('请求失败，请稍后重试')
+    await wrapper.get('button[name="重新加载筛选条件"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get<HTMLSelectElement>('select[name="市场"]').element.value).toBe('10')
+    expect(wrapper.get<HTMLSelectElement>('select[name="产地"]').element.value).toBe('30')
+    expect(wrapper.get<HTMLSelectElement>('select[name="规格"]').element.value).toBe('50')
+    expect(requests).toContain('/prices/summary')
+    expect(requests).toContain('/prices/trend')
+  })
+
   it('从有效网址恢复唯一序列、日期与月度口径，并保留空月缺口', async () => {
     const requests: InternalAxiosRequestConfig[] = []
     const adapter: AxiosAdapter = async (config) => {
@@ -366,12 +398,37 @@ describe('历史价格页', () => {
     )
 
     expect(wrapper.get('[role="alert"]').text()).toContain('请求失败，请稍后重试')
+    expect(wrapper.text()).not.toContain('暂无足够历史数据')
     expect(wrapper.get('[aria-label="历史价格读屏明细"]').text()).toContain('2026-01-01 80.00 元')
     await wrapper.get('button[name="重新加载价格摘要"]').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('[data-testid="summary-metric"]')).toHaveLength(4)
     expect(summaryAttempts).toBe(2)
     expect(trendAttempts).toBe(1)
+  })
+
+  it('摘要加载时显示加载状态而不是数据不足', async () => {
+    let resolveSummary: ((value: AxiosResponse<PriceSummary>) => void) | undefined
+    const adapter: AxiosAdapter = async (config) => {
+      const common = commonResponse(config)
+      if (common) return common
+      if (config.url === '/prices/summary') {
+        return new Promise<AxiosResponse<PriceSummary>>((resolve) => { resolveSummary = resolve })
+      }
+      if (config.url === '/prices/trend') return ok(config, trend)
+      throw new Error('未处理的测试请求')
+    }
+    const mounted = mountAt(
+      PricesView,
+      '/prices?herb=1&market=10&origin=30&specification=50',
+      adapter,
+    )
+    await flushPromises()
+    const wrapper = document.body.textContent ?? ''
+    expect(wrapper).toContain('价格摘要加载中')
+    expect(wrapper).not.toContain('暂无足够历史数据')
+    resolveSummary?.(ok({ url: '/prices/summary' } as InternalAxiosRequestConfig, summary))
+    await mounted
   })
 
   it('无效网址参数安全回退且不发出不完整的价格请求', async () => {
@@ -683,6 +740,33 @@ describe('数据明细页', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('当前条件暂无价格记录')
     expect(wrapper.text()).not.toContain('私有数据库路径')
+  })
+
+  it('高页码为空时仍可返回上一页', async () => {
+    const pageRequests: number[] = []
+    const adapter: AxiosAdapter = async (config) => {
+      const common = commonResponse(config)
+      if (common) return common
+      if (config.url === '/prices') {
+        const requestedPage = Number(config.params?.page ?? 1)
+        pageRequests.push(requestedPage)
+        return ok(config, requestedPage === 9
+          ? { ...details, page: 9, items: [], has_previous: true, has_next: false }
+          : { ...details, page: requestedPage, has_previous: requestedPage > 1, has_next: false })
+      }
+      throw new Error('未处理的测试请求')
+    }
+    const { wrapper, router } = await mountAt(
+      DataView,
+      '/data?herb=1&market=10&origin=30&specification=50&page=9',
+      adapter,
+    )
+
+    expect(wrapper.text()).toContain('当前条件暂无价格记录')
+    await wrapper.get('button[name="上一页"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.page).toBe('8')
+    expect(pageRequests).toEqual([9, 8])
   })
 })
 
