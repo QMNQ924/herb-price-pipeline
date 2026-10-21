@@ -7,7 +7,7 @@
 - “本机已证明”只表示当前工作树上的自动化命令在本机退出码为 0；
 - “目标服务器待证明”必须在装有 Docker、连接真实 MySQL 的目标服务器重新执行，不能由静态检查或模拟数据推断。
 
-2026-10-21 的最终本机验证覆盖代码提交 `73d5bbb`。该提交已经包含公开目录一致性、停用药材访问边界、真实导入药材代码与公开目录的兼容处理、用户端两位价格格式、生产依赖锁及其 Docker 缓存层优化、当前 `master` 合并结果和此前全部 MVP 功能；本节之后的文档提交只更新验证记录，不改变运行代码。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
+2026-10-21 的最终本机验证覆盖代码提交 `55dadf7`。该提交已经包含公开目录一致性、停用药材访问边界、真实导入药材代码与公开目录的兼容处理、重复导入时的目录身份保持、用户端两位价格格式、生产依赖锁及其 Docker 缓存层优化、当前 `master` 合并结果和此前全部 MVP 功能；本节之后的文档提交只更新验证记录，不改变运行代码。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
 
 ## 2. 本机已证明
 
@@ -24,7 +24,7 @@ $env:PYTHONPATH = 'src'
 python -m pytest --basetemp $baseTemp
 ```
 
-最终一轮使用全新虚拟环境 `C:\Users\Administrator\AppData\Local\Temp\codex-herb-lock-venv-20261021`，先以 `requirements.lock` 约束安装 `.[dev]`，再执行 `pip check` 和全量测试。`pip check` 报告 `No broken requirements found`；测试退出码为 0，共 348 项通过，仅出现一条上游 Starlette/httpx 弃用警告。测试临时文件位于 `LOCALAPPDATA` 下的独立目录，并通过 `PYTHONPATH=src` 明确加载当前工作树源码，不受 Windows 中文路径、已安装旧副本或跨盘临时目录影响。
+最终一轮使用全新虚拟环境 `C:\Users\Administrator\AppData\Local\Temp\codex-herb-lock-venv-20261021`，先以 `requirements.lock` 约束安装 `.[dev]`，再执行 `pip check` 和全量测试。`pip check` 报告 `No broken requirements found`；测试退出码为 0，共 351 项通过，仅出现一条上游 Starlette/httpx 弃用警告。测试临时文件位于 `LOCALAPPDATA` 下的独立目录，并通过 `PYTHONPATH=src` 明确加载当前工作树源码，不受 Windows 中文路径、已安装旧副本或跨盘临时目录影响。
 
 另外使用 pip 的 Linux 平台参数实际下载并校验了 Python 3.13 对应的 `uvloop==0.23.0` 与 `cryptography==46.0.7` manylinux 轮子。该证据证明锁定版本存在兼容制品，但仍不等于 Docker 镜像已经实际构建。
 
@@ -71,7 +71,7 @@ npm audit --omit=dev --audit-level=high
 
 为验证测试夹具之外的真实链路，本机只读使用现有六种药材已核验采集批次，通过正式 `import_collection_run` 导入临时 SQLite 数据库，再执行正式 `config/display.json`、启动实际 FastAPI 与 Vue 开发服务。六个批次合计导入 85,561 条历史价格、38 个价格序列；临时数据库与服务在验收后删除，不修改正式 MySQL。
 
-真实联调发现并修复了一个此前分层测试未覆盖的问题：入库器生成的哈希型内部药材代码与首页配置使用的公开代码不一致。现在配置过程只会把能够通过名称哈希校验的自动生成代码转换为公开代码，普通缺失代码和跨药材代表序列仍然拒绝。
+真实联调发现并修复了此前分层测试未覆盖的目录身份问题：入库器生成的哈希型内部药材代码与首页配置使用的公开代码不一致。现在配置过程只会把能够通过名称哈希校验、且主序列编码与目标公开药材编码一致的自动生成代码转换为公开代码；普通缺失代码、跨药材代表序列和公开代码互换均会在同一事务中拒绝并回滚。公开代码生效后再次导入同一价格序列会按原有序列维度名称复用药材，不会生成重复药材；若药材、市场、产地或规格身份实际变化，导入仍会拒绝。
 
 修复后验证结果：
 
