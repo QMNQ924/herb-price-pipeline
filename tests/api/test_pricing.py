@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 
 from herb_price_pipeline.database.models import (
     DataSource,
+    Herb,
     HerbDisplayConfig,
     PriceObservation,
     PriceSeries,
@@ -394,6 +395,29 @@ def test_summary_hides_series_from_disabled_source(
 
     response = client.get(
         "/api/v1/prices/summary",
+        params={"series_id": catalog_data.anguo_series_id},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == PRICE_SERIES_NOT_FOUND
+
+
+@pytest.mark.parametrize("path", ["summary", "trend"])
+def test_price_routes_hide_series_from_disabled_herb(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+    path: str,
+) -> None:
+    with session_factory.begin() as session:
+        session.execute(
+            update(Herb)
+            .where(Herb.id == catalog_data.dangshen_id)
+            .values(enabled=False)
+        )
+
+    response = client.get(
+        f"/api/v1/prices/{path}",
         params={"series_id": catalog_data.anguo_series_id},
     )
 

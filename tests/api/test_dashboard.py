@@ -307,6 +307,26 @@ def test_rankings_treat_disabled_primary_dependencies_as_missing(
     assert len(response.json()["items"]) == 2 - expected_missing
 
 
+def test_rankings_treat_disabled_herb_as_missing(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+) -> None:
+    seed_ranking_history(session_factory, catalog_data)
+    with session_factory.begin() as session:
+        session.execute(
+            update(Herb)
+            .where(Herb.id == catalog_data.dangshen_id)
+            .values(enabled=False)
+        )
+
+    response = client.get("/api/v1/rankings")
+
+    assert response.status_code == 200
+    assert response.json()["missing_count"] == 1
+    assert [item["herb_code"] for item in response.json()["items"]] == ["huangqi"]
+
+
 def test_rankings_reject_invalid_period_with_sanitized_public_error_and_openapi(
     client,
 ) -> None:
@@ -577,6 +597,32 @@ def test_dashboard_disabled_primary_has_stable_public_series_error(
         session.execute(
             update(PriceSeries)
             .where(PriceSeries.id == catalog_data.anguo_series_id)
+            .values(enabled=False)
+        )
+
+    response = client.get(
+        "/api/v1/dashboard", params={"herb_id": catalog_data.dangshen_id}
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "error": {
+            "code": "PRICE_SERIES_NOT_FOUND",
+            "message": "未找到指定价格序列",
+            "details": {},
+        }
+    }
+
+
+def test_dashboard_disabled_herb_has_stable_public_series_error(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+) -> None:
+    with session_factory.begin() as session:
+        session.execute(
+            update(Herb)
+            .where(Herb.id == catalog_data.dangshen_id)
             .values(enabled=False)
         )
 

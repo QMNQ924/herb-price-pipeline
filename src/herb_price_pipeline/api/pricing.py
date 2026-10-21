@@ -170,6 +170,7 @@ def _ensure_public_series(session: Session, series_id: int) -> str:
             PriceSeries.id == series_id,
             PriceSeries.enabled.is_(True),
             DataSource.enabled.is_(True),
+            Herb.enabled.is_(True),
             HerbDisplayConfig.public_visible.is_(True),
         )
     )

@@ -36,6 +36,7 @@ from herb_price_pipeline.api.predictions import (
 )
 from herb_price_pipeline.database.models import (
     DataSource,
+    Herb,
     PriceObservation,
     PriceSeries,
 )
@@ -144,10 +145,12 @@ def _load_primary_histories(
             PriceSeries.specification_id,
         )
         .join(DataSource, DataSource.id == PriceSeries.source_id)
+        .join(Herb, Herb.id == PriceSeries.herb_id)
         .where(
             PriceSeries.id.in_(series_ids),
             PriceSeries.enabled.is_(True),
             DataSource.enabled.is_(True),
+            Herb.enabled.is_(True),
         )
     ).all()
     dimensions = {

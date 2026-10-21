@@ -350,3 +350,25 @@ def test_non_public_herb_filters_return_public_404(
         "message": "未找到指定药材",
         "details": {},
     }
+
+
+def test_disabled_herb_filters_return_public_404(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+) -> None:
+    with session_factory.begin() as session:
+        session.execute(
+            update(Herb)
+            .where(Herb.id == catalog_data.dangshen_id)
+            .values(enabled=False)
+        )
+
+    response = client.get(f"/api/v1/herbs/{catalog_data.dangshen_id}/filters")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == {
+        "code": "HERB_NOT_FOUND",
+        "message": "未找到指定药材",
+        "details": {},
+    }

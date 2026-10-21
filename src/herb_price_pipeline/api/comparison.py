@@ -81,6 +81,7 @@ def _ensure_public_herb(session: Session, herb_id: int) -> None:
         .join(HerbDisplayConfig, HerbDisplayConfig.herb_id == Herb.id)
         .where(
             Herb.id == herb_id,
+            Herb.enabled.is_(True),
             HerbDisplayConfig.public_visible.is_(True),
         )
     )

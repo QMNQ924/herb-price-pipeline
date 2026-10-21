@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from herb_price_pipeline.database.models import (
     DataSource,
+    Herb,
     HerbDisplayConfig,
     HerbSpecification,
     Market,
@@ -453,6 +454,34 @@ def test_market_comparison_returns_stable_404_for_non_public_herb(
     response = client.get(
         "/api/v1/prices/market-comparison",
         params={**comparable_params, "herb_id": herb_id},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "error": {
+            "code": "HERB_NOT_FOUND",
+            "message": "未找到指定药材",
+            "details": {},
+        }
+    }
+
+
+def test_market_comparison_returns_stable_404_for_disabled_herb(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+    comparable_params: dict[str, int],
+) -> None:
+    with session_factory.begin() as session:
+        session.execute(
+            update(Herb)
+            .where(Herb.id == catalog_data.dangshen_id)
+            .values(enabled=False)
+        )
+
+    response = client.get(
+        "/api/v1/prices/market-comparison",
+        params=comparable_params,
     )
 
     assert response.status_code == 404
