@@ -153,6 +153,47 @@ docker compose --env-file .env run --rm app sh -c '
 
 党参配置对应 `/app/config/series.json`。若构建后的配置有变更，必须重新构建 `app` 镜像；修改宿主机 `config/` 不会即时替换镜像内文件。
 
+CSV 中每行还引用 `raw_path` 和 `raw_sha256`。导入器会逐个读取原始证据并重新计算 SHA-256；只检查 CSV 与质量报告并不足以证明输入完整。CSV 可读后，用同一个非 root 容器校验全部唯一原始文件的路径边界、存在性、可读性和哈希：
+
+```bash
+run_id='replace-with-run-id'
+docker compose --env-file .env run --rm app \
+  python - "/app/data/processed/${run_id}/prices.csv" <<'PY'
+import csv
+import hashlib
+import sys
+from pathlib import Path
+
+project_root = Path("/app").resolve()
+csv_path = Path(sys.argv[1])
+expected = {}
+with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
+    for row in csv.DictReader(handle):
+        raw_path = row["raw_path"]
+        raw_sha256 = row["raw_sha256"].lower()
+        previous = expected.setdefault(raw_path, raw_sha256)
+        if previous != raw_sha256:
+            raise SystemExit(f"conflicting hash: {raw_path}")
+
+for raw_path, raw_sha256 in expected.items():
+    candidate = (project_root / raw_path).resolve()
+    try:
+        candidate.relative_to(project_root)
+    except ValueError as exc:
+        raise SystemExit(f"path escapes project root: {raw_path}") from exc
+    if not candidate.is_file():
+        raise SystemExit(f"missing or unreadable raw file: {raw_path}")
+    with candidate.open("rb") as handle:
+        actual = hashlib.file_digest(handle, "sha256").hexdigest()
+    if actual != raw_sha256:
+        raise SystemExit(f"raw hash mismatch: {raw_path}")
+
+print(f"raw_artifacts_verified={len(expected)}")
+PY
+```
+
+只有命令退出码为 0 且输出已核对的原始文件数量，才算同一运行记录的证据链完整。不要只根据文件名或目录数量判断。
+
 若任一 `test -r` 失败，先用 `id -u`、`id -g` 和宿主机 `namei -l` 定位是哪一级目录缺少遍历权限。优先用 ACL 只给容器数值 UID 增加目标文件的读取权限和必要父目录的遍历权限：
 
 ```bash
@@ -163,10 +204,11 @@ sudo setfacl -m "u:${app_uid}:--x" \
   data/reports "data/reports/${run_id}"
 sudo setfacl -m "u:${app_uid}:r--" \
   "data/processed/${run_id}/prices.csv" \
-  "data/reports/${run_id}/quality.json"
+  "data/reports/${run_id}/quality.json" \
+  'data/raw/<series>/<year>/<raw-file>.json'
 ```
 
-若主机不支持 ACL，可由管理员把这些具体文件和必要父目录分配给容器 `id -g` 返回的数值组，只分别增加 `g+r` 与 `g+x`；不要递归修改无关批次。不要使用 `chmod -R 777`、`chmod -R o+rX` 或把整个数据目录设为全局可读。授权后重新执行上述三项 `test -r`，并把具体路径、UID/GID 和授权范围写入部署记录。
+先从 CSV 的唯一 `raw_path` 清单中取得实际原始文件路径；上面的 `<series>/<year>/<raw-file>.json` 只是格式占位，不能原样执行。对每个实际原始文件授予 `r--`，并用 `namei -l` 找出其必要父目录，只对这些父目录授予 `--x`。若主机不支持 ACL，可由管理员把这些具体文件和必要父目录分配给容器 `id -g` 返回的数值组，只分别增加 `g+r` 与 `g+x`；不要递归修改无关批次。不要使用 `chmod -R 777`、`chmod -R o+rX` 或把整个数据目录设为全局可读。授权后重新执行三项 `test -r` 和完整原始证据校验，并把具体路径、UID/GID 和授权范围写入部署记录。
 
 确认可读后，导入命令使用容器内路径：
 
@@ -291,7 +333,8 @@ gzip -t "$candidate"
 candidate_sha="$(sha256sum "$candidate" | awk '{print $1}')"
 
 install -d -m 700 backups/restore-staging
-protected="backups/restore-staging/accepted-$(basename "$candidate")"
+protected="backups/restore-staging/accepted-${candidate_sha}-$(basename "$candidate")"
+test ! -e "$protected"
 install -m 600 -- "$candidate" "$protected"
 gzip -t "$protected"
 test "$(sha256sum "$protected" | awk '{print $1}')" = "$candidate_sha"
@@ -308,12 +351,19 @@ printf 'protected backup: %s\nsha256: %s\n' "$protected" "$candidate_sha"
 docker compose --env-file .env stop api nginx
 install -d -m 700 backups/restore-staging
 umask 077
+set -euo pipefail
 incident="backups/restore-staging/incident-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+incident_tmp="${incident}.tmp"
+test ! -e "$incident"
+test ! -e "$incident_tmp"
+trap 'rm -f -- "$incident_tmp"' EXIT
 docker compose --env-file .env exec -T mysql sh -c \
   'exec mysqldump --single-transaction --routines --events --no-tablespaces --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' \
-  | gzip -9 > "$incident"
-test -s "$incident"
-gzip -t "$incident"
+  | gzip -9 > "$incident_tmp"
+test -s "$incident_tmp"
+gzip -t "$incident_tmp"
+mv -- "$incident_tmp" "$incident"
+trap - EXIT
 sha256sum "$incident"
 ```
 
@@ -336,7 +386,7 @@ sha256sum "$incident"
 只有当 DBA 已确认当前 Compose 连接明确指向一个干净、可丢弃的恢复目标，并接受逻辑导入语义时，才为 `restore_mysql.sh` 创建临时工作副本。脚本要求输入位于 `backups/mysql` 内，因此受保护原件仍留在 `restore-staging`：
 
 ```bash
-protected='backups/restore-staging/accepted-<accepted-backup>.sql.gz'
+protected='backups/restore-staging/accepted-<sha256>-<accepted-backup>.sql.gz'
 test -f "$protected"
 gzip -t "$protected"
 protected_sha="$(sha256sum "$protected" | awk '{print $1}')"
