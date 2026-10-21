@@ -232,6 +232,7 @@ async function mockPublicApi(page: Page, options: MockOptions = {}): Promise<Rec
       return
     }
     if (url.pathname === '/api/v1/prices') {
+      const currentPage = Number(url.searchParams.get('page') ?? 1)
       await route.fulfill({
         json: {
           items: [
@@ -245,10 +246,10 @@ async function mockPublicApi(page: Page, options: MockOptions = {}): Promise<Rec
               display_unit: '元',
             },
           ],
-          page: Number(url.searchParams.get('page') ?? 1),
+          page: currentPage,
           page_size: Number(url.searchParams.get('page_size') ?? 50),
-          has_previous: false,
-          has_next: false,
+          has_previous: currentPage > 1,
+          has_next: currentPage === 1,
         },
       })
       return
@@ -355,6 +356,17 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
   expect(
     requests.filter((request) => request.pathname === '/api/v1/exports/prices.csv').map((request) => request.query),
   ).toEqual([{ series_id: '101', start_date: '2026-01-01', end_date: '2026-03-31' }])
+
+  await page.getByRole('button', { name: '下一页' }).click()
+  await expect(page.getByText('第 2 页')).toBeVisible()
+  await expect(page).toHaveURL(/page=2/u)
+  await expect.poll(() => requests.some((request) => (
+    request.pathname === '/api/v1/prices'
+    && request.query.series_id === '101'
+    && request.query.start_date === '2026-01-01'
+    && request.query.end_date === '2026-03-31'
+    && request.query.page === '2'
+  ))).toBe(true)
   await expectVisibleLabelsAreChinese(page)
 })
 
@@ -389,17 +401,25 @@ test('无共同日期时展示真实空态且预测未启用时不展示虚假�
   await expectVisibleLabelsAreChinese(page)
 })
 
-test('手机宽度下首页没有页面级横向溢出', async ({ page }) => {
+test('手机宽度下五个公开页面都没有页面级横向溢出', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await mockPublicApi(page)
-  await page.goto('/')
-  await expect(page.getByRole('heading', { name: '行情总览' })).toBeVisible()
-  await expect(page.getByText('六种药材行情概览')).toBeVisible()
+  const pages = [
+    { path: '/', heading: '行情总览' },
+    { path: '/prices?herb=1&market=10&origin=30&specification=50', heading: '历史价格' },
+    { path: '/comparison?herb=1&origin=30&specification=50', heading: '市场对比' },
+    { path: '/data?herb=1&market=10&origin=30&specification=50', heading: '数据明细' },
+    { path: '/prediction?herb=1', heading: '价格预测' },
+  ]
 
-  const overflow = await page.evaluate(() => ({
-    body: document.body.scrollWidth - document.body.clientWidth,
-    document: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  }))
-  expect(overflow.body).toBeLessThanOrEqual(0)
-  expect(overflow.document).toBeLessThanOrEqual(0)
+  for (const current of pages) {
+    await page.goto(current.path)
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('heading', { level: 1, name: current.heading })).toBeVisible()
+    const overflow = await page.evaluate(() => ({
+      body: document.body.scrollWidth - document.body.clientWidth,
+      document: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }))
+    expect(overflow, current.path).toEqual({ body: 0, document: 0 })
+  }
 })
