@@ -7,7 +7,7 @@
 - “本机已证明”只表示当前工作树上的自动化命令在本机退出码为 0；
 - “目标服务器待证明”必须在装有 Docker、连接真实 MySQL 的目标服务器重新执行，不能由静态检查或模拟数据推断。
 
-2026-10-21 的最终本机验证覆盖代码提交 `84c8e4c`。该提交已经包含公开目录一致性修复、当前 `master` 合并结果和此前全部 MVP 功能；本节之后的文档提交只更新验证记录，不改变运行代码。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
+2026-10-21 的最终本机验证覆盖代码提交 `7bb3a48`。该提交已经包含公开目录一致性、停用药材访问边界、当前 `master` 合并结果和此前全部 MVP 功能；本节之后的文档提交只更新验证记录，不改变运行代码。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
 
 ## 2. 本机已证明
 
@@ -24,7 +24,7 @@ $env:PYTHONPATH = 'src'
 python -m pytest --basetemp $baseTemp
 ```
 
-本轮实际使用 `C:\Users\Administrator\AppData\Local\Temp\codex-herb-final-green-20261021`。结果：退出码 0，共 340 项测试通过。仅出现一条上游 Starlette/httpx 弃用警告；测试临时文件实际写入指定 C 盘目录，不影响用例结果。
+本轮实际使用 `C:\Users\Administrator\AppData\Local\Temp\codex-herb-final-7bb3a48-20261021`。结果：退出码 0，共 346 项测试通过。仅出现一条上游 Starlette/httpx 弃用警告；测试临时文件实际写入指定 C 盘目录，不影响用例结果。
 
 ### 前端组件测试
 
