@@ -66,7 +66,36 @@ class HerbFilterPayload(BaseModel):
     combinations: list[SeriesCombination]
 
 
+def _catalog_entries(rows) -> list[HerbCatalogEntry]:
+    return [
+        HerbCatalogEntry(
+            id=row.id,
+            code=row.code,
+            name=row.name,
+            primary_series_id=row.primary_series_id,
+        )
+        for row in rows
+    ]
+
+
+def list_configured_herbs(session: Session) -> list[HerbCatalogEntry]:
+    """Return the authoritative public configuration, including broken entries."""
+    rows = session.execute(
+        select(
+            Herb.id,
+            Herb.code,
+            Herb.name,
+            HerbDisplayConfig.primary_series_id,
+        )
+        .join(HerbDisplayConfig, HerbDisplayConfig.herb_id == Herb.id)
+        .where(HerbDisplayConfig.public_visible.is_(True))
+        .order_by(HerbDisplayConfig.display_order, Herb.id)
+    )
+    return _catalog_entries(rows)
+
+
 def list_public_herbs(session: Session) -> list[HerbCatalogEntry]:
+    """Return only public entries whose configured dependencies are active."""
     rows = session.execute(
         select(
             Herb.id,
@@ -88,15 +117,7 @@ def list_public_herbs(session: Session) -> list[HerbCatalogEntry]:
         )
         .order_by(HerbDisplayConfig.display_order, Herb.id)
     )
-    return [
-        HerbCatalogEntry(
-            id=row.id,
-            code=row.code,
-            name=row.name,
-            primary_series_id=row.primary_series_id,
-        )
-        for row in rows
-    ]
+    return _catalog_entries(rows)
 
 
 def get_herb_filters(session: Session, herb_id: int) -> HerbFilterPayload:

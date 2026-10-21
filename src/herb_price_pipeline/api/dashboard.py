@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from herb_price_pipeline.api.catalog import HerbCatalogEntry, list_public_herbs
+from herb_price_pipeline.api.catalog import HerbCatalogEntry, list_configured_herbs
 from herb_price_pipeline.api.comparison import (
     MarketComparisonQuery,
     MarketComparisonResponse,
@@ -201,7 +201,7 @@ def get_rankings(
     herbs: list[HerbCatalogEntry] | None = None,
     histories: dict[int, PrimarySeriesHistory] | None = None,
 ) -> RankingResponse:
-    public_herbs = herbs if herbs is not None else list_public_herbs(session)
+    public_herbs = herbs if herbs is not None else list_configured_herbs(session)
     primary_histories = (
         histories
         if histories is not None
@@ -308,7 +308,7 @@ def get_dashboard(
     session: Session,
     query: DashboardQuery,
 ) -> DashboardResponse:
-    herbs = list_public_herbs(session)
+    herbs = list_configured_herbs(session)
     selected = next((herb for herb in herbs if herb.id == query.herb_id), None)
     if selected is None:
         raise ApiError(
