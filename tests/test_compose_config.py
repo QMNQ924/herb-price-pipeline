@@ -2,6 +2,8 @@ import re
 from pathlib import Path
 
 import yaml
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -139,22 +141,93 @@ def test_python_image_uses_locked_dependencies_with_mysql_rsa_support() -> None:
         for line in lock_path.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    assert lock_lines
-    assert all(re.fullmatch(r"[A-Za-z0-9_.-]+==[^;\s]+(?:\s*;\s*.+)?", line) for line in lock_lines)
-    locked_names = {re.split(r"==", line, maxsplit=1)[0].lower() for line in lock_lines}
-    assert {
+    requirements = [Requirement(line) for line in lock_lines]
+    assert requirements
+    assert all(
+        len(requirement.specifier) == 1
+        and next(iter(requirement.specifier)).operator == "=="
+        for requirement in requirements
+    )
+    locked = {
+        canonicalize_name(requirement.name): requirement
+        for requirement in requirements
+    }
+    assert set(locked) == {
         "alembic",
+        "annotated-doc",
+        "annotated-types",
+        "anyio",
+        "certifi",
+        "cffi",
+        "click",
+        "colorama",
         "cryptography",
         "fastapi",
+        "greenlet",
+        "h11",
+        "httpcore",
+        "httptools",
         "httpx",
+        "idna",
+        "mako",
+        "markupsafe",
+        "pycparser",
+        "pydantic",
+        "pydantic-core",
         "pymysql",
+        "python-dotenv",
+        "pyyaml",
+        "setuptools",
+        "sniffio",
         "sqlalchemy",
+        "starlette",
+        "typing-extensions",
+        "typing-inspection",
         "uvicorn",
-    } <= locked_names
+        "uvloop",
+        "watchfiles",
+        "websockets",
+    }
+    assert str(locked["setuptools"].specifier) == "==80.9.0"
+
+    colorama_marker = locked["colorama"].marker
+    uvloop_marker = locked["uvloop"].marker
+    assert colorama_marker is not None
+    assert colorama_marker.evaluate({"sys_platform": "win32"})
+    assert not colorama_marker.evaluate({"sys_platform": "linux"})
+    assert uvloop_marker is not None
+    assert uvloop_marker.evaluate(
+        {
+            "sys_platform": "linux",
+            "platform_python_implementation": "CPython",
+        }
+    )
+    assert not uvloop_marker.evaluate(
+        {
+            "sys_platform": "win32",
+            "platform_python_implementation": "CPython",
+        }
+    )
+    assert not uvloop_marker.evaluate(
+        {
+            "sys_platform": "linux",
+            "platform_python_implementation": "PyPy",
+        }
+    )
+
     assert "COPY requirements.lock ./" in dockerfile
+    dependency_install = (
+        "RUN python -m pip install --no-cache-dir -r requirements.lock"
+    )
+    project_install = (
+        "RUN python -m pip install --no-cache-dir --no-deps "
+        "--no-build-isolation ."
+    )
+    assert dependency_install in dockerfile
     assert (
-        "pip install --no-cache-dir --no-build-isolation -c requirements.lock ."
-        in dockerfile
+        dockerfile.index(dependency_install)
+        < dockerfile.index("COPY src ./src")
+        < dockerfile.index(project_install)
     )
 
 
