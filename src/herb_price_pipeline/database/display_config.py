@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from herb_price_pipeline.database.dimension_codes import generated_dimension_code
 from herb_price_pipeline.database.models import Herb, HerbDisplayConfig, PriceSeries
 
 
@@ -40,10 +41,6 @@ def apply_display_config(
     with session_factory.begin() as session:
         resolved_entries: list[tuple[DisplayEntry, Herb, PriceSeries]] = []
         for entry in entries:
-            herb = session.scalar(select(Herb).where(Herb.code == entry.herb_code))
-            if herb is None:
-                raise ValueError(f"herb does not exist: {entry.herb_code}")
-
             series = session.scalar(
                 select(PriceSeries).where(
                     PriceSeries.series_code == entry.primary_series_code
@@ -53,6 +50,18 @@ def apply_display_config(
                 raise ValueError(
                     f"series does not exist: {entry.primary_series_code}"
                 )
+
+            herb = session.scalar(select(Herb).where(Herb.code == entry.herb_code))
+            if herb is None:
+                series_herb = session.get(Herb, series.herb_id)
+                if (
+                    series_herb is None
+                    or series_herb.code
+                    != generated_dimension_code("herb", series_herb.name)
+                ):
+                    raise ValueError(f"herb does not exist: {entry.herb_code}")
+                series_herb.code = entry.herb_code
+                herb = series_herb
             if series.herb_id != herb.id:
                 raise ValueError(
                     f"series {entry.primary_series_code} does not belong to herb "

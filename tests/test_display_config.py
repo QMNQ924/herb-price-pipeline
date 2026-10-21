@@ -1,4 +1,5 @@
 from dataclasses import FrozenInstanceError
+import hashlib
 import json
 from pathlib import Path
 
@@ -128,6 +129,40 @@ def test_apply_display_config_is_idempotent(seeded_display_database) -> None:
     assert second == {"configured": 1}
     with seeded_display_database() as session:
         assert session.scalar(select(func.count()).select_from(HerbDisplayConfig)) == 1
+
+
+def test_apply_display_config_adopts_public_code_for_imported_hashed_herb(
+    seeded_display_database,
+) -> None:
+    generated_code = "herb_" + hashlib.sha256("党参".encode("utf-8")).hexdigest()[:16]
+    with seeded_display_database.begin() as session:
+        herb = session.scalar(select(Herb).where(Herb.code == "dangshen"))
+        assert herb is not None
+        herb.code = generated_code
+
+    result = apply_display_config(
+        seeded_display_database,
+        [
+            DisplayEntry(
+                herb_code="dangshen",
+                primary_series_code="zyctd-dangshen-anguo-gansu-zhongtiao",
+                display_order=1,
+            )
+        ],
+    )
+
+    assert result == {"configured": 1}
+    with seeded_display_database() as session:
+        herb = session.scalar(select(Herb).where(Herb.code == "dangshen"))
+        assert herb is not None
+        config = session.get(HerbDisplayConfig, herb.id)
+        assert config is not None
+        assert config.primary_series_id == session.scalar(
+            select(PriceSeries.id).where(
+                PriceSeries.series_code
+                == "zyctd-dangshen-anguo-gansu-zhongtiao"
+            )
+        )
 
 
 def test_apply_display_config_rejects_missing_herb(

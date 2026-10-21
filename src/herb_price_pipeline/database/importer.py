@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from herb_price_pipeline.config import ConfigError, load_series
 from herb_price_pipeline.models import SeriesConfig
 
+from .dimension_codes import generated_dimension_code
 from .models import (
     DataSource,
     Herb,
@@ -283,11 +284,6 @@ def _quality_by_series(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return result
 
 
-def _stable_code(prefix: str, name: str) -> str:
-    digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
-    return f"{prefix}_{digest}"
-
-
 def _get_or_create(
     session: Session,
     model: type[_Model],
@@ -314,19 +310,19 @@ def _series_for_config(
     herb = _get_or_create(
         session,
         Herb,
-        {"code": _stable_code("herb", config.herb)},
+        {"code": generated_dimension_code("herb", config.herb)},
         {"name": config.herb},
     )
     market = _get_or_create(
         session,
         Market,
-        {"code": _stable_code("market", config.market)},
+        {"code": generated_dimension_code("market", config.market)},
         {"name": config.market},
     )
     region = _get_or_create(
         session,
         Region,
-        {"code": _stable_code("region", config.origin)},
+        {"code": generated_dimension_code("region", config.origin)},
         {"name": config.origin, "level": "source"},
     )
     specification = _get_or_create(
