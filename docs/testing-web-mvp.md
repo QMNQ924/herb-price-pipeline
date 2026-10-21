@@ -13,16 +13,18 @@
 
 ### Python 全量测试
 
-为避免 Windows 跨盘临时目录干扰，使用 C 盘独立、预先不存在的 `--basetemp`：
+为避免 Windows 跨盘临时目录干扰，每次运行都在本机 `LOCALAPPDATA` 下生成一个新的 `--basetemp`。当前机器该目录位于 C 盘，GUID 后缀使命令可以重复执行而不复用旧目录：
 
 ```powershell
-$baseTemp = 'C:\Users\Administrator\AppData\Local\Temp\herb-price-mvp-task15-20261020-a'
-New-Item -ItemType Directory -Path $baseTemp
+$baseTemp = Join-Path $env:LOCALAPPDATA (
+  'Temp\herb-price-mvp-{0}' -f [guid]::NewGuid().ToString('N')
+)
+New-Item -ItemType Directory -Path $baseTemp | Out-Null
 $env:PYTHONPATH = 'src'
 python -m pytest --basetemp $baseTemp
 ```
 
-结果：退出码 0，共 333 项测试通过。出现一条上游 Starlette/httpx 弃用警告和一次工作树 `.pytest_cache` 权限警告；测试临时文件实际写入指定 C 盘目录，不影响用例结果。
+本轮实际使用 `C:\Users\Administrator\AppData\Local\Temp\herb-price-mvp-task15-20261020-b`。结果：退出码 0，共 333 项测试通过。出现一条上游 Starlette/httpx 弃用警告和一次工作树 `.pytest_cache` 权限警告；测试临时文件实际写入指定 C 盘目录，不影响用例结果。
 
 ### 前端组件测试
 
@@ -236,12 +238,13 @@ python -m pip install -e ".[dev]"
 python -m pytest -q
 cd web
 npm ci
+npx playwright install --with-deps chromium
 npm run test -- --run
 npm run build
 npm run test:e2e
 ```
 
-生产 `app` 镜像不包含测试文件或开发依赖，不能把它当作 Python 测试镜像。无论使用目标机还是 CI，都必须记录提交 SHA、锁文件和命令输出，不能用别的提交结果替代。
+干净 Linux/CI 必须先安装 Playwright Chromium 及系统依赖，除非基础镜像已经明确预装并记录版本。`playwright.config.ts` 在当前 Windows 本机可回退使用固定路径的系统 Chrome；该行为不是 Linux/CI 的浏览器前提，也不能替代上述安装。生产 `app` 镜像不包含测试文件或开发依赖，不能把它当作 Python 测试镜像。无论使用目标机还是 CI，都必须记录提交 SHA、锁文件和命令输出，不能用别的提交结果替代。
 
 ## 5. 2 核 2GB 资源验收
 
