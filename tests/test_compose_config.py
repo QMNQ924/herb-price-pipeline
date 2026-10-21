@@ -127,6 +127,37 @@ def test_runtime_images_use_exact_version_tags() -> None:
     assert "USER app" in api_dockerfile
 
 
+def test_python_image_uses_locked_dependencies_with_mysql_rsa_support() -> None:
+    project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    lock_path = ROOT / "requirements.lock"
+
+    assert '"PyMySQL[rsa]>=1.1,<2"' in project
+    assert lock_path.is_file()
+    lock_lines = [
+        line.strip()
+        for line in lock_path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    assert lock_lines
+    assert all(re.fullmatch(r"[A-Za-z0-9_.-]+==[^;\s]+(?:\s*;\s*.+)?", line) for line in lock_lines)
+    locked_names = {re.split(r"==", line, maxsplit=1)[0].lower() for line in lock_lines}
+    assert {
+        "alembic",
+        "cryptography",
+        "fastapi",
+        "httpx",
+        "pymysql",
+        "sqlalchemy",
+        "uvicorn",
+    } <= locked_names
+    assert "COPY requirements.lock ./" in dockerfile
+    assert (
+        "pip install --no-cache-dir --no-build-isolation -c requirements.lock ."
+        in dockerfile
+    )
+
+
 def test_docker_context_excludes_all_secret_environment_variants() -> None:
     ignore_lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
 
