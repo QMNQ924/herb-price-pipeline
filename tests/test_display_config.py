@@ -207,6 +207,107 @@ def test_apply_display_config_updates_existing_row_and_restores_visibility(
         assert config.public_visible is True
 
 
+def test_apply_display_config_hides_entries_omitted_from_authoritative_list(
+    seeded_display_database,
+) -> None:
+    apply_display_config(
+        seeded_display_database,
+        [
+            DisplayEntry(
+                "dangshen",
+                "zyctd-dangshen-anguo-gansu-zhongtiao",
+                1,
+            ),
+            DisplayEntry(
+                "huangqi",
+                "zyctd-huangqi-anguo-gansu-jiazhongtongge",
+                2,
+            ),
+        ],
+    )
+
+    apply_display_config(
+        seeded_display_database,
+        [
+            DisplayEntry(
+                "dangshen",
+                "zyctd-dangshen-anguo-gansu-zhongtiao",
+                1,
+            )
+        ],
+    )
+
+    with seeded_display_database() as session:
+        rows = session.execute(
+            select(Herb.code, HerbDisplayConfig.public_visible)
+            .join(HerbDisplayConfig, HerbDisplayConfig.herb_id == Herb.id)
+            .order_by(Herb.code)
+        ).all()
+        assert rows == [("dangshen", True), ("huangqi", False)]
+
+
+@pytest.mark.parametrize(
+    ("entries", "message"),
+    [
+        (
+            [
+                DisplayEntry(
+                    "dangshen",
+                    "zyctd-dangshen-anguo-gansu-zhongtiao",
+                    1,
+                ),
+                DisplayEntry(
+                    "dangshen",
+                    "zyctd-dangshen-bozhou-gansu-zhongtiao",
+                    2,
+                ),
+            ],
+            "duplicate herb_code: dangshen",
+        ),
+        (
+            [
+                DisplayEntry(
+                    "dangshen",
+                    "zyctd-dangshen-anguo-gansu-zhongtiao",
+                    1,
+                ),
+                DisplayEntry(
+                    "huangqi",
+                    "zyctd-dangshen-anguo-gansu-zhongtiao",
+                    2,
+                ),
+            ],
+            "duplicate primary_series_code",
+        ),
+        (
+            [
+                DisplayEntry(
+                    "dangshen",
+                    "zyctd-dangshen-anguo-gansu-zhongtiao",
+                    1,
+                ),
+                DisplayEntry(
+                    "huangqi",
+                    "zyctd-huangqi-anguo-gansu-jiazhongtongge",
+                    1,
+                ),
+            ],
+            "duplicate display_order: 1",
+        ),
+    ],
+)
+def test_apply_display_config_rejects_duplicate_authoritative_entries(
+    seeded_display_database,
+    entries: list[DisplayEntry],
+    message: str,
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        apply_display_config(seeded_display_database, entries)
+
+    with seeded_display_database() as session:
+        assert session.scalar(select(func.count()).select_from(HerbDisplayConfig)) == 0
+
+
 def test_repository_display_config_has_expected_entries_in_order() -> None:
     config_path = Path(__file__).parents[1] / "config" / "display.json"
 

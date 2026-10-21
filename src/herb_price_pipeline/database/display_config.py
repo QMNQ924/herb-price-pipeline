@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from herb_price_pipeline.database.models import Herb, HerbDisplayConfig, PriceSeries
@@ -20,8 +20,25 @@ class DisplayEntry:
 def apply_display_config(
     session_factory: sessionmaker[Session], entries: list[DisplayEntry]
 ) -> dict[str, int]:
-    """Insert or update homepage display settings for the configured herbs."""
+    """Replace the authoritative set of public homepage display settings."""
+    seen_herb_codes: set[str] = set()
+    seen_series_codes: set[str] = set()
+    seen_display_orders: set[int] = set()
+    for entry in entries:
+        if entry.herb_code in seen_herb_codes:
+            raise ValueError(f"duplicate herb_code: {entry.herb_code}")
+        if entry.primary_series_code in seen_series_codes:
+            raise ValueError(
+                f"duplicate primary_series_code: {entry.primary_series_code}"
+            )
+        if entry.display_order in seen_display_orders:
+            raise ValueError(f"duplicate display_order: {entry.display_order}")
+        seen_herb_codes.add(entry.herb_code)
+        seen_series_codes.add(entry.primary_series_code)
+        seen_display_orders.add(entry.display_order)
+
     with session_factory.begin() as session:
+        resolved_entries: list[tuple[DisplayEntry, Herb, PriceSeries]] = []
         for entry in entries:
             herb = session.scalar(select(Herb).where(Herb.code == entry.herb_code))
             if herb is None:
@@ -41,7 +58,17 @@ def apply_display_config(
                     f"series {entry.primary_series_code} does not belong to herb "
                     f"{entry.herb_code}"
                 )
+            resolved_entries.append((entry, herb, series))
 
+        configured_herb_ids = [herb.id for _, herb, _ in resolved_entries]
+        hide_statement = update(HerbDisplayConfig).values(public_visible=False)
+        if configured_herb_ids:
+            hide_statement = hide_statement.where(
+                HerbDisplayConfig.herb_id.not_in(configured_herb_ids)
+            )
+        session.execute(hide_statement)
+
+        for entry, herb, series in resolved_entries:
             config = session.get(HerbDisplayConfig, herb.id)
             if config is None:
                 config = HerbDisplayConfig(herb_id=herb.id)

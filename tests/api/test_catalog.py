@@ -3,6 +3,7 @@ from sqlalchemy.orm import sessionmaker
 
 from herb_price_pipeline.database.models import (
     DataSource,
+    Herb,
     HerbDisplayConfig,
     PriceSeries,
 )
@@ -58,6 +59,60 @@ def test_herbs_excludes_non_public_entries(
 
     assert response.status_code == 200
     assert [item["id"] for item in response.json()] == [catalog_data.dangshen_id]
+
+
+def test_herbs_excludes_disabled_herbs(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+) -> None:
+    with session_factory.begin() as session:
+        session.execute(
+            update(Herb)
+            .where(Herb.id == catalog_data.huangqi_id)
+            .values(enabled=False)
+        )
+
+    response = client.get("/api/v1/herbs")
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [catalog_data.dangshen_id]
+
+
+def test_herbs_excludes_entries_with_disabled_primary_series(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+) -> None:
+    with session_factory.begin() as session:
+        session.execute(
+            update(PriceSeries)
+            .where(PriceSeries.id == catalog_data.huangqi_series_id)
+            .values(enabled=False)
+        )
+
+    response = client.get("/api/v1/herbs")
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [catalog_data.dangshen_id]
+
+
+def test_herbs_excludes_entries_with_disabled_primary_data_source(
+    client,
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+) -> None:
+    with session_factory.begin() as session:
+        session.execute(
+            update(DataSource)
+            .where(DataSource.id == catalog_data.source_id)
+            .values(enabled=False)
+        )
+
+    response = client.get("/api/v1/herbs")
+
+    assert response.status_code == 200
+    assert response.json() == []
 
 
 def test_filters_return_only_exact_existing_combinations(

@@ -238,8 +238,20 @@ describe('多市场趋势图', () => {
     const wrapper = mount(MultiMarketTrendChart, { props: { series } })
     await flushPromises()
 
-    const option = chartMocks.setOption.mock.calls.at(-1)?.[0] as { animation: boolean }
+    const option = chartMocks.setOption.mock.calls.at(-1)?.[0] as {
+      animation: boolean
+      tooltip: {
+        renderMode: string
+        formatter: (
+          params: Array<{ axisValue: string; seriesName: string; data: number | null }>,
+        ) => string
+      }
+    }
     expect(option.animation).toBe(false)
+    expect(option.tooltip.renderMode).toBe('richText')
+    expect(option.tooltip.formatter([
+      { axisValue: '2026-03-01', seriesName: '<img src=x onerror=alert(1)>', data: 100 },
+    ])).toBe('2026年3月1日\n<img src=x onerror=alert(1)>：100 元')
     expect(wrapper.get('[aria-label="多市场价格读屏明细"]').text()).toContain('成都市场 2026-03-01 95.00 元')
     window.dispatchEvent(new Event('resize'))
     observerCallback?.([], {} as ResizeObserver)

@@ -26,12 +26,13 @@ function chartOption() {
     grid: { top: 52, right: 20, bottom: 40, left: 52 },
     tooltip: {
       trigger: 'axis',
+      renderMode: 'richText',
       formatter(params: Array<{ axisValue: string; seriesName: string; data: number | null }>) {
         const values = params
           .filter((item) => item.data !== null)
           .map((item) => `${item.seriesName}：${item.data} 元`)
         const date = params[0]?.axisValue
-        return values.length && date ? `${formatChineseDate(date)}<br/>${values.join('<br/>')}` : ''
+        return values.length && date ? `${formatChineseDate(date)}\n${values.join('\n')}` : ''
       },
     },
     xAxis: {

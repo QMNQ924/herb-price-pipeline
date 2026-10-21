@@ -30,9 +30,10 @@ function chartOption() {
     grid: { top: 12, right: 30, bottom: 32, left: 18, containLabel: true },
     tooltip: {
       trigger: 'item',
+      renderMode: 'richText',
       formatter(params: { name: string; value: number }) {
         const date = comparisonDate ? formatDate(comparisonDate) : '日期暂无'
-        return `${date}<br/>${params.name}：${params.value} 元`
+        return `${date}\n${params.name}：${params.value} 元`
       },
     },
     xAxis: {

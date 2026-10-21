@@ -75,7 +75,17 @@ def list_public_herbs(session: Session) -> list[HerbCatalogEntry]:
             HerbDisplayConfig.primary_series_id,
         )
         .join(HerbDisplayConfig, HerbDisplayConfig.herb_id == Herb.id)
-        .where(HerbDisplayConfig.public_visible.is_(True))
+        .join(
+            PriceSeries,
+            PriceSeries.id == HerbDisplayConfig.primary_series_id,
+        )
+        .join(DataSource, DataSource.id == PriceSeries.source_id)
+        .where(
+            HerbDisplayConfig.public_visible.is_(True),
+            Herb.enabled.is_(True),
+            PriceSeries.enabled.is_(True),
+            DataSource.enabled.is_(True),
+        )
         .order_by(HerbDisplayConfig.display_order, Herb.id)
     )
     return [

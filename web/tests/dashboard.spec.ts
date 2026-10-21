@@ -611,6 +611,7 @@ describe('市场对比图生命周期', () => {
     const option = chartMocks.setOption.mock.calls[0][0] as {
       animation: boolean
       tooltip: {
+        renderMode: string
         formatter: (params: { name: string; value: number }) => string
       }
       xAxis: { type: string }
@@ -620,8 +621,9 @@ describe('市场对比图生命周期', () => {
     expect(option.xAxis.type).toBe('value')
     expect(option.yAxis).toMatchObject({ type: 'category', data: ['亳州市场', '成都市场'] })
     expect(option.series[0]).toMatchObject({ type: 'bar', data: [120, 116] })
+    expect(option.tooltip.renderMode).toBe('richText')
     expect(option.tooltip.formatter({ name: '亳州市场', value: 120 })).toBe(
-      '2026年3月1日<br/>亳州市场：120 元',
+      '2026年3月1日\n亳州市场：120 元',
     )
 
     window.dispatchEvent(new Event('resize'))
