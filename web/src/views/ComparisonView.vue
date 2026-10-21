@@ -13,6 +13,7 @@ import MultiMarketTrendChart from '../components/MultiMarketTrendChart.vue'
 import SeriesFilters from '../components/SeriesFilters.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
 import { compactQuery, dateRangeIsValid, queryDate } from '../lib/exploration'
+import { formatPrice } from '../lib/format-price'
 
 const route = useRoute()
 const router = useRouter()
@@ -213,9 +214,9 @@ onBeforeUnmount(() => {
     <p v-else-if="loading" class="state-card" role="status">市场对比加载中</p>
     <template v-else-if="comparison">
       <section v-if="comparison.comparison_date" class="comparison-metrics" aria-label="市场对比摘要">
-        <article><span>最高价</span><strong>{{ comparison.highest_price }} 元</strong></article>
-        <article><span>最低价</span><strong>{{ comparison.lowest_price }} 元</strong></article>
-        <article><span>价差</span><strong>{{ comparison.spread }} 元</strong></article>
+        <article><span>最高价</span><strong>{{ formatPrice(comparison.highest_price) }} 元</strong></article>
+        <article><span>最低价</span><strong>{{ formatPrice(comparison.lowest_price) }} 元</strong></article>
+        <article><span>价差</span><strong>{{ formatPrice(comparison.spread) }} 元</strong></article>
       </section>
       <MarketComparison :comparison="comparison" />
     </template>

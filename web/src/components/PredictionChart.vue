@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { PredictionPoint } from '../api/types'
 import { initChart, type MarketChart } from '../lib/echarts'
+import { formatPrice } from '../lib/format-price'
 
 const props = defineProps<{ points: readonly PredictionPoint[] }>()
 const chartElement = ref<HTMLElement | null>(null)
@@ -24,7 +25,7 @@ function option() {
         const index = props.points.findIndex((point) => point.target_date === params[0]?.axisValue)
         const point = props.points[index]
         return predicted && point
-          ? `${predicted.axisValue}<br/>预测价格：${predicted.data} 元<br/>可信区间：${point.lower_price} 至 ${point.upper_price} 元`
+          ? `${predicted.axisValue}<br/>预测价格：${formatPrice(predicted.data)} 元<br/>可信区间：${formatPrice(point.lower_price)} 至 ${formatPrice(point.upper_price)} 元`
           : ''
       },
     },
@@ -72,7 +73,7 @@ onBeforeUnmount(() => {
     <div ref="chartElement" class="prediction-chart" role="img" aria-label="未来价格预测图" />
     <ul class="visually-hidden" aria-label="预测价格读屏明细">
       <li v-for="point in points" :key="point.target_date">
-        {{ point.target_date }} 预测价格 {{ point.predicted_price }} 元 可信区间 {{ point.lower_price }} 至 {{ point.upper_price }} 元
+        {{ point.target_date }} 预测价格 {{ formatPrice(point.predicted_price) }} 元 可信区间 {{ formatPrice(point.lower_price) }} 至 {{ formatPrice(point.upper_price) }} 元
       </li>
     </ul>
   </div>

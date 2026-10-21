@@ -7,6 +7,7 @@ import type { PaginatedPriceDetails } from '../api/types'
 import SeriesFilters from '../components/SeriesFilters.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
 import { compactQuery, dateRangeIsValid, queryDate, queryPage } from '../lib/exploration'
+import { formatPrice } from '../lib/format-price'
 
 const route = useRoute()
 const router = useRouter()
@@ -165,7 +166,7 @@ onBeforeUnmount(cancelRequest)
           <thead><tr><th scope="col">日期</th><th scope="col">药材</th><th scope="col">市场</th><th scope="col">产地</th><th scope="col">规格</th><th scope="col">价格</th></tr></thead>
           <tbody>
             <tr v-for="item in details.items" :key="`${item.date}-${item.market}-${item.specification}`">
-              <td>{{ item.date }}</td><td>{{ item.herb }}</td><td>{{ item.market }}</td><td>{{ item.origin }}</td><td>{{ item.specification }}</td><td>{{ item.price }} 元</td>
+              <td>{{ item.date }}</td><td>{{ item.herb }}</td><td>{{ item.market }}</td><td>{{ item.origin }}</td><td>{{ item.specification }}</td><td>{{ formatPrice(item.price) }} 元</td>
             </tr>
           </tbody>
         </table>

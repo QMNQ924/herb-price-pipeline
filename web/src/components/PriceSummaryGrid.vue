@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import type { PriceSummary } from '../api/types'
+import { formatPrice } from '../lib/format-price'
 
 const props = defineProps<{ summary: PriceSummary }>()
 
@@ -17,7 +18,7 @@ const values = computed(() => [
 ])
 
 function price(value: string | null): string {
-  return value === null ? '暂无足够历史数据' : `${value} 元`
+  return value === null ? '暂无足够历史数据' : `${formatPrice(value)} 元`
 }
 
 function percent(value: string | null): string {

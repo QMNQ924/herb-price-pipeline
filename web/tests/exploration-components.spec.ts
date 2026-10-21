@@ -251,7 +251,7 @@ describe('多市场趋势图', () => {
     expect(option.tooltip.renderMode).toBe('richText')
     expect(option.tooltip.formatter([
       { axisValue: '2026-03-01', seriesName: '<img src=x onerror=alert(1)>', data: 100 },
-    ])).toBe('2026年3月1日\n<img src=x onerror=alert(1)>：100 元')
+    ])).toBe('2026年3月1日\n<img src=x onerror=alert(1)>：100.00 元')
     expect(wrapper.get('[aria-label="多市场价格读屏明细"]').text()).toContain('成都市场 2026-03-01 95.00 元')
     window.dispatchEvent(new Event('resize'))
     observerCallback?.([], {} as ResizeObserver)

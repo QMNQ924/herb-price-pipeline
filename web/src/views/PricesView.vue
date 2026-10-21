@@ -8,6 +8,7 @@ import PriceHistoryChart from '../components/PriceHistoryChart.vue'
 import PriceSummaryGrid from '../components/PriceSummaryGrid.vue'
 import SeriesFilters from '../components/SeriesFilters.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
+import { formatPrice } from '../lib/format-price'
 import {
   calendarRangeStart,
   compactQuery,
@@ -44,7 +45,9 @@ const latestPriceText = computed(() => {
   if (summaryLoading.value) return '正在加载'
   if (summaryError.value) return '暂时无法获取'
   if (summary.value === null) return '—'
-  return summary.value.latest_price === null ? '暂无足够历史数据' : `${summary.value.latest_price} 元`
+  return summary.value.latest_price === null
+    ? '暂无足够历史数据'
+    : `${formatPrice(summary.value.latest_price)} 元`
 })
 const detailsHref = computed(() => `/data?${new URLSearchParams(compactQuery({
   herb: selection.herbId.value,

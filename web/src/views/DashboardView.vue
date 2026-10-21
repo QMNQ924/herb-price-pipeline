@@ -10,6 +10,7 @@ import MarketComparison from '../components/MarketComparison.vue'
 import PredictionFeatureCard from '../components/PredictionFeatureCard.vue'
 import PriceMetricCard from '../components/PriceMetricCard.vue'
 import PriceTrendChart from '../components/PriceTrendChart.vue'
+import { formatPrice } from '../lib/format-price'
 import { useMarketStore } from '../stores/market'
 
 const market = useMarketStore()
@@ -45,7 +46,7 @@ const metrics = computed(() => {
   return [
     {
       label: '近期参考价格',
-      value: summary?.latest_price ?? null,
+      value: summary?.latest_price == null ? null : formatPrice(summary.latest_price),
       suffix: summary?.latest_price == null ? '' : '元',
       tone: 'neutral' as const,
       note: summary?.latest_date ? `更新于 ${formatDate(summary.latest_date)}` : null,
@@ -66,7 +67,7 @@ const metrics = computed(() => {
     },
     {
       label: '市场最高价差',
-      value: comparison?.spread ?? null,
+      value: comparison?.spread == null ? null : formatPrice(comparison.spread),
       suffix: comparison?.spread == null ? '' : '元',
       tone: 'neutral' as const,
       note: comparison?.comparison_date ? `共同日期 ${formatDate(comparison.comparison_date)}` : null,
@@ -262,7 +263,7 @@ onBeforeUnmount(() => {
                 <p>{{ item.latest_date ? formatDate(item.latest_date) : '暂无更新日期' }}</p>
               </div>
               <div class="overview-price">
-                <strong>{{ item.latest_price === null ? '暂无数据' : `${item.latest_price} 元` }}</strong>
+                <strong>{{ item.latest_price === null ? '暂无数据' : `${formatPrice(item.latest_price)} 元` }}</strong>
                 <span
                   v-if="item.change_30d_percent !== null"
                   :class="`is-${percentTone(item.change_30d_percent)}`"

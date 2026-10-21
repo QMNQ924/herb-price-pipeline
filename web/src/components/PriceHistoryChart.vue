@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { PriceTrend } from '../api/types'
 import { fillMissingMonths, monthLabel } from '../lib/exploration'
 import { initChart, type MarketChart } from '../lib/echarts'
+import { formatPrice } from '../lib/format-price'
 
 const props = withDefaults(defineProps<{
   trend: PriceTrend | null
@@ -37,7 +38,9 @@ function option() {
       trigger: 'axis',
       formatter(params: Array<{ axisValue: string; data: number | null }>) {
         const point = params[0]
-        return point && point.data !== null ? `${point.axisValue}<br/>${seriesName}：${point.data} 元` : ''
+        return point && point.data !== null
+          ? `${point.axisValue}<br/>${seriesName}：${formatPrice(point.data)} 元`
+          : ''
       },
     },
     xAxis: {
@@ -126,7 +129,7 @@ onBeforeUnmount(() => {
       </p>
       <div ref="chartElement" class="chart" role="img" aria-label="历史价格趋势图" :aria-hidden="!showChart" />
       <ul v-if="showChart" class="visually-hidden" aria-label="历史价格读屏明细">
-        <li v-for="point in trend?.points ?? []" :key="point.date">{{ point.date }} {{ point.price }} 元</li>
+        <li v-for="point in trend?.points ?? []" :key="point.date">{{ point.date }} {{ formatPrice(point.price) }} 元</li>
       </ul>
     </div>
   </section>

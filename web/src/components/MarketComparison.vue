@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { MarketComparison } from '../api/types'
 import { initChart, type MarketChart } from '../lib/echarts'
+import { formatPrice } from '../lib/format-price'
 
 const props = defineProps<{ comparison: MarketComparison }>()
 
@@ -33,7 +34,7 @@ function chartOption() {
       renderMode: 'richText',
       formatter(params: { name: string; value: number }) {
         const date = comparisonDate ? formatDate(comparisonDate) : '日期暂无'
-        return `${date}\n${params.name}：${params.value} 元`
+        return `${date}\n${params.name}：${formatPrice(params.value)} 元`
       },
     },
     xAxis: {
@@ -123,11 +124,11 @@ onBeforeUnmount(() => {
       />
       <ul v-if="hasComparableData" class="visually-hidden" aria-label="市场价格明细">
         <li v-for="market in comparison.markets" :key="market.market_id">
-          {{ market.market_name }} {{ market.price }} 元
+          {{ market.market_name }} {{ formatPrice(market.price) }} 元
         </li>
       </ul>
       <p v-if="hasComparableData && comparison.spread !== null" class="spread">
-        市场价差 {{ comparison.spread }} 元
+        市场价差 {{ formatPrice(comparison.spread) }} 元
       </p>
     </div>
     <div v-if="!hasComparableData" class="comparison-empty" role="status">

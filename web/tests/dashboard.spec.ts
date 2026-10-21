@@ -556,7 +556,7 @@ describe('趋势图生命周期', () => {
     const option = chartMocks.setOption.mock.calls.at(-1)?.[0] as {
       tooltip: { formatter: (params: Array<{ axisValue: string; data: number }>) => string }
     }
-    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 120 }])).toContain('120 元')
+    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 120 }])).toContain('120.00 元')
     expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 120 }])).not.toMatch(/公斤|千克|kg/i)
 
     wrapper.unmount()
@@ -623,7 +623,7 @@ describe('市场对比图生命周期', () => {
     expect(option.series[0]).toMatchObject({ type: 'bar', data: [120, 116] })
     expect(option.tooltip.renderMode).toBe('richText')
     expect(option.tooltip.formatter({ name: '亳州市场', value: 120 })).toBe(
-      '2026年3月1日\n亳州市场：120 元',
+      '2026年3月1日\n亳州市场：120.00 元',
     )
 
     window.dispatchEvent(new Event('resize'))

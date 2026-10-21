@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { MultiMarketTrendSeries } from '../api/types'
 import { initChart, type MarketChart } from '../lib/echarts'
 import { formatChineseDate } from '../lib/exploration'
+import { formatPrice } from '../lib/format-price'
 
 const props = defineProps<{ series: readonly MultiMarketTrendSeries[] }>()
 const chartElement = ref<HTMLElement | null>(null)
@@ -30,7 +31,7 @@ function chartOption() {
       formatter(params: Array<{ axisValue: string; seriesName: string; data: number | null }>) {
         const values = params
           .filter((item) => item.data !== null)
-          .map((item) => `${item.seriesName}：${item.data} 元`)
+          .map((item) => `${item.seriesName}：${formatPrice(item.data as number)} 元`)
         const date = params[0]?.axisValue
         return values.length && date ? `${formatChineseDate(date)}\n${values.join('\n')}` : ''
       },
@@ -102,7 +103,7 @@ onBeforeUnmount(() => {
     <ul class="visually-hidden" aria-label="多市场价格读屏明细">
       <template v-for="marketSeries in series" :key="marketSeries.series_id">
         <li v-for="point in marketSeries.points" :key="`${marketSeries.series_id}-${point.date}`">
-          {{ marketSeries.market_name }} {{ point.date }} {{ point.price }} 元
+          {{ marketSeries.market_name }} {{ point.date }} {{ formatPrice(point.price) }} 元
         </li>
       </template>
     </ul>

@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { DashboardTrend, TrendRange } from '../api/types'
 import { initChart, type MarketChart } from '../lib/echarts'
+import { formatPrice } from '../lib/format-price'
 
 const props = withDefaults(
   defineProps<{
@@ -44,7 +45,7 @@ function chartOption() {
       trigger: 'axis',
       formatter(params: Array<{ axisValue: string; data: number }>) {
         const point = params[0]
-        return point ? `${point.axisValue}<br/>价格：${point.data} 元` : ''
+        return point ? `${point.axisValue}<br/>价格：${formatPrice(point.data)} 元` : ''
       },
     },
     xAxis: {
@@ -154,7 +155,7 @@ onBeforeUnmount(() => {
       />
       <ul v-if="showChart" class="visually-hidden" aria-label="历史价格明细">
         <li v-for="point in trend.points" :key="point.date">
-          {{ point.date }} {{ point.price }} 元
+          {{ point.date }} {{ formatPrice(point.price) }} 元
         </li>
       </ul>
     </div>

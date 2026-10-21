@@ -244,7 +244,7 @@ describe('历史价格页', () => {
     expect(option.legend).toMatchObject({ show: false, data: ['月均价格'] })
     expect(option.xAxis.data).toEqual(['2026-01-01', '2026-02-01', '2026-03-01'])
     expect(option.series[0].data).toEqual([80, null, 100])
-    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).toContain('月均价格：100 元')
+    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).toContain('月均价格：100.00 元')
     expect(wrapper.text()).toContain('实际报价日期 2026年3月1日')
   })
 
@@ -315,7 +315,7 @@ describe('历史价格页', () => {
       tooltip: { formatter: (params: Array<{ axisValue: string; data: number }>) => string }
     }
     expect(option.legend).toMatchObject({ show: false, data: ['价格'] })
-    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).toContain('价格：100 元')
+    expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).toContain('价格：100.00 元')
     expect(option.tooltip.formatter([{ axisValue: '2026-03-01', data: 100 }])).not.toContain('月均价格')
   })
 
@@ -556,7 +556,7 @@ describe('市场对比页', () => {
       { axisValue: '2026-03-01', seriesName: '成都市场', data: 95 },
     ])
     expect(trendTooltip).toContain('2026年3月1日')
-    expect(trendTooltip).toContain('亳州市场：100 元')
+    expect(trendTooltip).toContain('亳州市场：100.00 元')
     expect(wrapper.get('[aria-label="多市场价格读屏明细"]').text()).toContain('亳州市场 2026-01-01 80.00 元')
   })
 
