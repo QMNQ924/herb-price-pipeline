@@ -165,6 +165,42 @@ def test_apply_display_config_adopts_public_code_for_imported_hashed_herb(
         )
 
 
+def test_apply_display_config_rejects_swapped_public_codes_for_hashed_herbs(
+    seeded_display_database,
+) -> None:
+    with seeded_display_database.begin() as session:
+        for herb in session.scalars(select(Herb)).all():
+            herb.code = (
+                "herb_" + hashlib.sha256(herb.name.encode("utf-8")).hexdigest()[:16]
+            )
+
+    with pytest.raises(ValueError, match="public herb code.*does not match"):
+        apply_display_config(
+            seeded_display_database,
+            [
+                DisplayEntry(
+                    "dangshen",
+                    "zyctd-huangqi-anguo-gansu-jiazhongtongge",
+                    1,
+                ),
+                DisplayEntry(
+                    "huangqi",
+                    "zyctd-dangshen-anguo-gansu-zhongtiao",
+                    2,
+                ),
+            ],
+        )
+
+    with seeded_display_database() as session:
+        assert session.scalar(select(func.count()).select_from(HerbDisplayConfig)) == 0
+        assert sorted(session.scalars(select(Herb.code)).all()) == sorted(
+            [
+                "herb_" + hashlib.sha256("党参".encode("utf-8")).hexdigest()[:16],
+                "herb_" + hashlib.sha256("黄芪".encode("utf-8")).hexdigest()[:16],
+            ]
+        )
+
+
 def test_apply_display_config_rejects_missing_herb(
     seeded_display_database,
 ) -> None:

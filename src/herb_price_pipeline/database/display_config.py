@@ -8,7 +8,12 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from herb_price_pipeline.database.dimension_codes import generated_dimension_code
-from herb_price_pipeline.database.models import Herb, HerbDisplayConfig, PriceSeries
+from herb_price_pipeline.database.models import (
+    DataSource,
+    Herb,
+    HerbDisplayConfig,
+    PriceSeries,
+)
 
 
 @dataclass(frozen=True)
@@ -60,6 +65,17 @@ def apply_display_config(
                     != generated_dimension_code("herb", series_herb.name)
                 ):
                     raise ValueError(f"herb does not exist: {entry.herb_code}")
+                source = session.get(DataSource, series.source_id)
+                expected_series_prefix = (
+                    f"{source.code}-{entry.herb_code}-" if source is not None else None
+                )
+                if expected_series_prefix is None or not series.series_code.startswith(
+                    expected_series_prefix
+                ):
+                    raise ValueError(
+                        f"public herb code {entry.herb_code} does not match series "
+                        f"{entry.primary_series_code}"
+                    )
                 series_herb.code = entry.herb_code
                 herb = series_herb
             if series.herb_id != herb.id:
