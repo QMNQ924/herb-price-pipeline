@@ -7,7 +7,7 @@
 - “本机已证明”只表示当前工作树上的自动化命令在本机退出码为 0；
 - “目标服务器待证明”必须在装有 Docker、连接真实 MySQL 的目标服务器重新执行，不能由静态检查或模拟数据推断。
 
-2026-10-21 的最终本机验证覆盖代码提交 `7bb3a48`。该提交已经包含公开目录一致性、停用药材访问边界、当前 `master` 合并结果和此前全部 MVP 功能；本节之后的文档提交只更新验证记录，不改变运行代码。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
+2026-10-21 的最终本机验证覆盖代码提交 `d822694`。该提交已经包含公开目录一致性、停用药材访问边界、生产依赖锁、当前 `master` 合并结果和此前全部 MVP 功能；本节之后的文档提交只更新验证记录，不改变运行代码。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
 
 ## 2. 本机已证明
 
@@ -24,7 +24,9 @@ $env:PYTHONPATH = 'src'
 python -m pytest --basetemp $baseTemp
 ```
 
-本轮实际使用 `C:\Users\Administrator\AppData\Local\Temp\codex-herb-final-7bb3a48-20261021`。结果：退出码 0，共 346 项测试通过。仅出现一条上游 Starlette/httpx 弃用警告；测试临时文件实际写入指定 C 盘目录，不影响用例结果。
+最终一轮使用全新虚拟环境 `C:\Users\Administrator\AppData\Local\Temp\codex-herb-lock-venv-20261021`，先以 `requirements.lock` 约束安装 `.[dev]`，再执行 `pip check` 和全量测试。`pip check` 报告 `No broken requirements found`；测试退出码为 0，共 347 项通过，仅出现一条上游 Starlette/httpx 弃用警告。测试临时文件位于 `C:\Users\Administrator\AppData\Local\Temp\codex-herb-locked-full-20261021`，不受 Windows 中文路径或跨盘临时目录影响。
+
+另外使用 pip 的 Linux 平台参数实际下载并校验了 Python 3.13 对应的 `uvloop==0.23.0` 与 `cryptography==46.0.7` manylinux 轮子。该证据证明锁定版本存在兼容制品，但仍不等于 Docker 镜像已经实际构建。
 
 ### 前端组件测试
 
@@ -73,7 +75,7 @@ $env:PYTHONPATH = 'src'
 python -m pytest tests/test_compose_config.py -q
 ```
 
-结果：退出码 0，12 项测试通过。测试静态验证：
+结果：退出码 0，13 项测试通过。测试静态验证：
 
 - MySQL 版本固定、3306 仅回环绑定、持久卷和健康检查存在；
 - 密码只能来自环境变量；
@@ -81,7 +83,8 @@ python -m pytest tests/test_compose_config.py -q
 - API 等待 MySQL 健康，Nginx 等待 API 健康；
 - Nginx 保留 `/api` 路径、支持单页回退、压缩、静态缓存、API 不缓存和限流；
 - `UVICORN_WORKERS` 默认值与覆盖项存在；
-- 运行时镜像使用精确版本，`.dockerignore` 排除 `.env` 变体。
+- 运行时镜像使用精确版本，`.dockerignore` 排除 `.env` 变体；
+- Docker 使用 `requirements.lock` 约束生产依赖，PyMySQL 声明 RSA 认证支持。
 
 这些测试验证的是配置文本约束，不等于 Docker 实际解析或容器实际启动。
 

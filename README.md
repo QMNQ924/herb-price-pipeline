@@ -31,7 +31,7 @@ FastAPI：目录、行情、统计、比较、导出与预测读取契约
 MySQL 8.4：六种药材历史价格、首页展示配置与后续预测结果
 ```
 
-Docker Compose 中只有 Nginx 对外提供 HTTP；API 不映射宿主机端口，MySQL 仅绑定 `127.0.0.1:3306`。采集程序和本地模型训练不进入用户请求链路。
+Docker Compose 中只有 Nginx 对外提供 HTTP；API 不映射宿主机端口，MySQL 仅绑定 `127.0.0.1:3306`。生产 Python 依赖由 `requirements.lock` 精确约束，PyMySQL 启用 MySQL 8.4 认证所需的 RSA 支持。采集程序和本地模型训练不进入用户请求链路。
 
 ## 页面与公开接口
 
