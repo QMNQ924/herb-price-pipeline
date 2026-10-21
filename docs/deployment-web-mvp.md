@@ -205,7 +205,7 @@ sudo setfacl -m "u:${app_uid}:--x" \
 sudo setfacl -m "u:${app_uid}:r--" \
   "data/processed/${run_id}/prices.csv" \
   "data/reports/${run_id}/quality.json" \
-  'data/raw/<series>/<year>/<raw-file>.json'
+  'data/raw/<YYYY-MM-DD>/<run-id>/<series-id>.json'
 ```
 
 先从 CSV 的唯一 `raw_path` 清单中取得实际原始文件路径；上面的 `<series>/<year>/<raw-file>.json` 只是格式占位，不能原样执行。对每个实际原始文件授予 `r--`，并用 `namei -l` 找出其必要父目录，只对这些父目录授予 `--x`。若主机不支持 ACL，可由管理员把这些具体文件和必要父目录分配给容器 `id -g` 返回的数值组，只分别增加 `g+r` 与 `g+x`；不要递归修改无关批次。不要使用 `chmod -R 777`、`chmod -R o+rX` 或把整个数据目录设为全局可读。授权后重新执行三项 `test -r` 和完整原始证据校验，并把具体路径、UID/GID 和授权范围写入部署记录。
@@ -326,19 +326,28 @@ curl -fsS http://<host>/api/v1/health
 在停止写入前先解析候选文件、验证压缩流并记录哈希，然后复制到不受该清理规则影响的 `backups/restore-staging/`。也可以使用具有只读保留策略的外部存储。
 
 ```bash
-candidate='backups/mysql/<accepted-backup>.sql.gz'
-test -f "$candidate"
-test -s "$candidate"
-gzip -t "$candidate"
-candidate_sha="$(sha256sum "$candidate" | awk '{print $1}')"
+(
+  set -euo pipefail
+  candidate='backups/mysql/<accepted-backup>.sql.gz'
+  test -f "$candidate"
+  test -s "$candidate"
+  gzip -t "$candidate"
+  candidate_sha="$(sha256sum "$candidate" | awk '{print $1}')"
 
-install -d -m 700 backups/restore-staging
-protected="backups/restore-staging/accepted-${candidate_sha}-$(basename "$candidate")"
-test ! -e "$protected"
-install -m 600 -- "$candidate" "$protected"
-gzip -t "$protected"
-test "$(sha256sum "$protected" | awk '{print $1}')" = "$candidate_sha"
-printf 'protected backup: %s\nsha256: %s\n' "$protected" "$candidate_sha"
+  install -d -m 700 backups/restore-staging
+  protected="backups/restore-staging/accepted-${candidate_sha}-$(basename "$candidate")"
+  protected_tmp="$(mktemp backups/restore-staging/.accepted.XXXXXX)"
+  trap 'rm -f -- "$protected_tmp"' EXIT
+  install -m 600 -- "$candidate" "$protected_tmp"
+  gzip -t "$protected_tmp"
+  test "$(sha256sum "$protected_tmp" | awk '{print $1}')" = "$candidate_sha"
+
+  # 同目录硬链接是原子发布；若目标已存在，ln 会失败且不会覆盖。
+  ln -- "$protected_tmp" "$protected"
+  rm -f -- "$protected_tmp"
+  trap - EXIT
+  printf 'protected backup: %s\nsha256: %s\n' "$protected" "$candidate_sha"
+)
 ```
 
 保护副本完成并复核哈希前，不要修改当前数据库、运行保留清理或删除原候选文件。`backups/restore-staging` 必须纳入访问控制和磁盘监控；更稳妥的是再保留一份异地主机或对象存储的不可变副本。
