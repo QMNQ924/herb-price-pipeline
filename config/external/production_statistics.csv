@@ -1,0 +1,5 @@
+record_id,herb,origin,region_code,metric,value,unit,period_start,period_end,published_at,known_from,source_org,source_title,source_url
+prod-fuling-yunnan-2020-area,茯苓,云南,CN-YN,planted_area,64472,mu,2020-01-01,2020-12-31,2023-05-18,2023-05-18,云南省农业农村厅,2020年度云南省中药材产业发展报告,https://nync.yn.gov.cn/uploadfile/s38/2023/0518/20230518045813145.pdf
+prod-fuling-yunnan-2020-output,茯苓,云南,CN-YN,production,35290.6,tonne,2020-01-01,2020-12-31,2023-05-18,2023-05-18,云南省农业农村厅,2020年度云南省中药材产业发展报告,https://nync.yn.gov.cn/uploadfile/s38/2023/0518/20230518045813145.pdf
+prod-fuling-shuangbai-2024-area,茯苓,云南,CN-YN-CX-SB,planted_area,132000,mu,2024-01-01,2024-12-31,2025-05-26,2025-05-26,双柏县人民政府,发放茯苓优质菌种 科技助农加快乡村振兴,https://www.cxshb.gov.cn/info/1041/48292.htm
+prod-fuling-shuangbai-2024-output,茯苓,云南,CN-YN-CX-SB,production,28600,tonne,2024-01-01,2024-12-31,2025-05-26,2025-05-26,双柏县人民政府,发放茯苓优质菌种 科技助农加快乡村振兴,https://www.cxshb.gov.cn/info/1041/48292.htm

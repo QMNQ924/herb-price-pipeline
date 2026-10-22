@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from herb_price_pipeline.config import load_series
+
 
 PRODUCTION_HEADERS = [
     "record_id",
@@ -59,6 +61,13 @@ SUPPLY_HEADERS = [
     "source_org",
     "source_title",
     "source_url",
+]
+
+ROOT = Path(__file__).parents[1]
+EXTERNAL_CONFIG_DIR = ROOT / "config" / "external"
+SERIES_CONFIG_PATHS = [
+    ROOT / "config" / "series.json",
+    *(ROOT / "config" / "herbs").glob("*.json"),
 ]
 
 
@@ -183,6 +192,178 @@ def _supply_row(record_id: str = "supply-001") -> dict[str, str]:
         "source_title": "到货监测",
         "source_url": "https://example.org/supply/001",
     }
+
+
+def test_repository_production_areas_cover_every_configured_herb_origin() -> None:
+    config = _external_config()
+    configured_keys = {
+        (series.herb, series.origin)
+        for path in SERIES_CONFIG_PATHS
+        for series in load_series(path)
+    }
+
+    mappings = config.load_production_areas(EXTERNAL_CONFIG_DIR / "production_areas.json")
+
+    assert set(mappings) == configured_keys
+    for key in (("甘草", "较广"), ("白术", "安徽"), ("白术", "河北")):
+        assert mappings[key].status == "unresolved"
+        assert mappings[key].areas == ()
+
+
+def test_repository_production_areas_preserve_declared_proxy_evidence() -> None:
+    mappings = _external_config().load_production_areas(
+        EXTERNAL_CONFIG_DIR / "production_areas.json"
+    )
+    expected_areas = {
+        ("党参", "甘肃"): ("gansu-weiyuan", 35.13649, 104.21536),
+        ("黄芪", "甘肃"): ("gansu-longxi", 35.00391, 104.63446),
+        ("当归", "甘肃"): ("gansu-minxian", 34.43811, 104.03688),
+        ("甘草", "甘肃"): ("gansu-jinta", 39.98304, 98.90210),
+        ("甘草", "新疆"): ("xinjiang-habahe", 48.06046, 86.41920),
+        ("茯苓", "安徽"): ("anhui-jinzhai", 31.68162, 115.87818),
+        ("茯苓", "云南"): ("yunnan-shuangbai", 24.68882, 101.64205),
+    }
+
+    assert {
+        key: (mapping.areas[0].area_id, mapping.areas[0].latitude, mapping.areas[0].longitude)
+        for key, mapping in mappings.items()
+        if mapping.status == "resolved"
+    } == expected_areas
+    for mapping in mappings.values():
+        if mapping.status == "resolved":
+            assert len(mapping.areas) == 1
+            assert mapping.areas[0].weight == 1.0
+            assert mapping.areas[0].mapping_precision == "county_proxy"
+            assert "代表" in mapping.areas[0].mapping_basis
+            assert "田块" in mapping.areas[0].mapping_basis
+
+
+def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
+    config = _external_config()
+    production = config.load_production_statistics(
+        EXTERNAL_CONFIG_DIR / "production_statistics.csv"
+    )
+    policies = config.load_policy_events(EXTERNAL_CONFIG_DIR / "policy_events.csv")
+    supply = config.load_supply_signals(EXTERNAL_CONFIG_DIR / "supply_signals.csv")
+
+    assert len(production) == 4
+    assert len(policies) == 7
+    assert len(supply) == 6
+    assert len({row.record_id for row in production}) == len(production)
+    assert len({row.record_id for row in policies}) == len(policies)
+    assert len({row.record_id for row in supply}) == len(supply)
+
+    assert {(row.record_id, row.metric, row.value, row.unit) for row in production} == {
+        ("prod-fuling-yunnan-2020-area", "planted_area", Decimal("64472"), "mu"),
+        ("prod-fuling-yunnan-2020-output", "production", Decimal("35290.6"), "tonne"),
+        ("prod-fuling-shuangbai-2024-area", "planted_area", Decimal("132000"), "mu"),
+        ("prod-fuling-shuangbai-2024-output", "production", Decimal("28600"), "tonne"),
+    }
+    assert {
+        (row.record_id, row.period_start, row.period_end, row.published_at, row.known_from)
+        for row in production
+    } == {
+        (
+            "prod-fuling-yunnan-2020-area",
+            date(2020, 1, 1),
+            date(2020, 12, 31),
+            date(2023, 5, 18),
+            date(2023, 5, 18),
+        ),
+        (
+            "prod-fuling-yunnan-2020-output",
+            date(2020, 1, 1),
+            date(2020, 12, 31),
+            date(2023, 5, 18),
+            date(2023, 5, 18),
+        ),
+        (
+            "prod-fuling-shuangbai-2024-area",
+            date(2024, 1, 1),
+            date(2024, 12, 31),
+            date(2025, 5, 26),
+            date(2025, 5, 26),
+        ),
+        (
+            "prod-fuling-shuangbai-2024-output",
+            date(2024, 1, 1),
+            date(2024, 12, 31),
+            date(2025, 5, 26),
+            date(2025, 5, 26),
+        ),
+    }
+
+    policy_by_id = {row.record_id: row for row in policies}
+    insurance_ids = {
+        "policy-insurance-danggui-2022",
+        "policy-insurance-dangshen-2022",
+        "policy-insurance-huangqi-2022",
+    }
+    subsidy_ids = {
+        "policy-hezheng-danggui-2025",
+        "policy-hezheng-dangshen-2025",
+        "policy-hezheng-huangqi-2025",
+    }
+    assert set(policy_by_id) == insurance_ids | subsidy_ids | {"policy-fuling-yunnan-2025"}
+    for record_id in insurance_ids:
+        row = policy_by_id[record_id]
+        assert row.insurance_support is True
+        assert row.evidence_level == "eligibility_only"
+        assert row.subsidy_yuan_per_mu is None
+        assert row.budget_yuan is None
+        assert row.minimum_area_mu is None
+    for record_id in subsidy_ids:
+        row = policy_by_id[record_id]
+        assert row.subsidy_yuan_per_mu == Decimal("500")
+        assert row.minimum_area_mu == Decimal("50")
+        assert row.budget_yuan is None
+        assert row.insurance_support is None
+        assert row.effective_end == date(2025, 12, 31)
+    yunnan_policy = policy_by_id["policy-fuling-yunnan-2025"]
+    assert yunnan_policy.published_at == date(2025, 6, 10)
+    assert yunnan_policy.known_from == date(2025, 6, 10)
+    assert yunnan_policy.effective_start == date(2025, 6, 3)
+    assert yunnan_policy.effective_end is None
+    assert yunnan_policy.subsidy_yuan_per_mu is None
+    assert yunnan_policy.budget_yuan is None
+    assert yunnan_policy.minimum_area_mu is None
+    assert yunnan_policy.insurance_support is None
+
+    assert {
+        (row.record_id, row.metric, row.value) for row in supply
+    } == {
+        ("supply-minxian-danggui-20260603-arrival", "arrival", Decimal("82")),
+        ("supply-minxian-danggui-20260603-traded", "traded", Decimal("8.2")),
+        ("supply-minxian-huangqi-20260603-arrival", "arrival", Decimal("98")),
+        ("supply-minxian-huangqi-20260603-traded", "traded", Decimal("16.7")),
+        ("supply-minxian-dangshen-20260603-arrival", "arrival", Decimal("32")),
+        ("supply-minxian-dangshen-20260603-traded", "traded", Decimal("11.2")),
+    }
+    for row in supply:
+        assert row.signal_date == date(2026, 6, 3)
+        assert row.known_from == date(2026, 6, 4)
+        assert row.unit == "tonne"
+        assert row.source_level == "merchant_report"
+
+
+def test_repository_source_register_declares_every_external_source_url() -> None:
+    config = _external_config()
+    mappings = config.load_production_areas(EXTERNAL_CONFIG_DIR / "production_areas.json")
+    records = [
+        *config.load_production_statistics(EXTERNAL_CONFIG_DIR / "production_statistics.csv"),
+        *config.load_policy_events(EXTERNAL_CONFIG_DIR / "policy_events.csv"),
+        *config.load_supply_signals(EXTERNAL_CONFIG_DIR / "supply_signals.csv"),
+    ]
+    source_urls = {row.source_url for row in records}
+    source_urls.update(
+        area.source_url for mapping in mappings.values() for area in mapping.areas
+    )
+    register = (ROOT / "docs" / "data" / "external-source-register.md").read_text(
+        encoding="utf-8"
+    )
+
+    for source_url in source_urls:
+        assert source_url in register
 
 
 def test_pyproject_declares_supported_pandas_dependency() -> None:
