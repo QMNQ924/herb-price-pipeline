@@ -9,8 +9,12 @@ class ProductionArea:
     province: str
     city: str
     county: str
+    region_code: str
     latitude: float
     longitude: float
+    coordinate_system: str
+    coordinate_source_url: str
+    coordinate_retrieved_at: date
     weight: float
     mapping_precision: str
     mapping_basis: str
@@ -45,6 +49,7 @@ class ProductionStatistic:
     herb: str
     origin: str
     region_code: str
+    feature_scope: str
     metric: str
     value: Decimal
     unit: str
@@ -63,6 +68,7 @@ class PolicyEvent:
     herb: str
     origin: str
     region_code: str
+    applicability: str
     policy_type: str
     published_at: date
     known_from: date

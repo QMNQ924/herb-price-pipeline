@@ -2,6 +2,27 @@
 
 本登记只记录可追溯的外部证据。县级坐标均为行政中心 proxy，用于把省级价格产地标签映射到代表性县域天气，不代表精确种植田块，也不应解释为所有货源均来自该县。可靠性分级为：Tier 1（政府机关正式文件或报告）、Tier 2（政府网站发布或转载的产业报道）、Tier 3（市场商户报告）。
 
+## 字段口径与下游规则
+
+- `ProductionStatistic.feature_scope=origin_level` 才能进入按价格 `origin` 直接连接的生产统计特征。
+- `ProductionStatistic.feature_scope=representative_county_context` 只能进入带县级 `region_code` 的独立 context 列，不可覆盖省级统计，也不可与 `origin_level` 求和、取最新值或互相填补。双柏 2024 年的 `planted_area` 与 `fresh_production_sales` 均属此类；其中 `fresh_production_sales` 保留来源“产销量（鲜品）”口径，不解释为纯产量。
+- `PolicyEvent.applicability=origin_level` 才能进入价格产地的直接政策聚合。
+- `PolicyEvent.applicability=context_only` 只能形成独立的区域背景计数或标志，不得进入补贴金额聚合，也不得把和政县每亩奖补扩展为整个甘肃产地的有效补贴。
+
+## 坐标来源与复现边界
+
+药材公开来源只证明为何选择代表县，不证明 JSON 中使用的经纬度。坐标链接独立记录实际输入点位；2026-10-16 人工核对为县行政中心 proxy，非田块。坐标系固定为 `WGS84`。OSM 为开放地理参考而非政府权威，其用途是让输入点可复核；NASA POWER 对这些固定经纬度点的请求可复现。
+
+| area_id | region_code | coordinate_source_url | coordinate_retrieved_at |
+| --- | --- | --- | --- |
+| `gansu-weiyuan` | `CN-GS-DX-WY` | https://www.openstreetmap.org/?mlat=35.13649&mlon=104.21536#map=10/35.13649/104.21536 | 2026-10-16 |
+| `gansu-longxi` | `CN-GS-DX-LX` | https://www.openstreetmap.org/?mlat=35.00391&mlon=104.63446#map=10/35.00391/104.63446 | 2026-10-16 |
+| `gansu-minxian` | `CN-GS-DX-MX` | https://www.openstreetmap.org/?mlat=34.43811&mlon=104.03688#map=10/34.43811/104.03688 | 2026-10-16 |
+| `gansu-jinta` | `CN-GS-JQ-JT` | https://www.openstreetmap.org/?mlat=39.98304&mlon=98.90210#map=10/39.98304/98.90210 | 2026-10-16 |
+| `xinjiang-habahe` | `CN-XJ-ALT-HBH` | https://www.openstreetmap.org/?mlat=48.06046&mlon=86.41920#map=10/48.06046/86.41920 | 2026-10-16 |
+| `anhui-jinzhai` | `CN-AH-LA-JZ` | https://www.openstreetmap.org/?mlat=31.68162&mlon=115.87818#map=10/31.68162/115.87818 | 2026-10-16 |
+| `yunnan-shuangbai` | `CN-YN-CX-SB` | https://www.openstreetmap.org/?mlat=24.68882&mlon=101.64205#map=10/24.68882/101.64205 | 2026-10-16 |
+
 ## 生产区域映射
 
 ### 甘肃党参、黄芪、当归、甘草代表县

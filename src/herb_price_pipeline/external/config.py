@@ -29,6 +29,7 @@ _PRODUCTION_HEADERS = (
     "herb",
     "origin",
     "region_code",
+    "feature_scope",
     "metric",
     "value",
     "unit",
@@ -45,6 +46,7 @@ _POLICY_HEADERS = (
     "herb",
     "origin",
     "region_code",
+    "applicability",
     "policy_type",
     "published_at",
     "known_from",
@@ -145,6 +147,14 @@ def _validate_area_id(value: str, context: str) -> str:
     return value
 
 
+def _json_date(item: dict[str, Any], key: str, context: str) -> date:
+    value = _required_text(item, key, context)
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise ExternalConfigError(f"{context}.{key} must be an ISO date") from exc
+
+
 def _parse_area(item: Any, context: str) -> ProductionArea:
     if not isinstance(item, dict):
         raise ExternalConfigError(f"{context} must be an object")
@@ -163,13 +173,25 @@ def _parse_area(item: Any, context: str) -> ProductionArea:
         raw_source_url if isinstance(raw_source_url, str) else "",
         f"{context}.source_url",
     )
+    coordinate_system = _required_text(item, "coordinate_system", context)
+    if coordinate_system != "WGS84":
+        raise ExternalConfigError(f"{context}.coordinate_system must be WGS84")
+    raw_coordinate_source_url = item.get("coordinate_source_url")
+    coordinate_source_url = _validate_https(
+        raw_coordinate_source_url if isinstance(raw_coordinate_source_url, str) else "",
+        f"{context}.coordinate_source_url",
+    )
     return ProductionArea(
         area_id=area_id,
         province=_required_text(item, "province", context),
         city=_required_text(item, "city", context),
         county=_required_text(item, "county", context),
+        region_code=_required_text(item, "region_code", context),
         latitude=latitude,
         longitude=longitude,
+        coordinate_system=coordinate_system,
+        coordinate_source_url=coordinate_source_url,
+        coordinate_retrieved_at=_json_date(item, "coordinate_retrieved_at", context),
         weight=weight,
         mapping_precision=_required_text(item, "mapping_precision", context),
         mapping_basis=_required_text(item, "mapping_basis", context),
@@ -291,6 +313,15 @@ def _csv_boolean(row: dict[str, str], key: str, context: str, *, optional: bool 
     raise ExternalConfigError(f"{context}.{key} must be true or false" + (" or empty" if optional else ""))
 
 
+def _csv_choice(row: dict[str, str], key: str, allowed: set[str], context: str) -> str:
+    value = _csv_text(row, key, context)
+    if value not in allowed:
+        raise ExternalConfigError(
+            f"{context}.{key} must be one of: {', '.join(sorted(allowed))}"
+        )
+    return value
+
+
 def _load_csv(
     path: Path,
     expected_headers: tuple[str, ...],
@@ -344,6 +375,12 @@ def _parse_production_statistic(row: dict[str, str], context: str) -> Production
         herb=_csv_text(row, "herb", context),
         origin=_csv_text(row, "origin", context),
         region_code=_csv_text(row, "region_code", context),
+        feature_scope=_csv_choice(
+            row,
+            "feature_scope",
+            {"origin_level", "representative_county_context"},
+            context,
+        ),
         metric=_csv_text(row, "metric", context),
         value=value,
         unit=_csv_text(row, "unit", context),
@@ -374,6 +411,12 @@ def _parse_policy_event(row: dict[str, str], context: str) -> PolicyEvent:
         herb=_csv_text(row, "herb", context),
         origin=_csv_text(row, "origin", context),
         region_code=_csv_text(row, "region_code", context),
+        applicability=_csv_choice(
+            row,
+            "applicability",
+            {"origin_level", "context_only"},
+            context,
+        ),
         policy_type=_csv_text(row, "policy_type", context),
         published_at=published_at,
         known_from=known_from,

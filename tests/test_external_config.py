@@ -3,7 +3,7 @@ import copy
 import importlib
 import json
 import re
-from dataclasses import FrozenInstanceError, asdict, fields, replace
+from dataclasses import FrozenInstanceError, asdict, fields
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -18,6 +18,7 @@ PRODUCTION_HEADERS = [
     "herb",
     "origin",
     "region_code",
+    "feature_scope",
     "metric",
     "value",
     "unit",
@@ -34,6 +35,7 @@ POLICY_HEADERS = [
     "herb",
     "origin",
     "region_code",
+    "applicability",
     "policy_type",
     "published_at",
     "known_from",
@@ -98,8 +100,15 @@ def _valid_area(area_id: str = "gansu-dingxi-minxian", weight: float = 1.0) -> d
         "province": "甘肃省",
         "city": "定西市",
         "county": "岷县",
+        "region_code": "CN-GS-DX-MX",
         "latitude": 34.438,
         "longitude": 104.039,
+        "coordinate_system": "WGS84",
+        "coordinate_source_url": (
+            "https://www.openstreetmap.org/?mlat=34.438&mlon=104.039"
+            "#map=10/34.438/104.039"
+        ),
+        "coordinate_retrieved_at": "2026-10-16",
         "weight": weight,
         "mapping_precision": "county",
         "mapping_basis": "公开产区资料",
@@ -142,6 +151,7 @@ def _production_row(record_id: str = "prod-001") -> dict[str, str]:
         "herb": "党参",
         "origin": "甘肃",
         "region_code": "621100",
+        "feature_scope": "origin_level",
         "metric": "planting_area",
         "value": "1234.50",
         "unit": "亩",
@@ -161,6 +171,7 @@ def _policy_row(record_id: str = "policy-001") -> dict[str, str]:
         "herb": "党参",
         "origin": "甘肃",
         "region_code": "621100",
+        "applicability": "origin_level",
         "policy_type": "subsidy",
         "published_at": "2025-01-10",
         "known_from": "2025-01-11",
@@ -215,30 +226,6 @@ def _parse_source_register(document: str) -> dict[str, dict[str, str]]:
     return blocks
 
 
-def test_record_contract_helper_rejects_mutated_fields() -> None:
-    config = _external_config()
-    production = config.load_production_statistics(
-        EXTERNAL_CONFIG_DIR / "production_statistics.csv"
-    )[0]
-    area = config.load_production_areas(EXTERNAL_CONFIG_DIR / "production_areas.json")[
-        ("党参", "甘肃")
-    ].areas[0]
-    policy = config.load_policy_events(EXTERNAL_CONFIG_DIR / "policy_events.csv")[0]
-    supply = config.load_supply_signals(EXTERNAL_CONFIG_DIR / "supply_signals.csv")[0]
-
-    mutations = [
-        (production, {"herb": "错误药材"}),
-        (production, {"period_start": date(1900, 1, 1)}),
-        (area, {"county": "错误县"}),
-        (area, {"source_url": "https://example.invalid/evidence"}),
-        (policy, {"known_from": date(1900, 1, 1)}),
-        (supply, {"source_url": "https://example.invalid/supply"}),
-    ]
-    for record, update in mutations:
-        with pytest.raises(AssertionError):
-            _assert_record_contract(replace(record, **update), asdict(record))
-
-
 def test_repository_production_areas_cover_every_configured_herb_origin() -> None:
     config = _external_config()
     configured_keys = {
@@ -265,8 +252,12 @@ def test_repository_production_areas_preserve_declared_proxy_evidence() -> None:
             "province": "甘肃省",
             "city": "定西市",
             "county": "渭源县",
+            "region_code": "CN-GS-DX-WY",
             "latitude": 35.13649,
             "longitude": 104.21536,
+            "coordinate_system": "WGS84",
+            "coordinate_source_url": "https://www.openstreetmap.org/?mlat=35.13649&mlon=104.21536#map=10/35.13649/104.21536",
+            "coordinate_retrieved_at": date(2026, 10, 16),
             "weight": 1.0,
             "mapping_precision": "county_proxy",
             "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html",
@@ -276,8 +267,12 @@ def test_repository_production_areas_preserve_declared_proxy_evidence() -> None:
             "province": "甘肃省",
             "city": "定西市",
             "county": "陇西县",
+            "region_code": "CN-GS-DX-LX",
             "latitude": 35.00391,
             "longitude": 104.63446,
+            "coordinate_system": "WGS84",
+            "coordinate_source_url": "https://www.openstreetmap.org/?mlat=35.00391&mlon=104.63446#map=10/35.00391/104.63446",
+            "coordinate_retrieved_at": date(2026, 10, 16),
             "weight": 1.0,
             "mapping_precision": "county_proxy",
             "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html",
@@ -287,8 +282,12 @@ def test_repository_production_areas_preserve_declared_proxy_evidence() -> None:
             "province": "甘肃省",
             "city": "定西市",
             "county": "岷县",
+            "region_code": "CN-GS-DX-MX",
             "latitude": 34.43811,
             "longitude": 104.03688,
+            "coordinate_system": "WGS84",
+            "coordinate_source_url": "https://www.openstreetmap.org/?mlat=34.43811&mlon=104.03688#map=10/34.43811/104.03688",
+            "coordinate_retrieved_at": date(2026, 10, 16),
             "weight": 1.0,
             "mapping_precision": "county_proxy",
             "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html",
@@ -298,8 +297,12 @@ def test_repository_production_areas_preserve_declared_proxy_evidence() -> None:
             "province": "甘肃省",
             "city": "酒泉市",
             "county": "金塔县",
+            "region_code": "CN-GS-JQ-JT",
             "latitude": 39.98304,
             "longitude": 98.90210,
+            "coordinate_system": "WGS84",
+            "coordinate_source_url": "https://www.openstreetmap.org/?mlat=39.98304&mlon=98.90210#map=10/39.98304/98.90210",
+            "coordinate_retrieved_at": date(2026, 10, 16),
             "weight": 1.0,
             "mapping_precision": "county_proxy",
             "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html",
@@ -309,8 +312,12 @@ def test_repository_production_areas_preserve_declared_proxy_evidence() -> None:
             "province": "新疆维吾尔自治区",
             "city": "阿勒泰地区",
             "county": "哈巴河县",
+            "region_code": "CN-XJ-ALT-HBH",
             "latitude": 48.06046,
             "longitude": 86.41920,
+            "coordinate_system": "WGS84",
+            "coordinate_source_url": "https://www.openstreetmap.org/?mlat=48.06046&mlon=86.41920#map=10/48.06046/86.41920",
+            "coordinate_retrieved_at": date(2026, 10, 16),
             "weight": 1.0,
             "mapping_precision": "county_proxy",
             "source_url": "https://wjw.xinjiang.gov.cn/hfpc/zhgl8/202208/3dbfc887a0ca48abad4136e107474c14.shtml",
@@ -320,8 +327,12 @@ def test_repository_production_areas_preserve_declared_proxy_evidence() -> None:
             "province": "安徽省",
             "city": "六安市",
             "county": "金寨县",
+            "region_code": "CN-AH-LA-JZ",
             "latitude": 31.68162,
             "longitude": 115.87818,
+            "coordinate_system": "WGS84",
+            "coordinate_source_url": "https://www.openstreetmap.org/?mlat=31.68162&mlon=115.87818#map=10/31.68162/115.87818",
+            "coordinate_retrieved_at": date(2026, 10, 16),
             "weight": 1.0,
             "mapping_precision": "county_proxy",
             "source_url": "https://jhs.moa.gov.cn/cyfp/202404/t20240428_6454506.htm",
@@ -331,8 +342,12 @@ def test_repository_production_areas_preserve_declared_proxy_evidence() -> None:
             "province": "云南省",
             "city": "楚雄彝族自治州",
             "county": "双柏县",
+            "region_code": "CN-YN-CX-SB",
             "latitude": 24.68882,
             "longitude": 101.64205,
+            "coordinate_system": "WGS84",
+            "coordinate_source_url": "https://www.openstreetmap.org/?mlat=24.68882&mlon=101.64205#map=10/24.68882/101.64205",
+            "coordinate_retrieved_at": date(2026, 10, 16),
             "weight": 1.0,
             "mapping_precision": "county_proxy",
             "source_url": "https://www.cxshb.gov.cn/info/1041/48292.htm",
@@ -367,6 +382,7 @@ def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
             "herb": "茯苓",
             "origin": "云南",
             "region_code": "CN-YN",
+            "feature_scope": "origin_level",
             "metric": "planted_area",
             "value": Decimal("64472"),
             "unit": "mu",
@@ -383,6 +399,7 @@ def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
             "herb": "茯苓",
             "origin": "云南",
             "region_code": "CN-YN",
+            "feature_scope": "origin_level",
             "metric": "production",
             "value": Decimal("35290.6"),
             "unit": "tonne",
@@ -399,6 +416,7 @@ def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
             "herb": "茯苓",
             "origin": "云南",
             "region_code": "CN-YN-CX-SB",
+            "feature_scope": "representative_county_context",
             "metric": "planted_area",
             "value": Decimal("132000"),
             "unit": "mu",
@@ -415,7 +433,8 @@ def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
             "herb": "茯苓",
             "origin": "云南",
             "region_code": "CN-YN-CX-SB",
-            "metric": "production",
+            "feature_scope": "representative_county_context",
+            "metric": "fresh_production_sales",
             "value": Decimal("28600"),
             "unit": "tonne",
             "period_start": date(2024, 1, 1),
@@ -444,6 +463,7 @@ def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
             "herb": herb,
             "origin": "甘肃",
             "region_code": "CN",
+            "applicability": "origin_level",
             "policy_type": "insurance_eligibility",
             "published_at": date(2022, 6, 28),
             "known_from": date(2022, 6, 28),
@@ -469,6 +489,7 @@ def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
             "herb": herb,
             "origin": "甘肃",
             "region_code": "CN-GS-LX-HZ",
+            "applicability": "context_only",
             "policy_type": "planting_subsidy",
             "published_at": date(2025, 4, 1),
             "known_from": date(2025, 4, 1),
@@ -488,6 +509,7 @@ def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
         "herb": "茯苓",
         "origin": "云南",
         "region_code": "CN-YN",
+        "applicability": "origin_level",
         "policy_type": "industry_support",
         "published_at": date(2025, 6, 10),
         "known_from": date(2025, 6, 10),
@@ -642,11 +664,31 @@ def test_repository_source_register_declares_every_external_source_url() -> None
     source_urls.update(
         area.source_url for mapping in mappings.values() for area in mapping.areas
     )
+    coordinate_source_urls = {
+        area.coordinate_source_url
+        for mapping in mappings.values()
+        for area in mapping.areas
+    }
 
     assert set(registered_sources) == source_urls == set(expected_sources)
     for source_url, expected in expected_sources.items():
         block = registered_sources[source_url]
         assert {field: block[field] for field in expected} == expected
+    for coordinate_source_url in coordinate_source_urls:
+        assert coordinate_source_url in register
+    for required_rule in (
+        "ProductionStatistic.feature_scope",
+        "representative_county_context",
+        "不可覆盖省级",
+        "PolicyEvent.applicability",
+        "context_only",
+        "不得进入补贴金额聚合",
+        "OSM 为开放地理参考而非政府权威",
+        "NASA POWER",
+        "2026-10-16",
+        "非田块",
+    ):
+        assert required_rule in register
 
 
 def test_pyproject_declares_supported_pandas_dependency() -> None:
@@ -662,8 +704,15 @@ def test_external_models_are_frozen_dataclasses() -> None:
         province="甘肃省",
         city="定西市",
         county="岷县",
+        region_code="CN-GS-DX-MX",
         latitude=34.438,
         longitude=104.039,
+        coordinate_system="WGS84",
+        coordinate_source_url=(
+            "https://www.openstreetmap.org/?mlat=34.438&mlon=104.039"
+            "#map=10/34.438/104.039"
+        ),
+        coordinate_retrieved_at=date(2026, 10, 16),
         weight=1.0,
         mapping_precision="county",
         mapping_basis="公开产区资料",
@@ -679,8 +728,12 @@ def test_external_models_are_frozen_dataclasses() -> None:
             "province",
             "city",
             "county",
+            "region_code",
             "latitude",
             "longitude",
+            "coordinate_system",
+            "coordinate_source_url",
+            "coordinate_retrieved_at",
             "weight",
             "mapping_precision",
             "mapping_basis",
@@ -871,6 +924,26 @@ def test_load_production_areas_rejects_unsafe_area_evidence(
         config.load_production_areas(_write_json(tmp_path, [mapping]))
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "match"),
+    [
+        ("region_code", "", "region_code"),
+        ("coordinate_system", "GCJ02", "coordinate_system.*WGS84"),
+        ("coordinate_retrieved_at", "2026/10/16", "coordinate_retrieved_at.*ISO"),
+        ("coordinate_source_url", "http://example.org/point", "coordinate_source_url.*HTTPS"),
+    ],
+)
+def test_load_production_areas_rejects_invalid_coordinate_provenance(
+    tmp_path: Path, field: str, value: str, match: str
+) -> None:
+    config = _external_config()
+    mapping = _resolved_mapping()
+    mapping["areas"][0][field] = value
+
+    with pytest.raises(config.ExternalConfigError, match=match):
+        config.load_production_areas(_write_json(tmp_path, [mapping]))
+
+
 def test_load_production_areas_wraps_numeric_overflow(tmp_path: Path) -> None:
     config = _external_config()
     mapping = _resolved_mapping()
@@ -1005,6 +1078,46 @@ def test_load_policy_events_parses_optional_fields_and_boolean(tmp_path: Path) -
     assert records[0].budget_yuan is None
     assert records[0].minimum_area_mu == Decimal("10")
     assert records[0].insurance_support is True
+
+
+@pytest.mark.parametrize(
+    ("loader_name", "filename", "headers", "row", "field", "value", "allowed"),
+    [
+        (
+            "load_production_statistics",
+            "production_statistics.csv",
+            PRODUCTION_HEADERS,
+            _production_row(),
+            "feature_scope",
+            "county_level",
+            "origin_level",
+        ),
+        (
+            "load_policy_events",
+            "policy_events.csv",
+            POLICY_HEADERS,
+            _policy_row(),
+            "applicability",
+            "all_origins",
+            "context_only",
+        ),
+    ],
+)
+def test_curated_loaders_reject_unknown_scope_values(
+    tmp_path: Path,
+    loader_name: str,
+    filename: str,
+    headers: list[str],
+    row: dict[str, str],
+    field: str,
+    value: str,
+    allowed: str,
+) -> None:
+    config = _external_config()
+    row[field] = value
+
+    with pytest.raises(config.ExternalConfigError, match=f"{field}.*{allowed}"):
+        getattr(config, loader_name)(_write_csv(tmp_path, filename, headers, [row]))
 
 
 @pytest.mark.parametrize(

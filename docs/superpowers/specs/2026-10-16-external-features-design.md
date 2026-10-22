@@ -70,26 +70,28 @@
 仅接受政府部门、统计年鉴、政府公开的产业报告和规划。每条记录至少包含：
 
 - 药材、行政区域和统计年度；
+- 可执行口径 `feature_scope`：只能是 `origin_level` 或 `representative_county_context`；
 - 指标名称、数值和单位；
 - 数据所描述的统计期；
 - 文件发布日期 `published_at`；
 - 模型允许获知该数据的日期 `known_from`；
 - 来源标题、URL、发布机构和证据摘录位置。
 
-若只公布“中药材合计”而未给出具体品种，不得填入具体药材字段。若同一指标存在冲突，以统计口径更明确、行政层级更贴近生产区域且发布时间更新的来源为主，并在质量报告中保留冲突说明。
+若只公布“中药材合计”而未给出具体品种，不得填入具体药材字段。`origin_level` 记录可进入产地级直接特征；`representative_county_context` 只能进入独立的代表县上下文列，不得填充、覆盖或与省级产地指标混合。县级来源若写的是“产销量（鲜品）”，指标必须记为 `fresh_production_sales`，不能改写为纯 `production`。若同一指标存在冲突，以统计口径更明确、行政层级更贴近生产区域且发布时间更新的来源为主，并在质量报告中保留冲突说明。
 
 ### 4.3 政策事件
 
 政策记录包括种植奖补、农业保险、种苗或基地补助、收储、集采和产业园支持。每条记录必须包含：
 
 - 适用药材和区域；
+- 适用性 `applicability`：只能是 `origin_level` 或 `context_only`；
 - 政策类型；
 - 发布、生效和失效日期；
 - 每亩补贴、项目预算、最低面积门槛等可量化字段；
 - 来源和原文证据；
 - 是否为明确金额、仅资格支持或方向性政策。
 
-政策在特征表中只能从 `known_from` 或生效日期中的较晚日期开始可见。没有找到政策记录时，模型特征使用“未知”，不得解释为零补贴。
+政策在特征表中只能从 `known_from` 或生效日期中的较晚日期开始可见。直接政策聚合只接受 `origin_level`；`context_only` 只生成单独的上下文政策计数或标志，不得进入产地级生效政策数、保险支持或补贴金额聚合。没有找到政策记录时，模型特征使用“未知”，不得解释为零补贴。
 
 ### 4.4 供需信号
 
@@ -126,9 +128,14 @@
       "province": "甘肃省",
       "city": "定西市",
       "county": "岷县",
-      "latitude": 34.44,
-      "longitude": 104.04,
+      "region_code": "CN-GS-DX-MX",
+      "latitude": 34.43811,
+      "longitude": 104.03688,
+      "coordinate_system": "WGS84",
+      "coordinate_source_url": "https://www.openstreetmap.org/?mlat=34.43811&mlon=104.03688#map=10/34.43811/104.03688",
+      "coordinate_retrieved_at": "2026-10-16",
       "weight": 1.0,
+      "mapping_precision": "county_proxy",
       "mapping_basis": "政府公开资料确认的主要产区",
       "source_url": "https://zwfw.gansu.gov.cn/dingxi/tsfw/qyrzyqzq/TSCY/art/2023/art_580955375b424fb88ea0f6f998a7321a.html"
     }
@@ -136,7 +143,7 @@
 }
 ```
 
-坐标必须来自可复核地理来源。第一版每个 `herb + origin` 使用一个明确的代表性产区；若后续取得可靠的产量权重，再允许配置多个区域并进行加权。
+公开药材来源只证明代表县的选择，坐标链接独立证明实际使用的点位。每个已解析区域必须包含非空 `region_code`、`coordinate_system: "WGS84"`、HTTPS `coordinate_source_url` 和 ISO 日期 `coordinate_retrieved_at`。当前坐标于 2026-10-16 人工核对为县行政中心 proxy，并非田块；OpenStreetMap 是开放地理参考而非政府权威，但固定 WGS84 点可用于复现 NASA POWER 请求。第一版每个 `herb + origin` 使用一个明确的代表性产区；若后续取得可靠的产量权重，再允许配置多个区域并进行加权。
 
 映射文件必须为正式价格数据中全部 `herb + origin` 组合提供一条状态记录。无法确认县级产区时可以退回省级代表点并将 `mapping_precision` 标为 `province_proxy`；若来源字段不是地名，或没有证据支持任何代表点，则必须使用 `status: "unresolved"`、说明原因并将天气特征留空。当前甘草的“较广”属于非地理标签，禁止为其伪造坐标。
 
@@ -249,11 +256,11 @@ herb-price features build-weekly `
 
 ### 8.4 慢变量和政策
 
-- 最近已知种植面积、产量和亩产；
+- `feature_scope=origin_level` 的最近已知种植面积、产量和亩产，作为产地级直接特征；
+- `feature_scope=representative_county_context` 的县级指标进入独立 `context_*` 列，不得覆盖省级直接特征；
 - 对应指标的统计年度与 `known_from`；
-- 当前生效政策数量；
-- 每亩明确补贴金额的最大值和合计值；
-- 是否存在农业保险支持；
+- `applicability=origin_level` 的当前生效政策数量、每亩明确补贴金额最大值和合计值、农业保险支持；
+- `applicability=context_only` 的政策只进入独立上下文计数或标志，不能进入产地级补贴金额；
 - 距最近一次相关政策生效的周数。
 
 所有慢变量同时生成 `*_missing` 标记。未知值保持为空，不自动填零。
@@ -354,6 +361,7 @@ known_from <= week_end
 - 天气只使用当前周及以前记录；
 - 年度数据仅在 `known_from` 后出现；
 - 政策仅在生效且已公开时出现；
+- 代表县统计不会覆盖省级产地统计，上下文政策不会进入产地级补贴金额聚合；
 - 未知慢变量保持为空并生成缺失标记；
 - 不同系列之间不会串值；
 - 固定输入重复运行产生相同内容哈希。
