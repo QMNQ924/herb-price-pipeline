@@ -2,7 +2,8 @@ import csv
 import copy
 import importlib
 import json
-from dataclasses import FrozenInstanceError, fields
+import re
+from dataclasses import FrozenInstanceError, asdict, fields, replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -194,6 +195,50 @@ def _supply_row(record_id: str = "supply-001") -> dict[str, str]:
     }
 
 
+def _assert_record_contract(actual, expected: dict) -> None:
+    assert asdict(actual) == expected
+
+
+def _parse_source_register(document: str) -> dict[str, dict[str, str]]:
+    blocks: dict[str, dict[str, str]] = {}
+    for section in re.split(r"(?m)^###\s+", document)[1:]:
+        heading, _, body = section.partition("\n")
+        parsed = {"heading": " ".join(heading.split())}
+        for line in body.splitlines():
+            match = re.match(r"^\s*-\s*([^：]+)：\s*(.*?)\s*$", line)
+            if match:
+                parsed[match.group(1).strip()] = " ".join(match.group(2).split())
+        source_url = parsed.get("URL")
+        if source_url is not None:
+            assert source_url not in blocks
+            blocks[source_url] = parsed
+    return blocks
+
+
+def test_record_contract_helper_rejects_mutated_fields() -> None:
+    config = _external_config()
+    production = config.load_production_statistics(
+        EXTERNAL_CONFIG_DIR / "production_statistics.csv"
+    )[0]
+    area = config.load_production_areas(EXTERNAL_CONFIG_DIR / "production_areas.json")[
+        ("党参", "甘肃")
+    ].areas[0]
+    policy = config.load_policy_events(EXTERNAL_CONFIG_DIR / "policy_events.csv")[0]
+    supply = config.load_supply_signals(EXTERNAL_CONFIG_DIR / "supply_signals.csv")[0]
+
+    mutations = [
+        (production, {"herb": "错误药材"}),
+        (production, {"period_start": date(1900, 1, 1)}),
+        (area, {"county": "错误县"}),
+        (area, {"source_url": "https://example.invalid/evidence"}),
+        (policy, {"known_from": date(1900, 1, 1)}),
+        (supply, {"source_url": "https://example.invalid/supply"}),
+    ]
+    for record, update in mutations:
+        with pytest.raises(AssertionError):
+            _assert_record_contract(replace(record, **update), asdict(record))
+
+
 def test_repository_production_areas_cover_every_configured_herb_origin() -> None:
     config = _external_config()
     configured_keys = {
@@ -215,27 +260,94 @@ def test_repository_production_areas_preserve_declared_proxy_evidence() -> None:
         EXTERNAL_CONFIG_DIR / "production_areas.json"
     )
     expected_areas = {
-        ("党参", "甘肃"): ("gansu-weiyuan", 35.13649, 104.21536),
-        ("黄芪", "甘肃"): ("gansu-longxi", 35.00391, 104.63446),
-        ("当归", "甘肃"): ("gansu-minxian", 34.43811, 104.03688),
-        ("甘草", "甘肃"): ("gansu-jinta", 39.98304, 98.90210),
-        ("甘草", "新疆"): ("xinjiang-habahe", 48.06046, 86.41920),
-        ("茯苓", "安徽"): ("anhui-jinzhai", 31.68162, 115.87818),
-        ("茯苓", "云南"): ("yunnan-shuangbai", 24.68882, 101.64205),
+        ("党参", "甘肃"): {
+            "area_id": "gansu-weiyuan",
+            "province": "甘肃省",
+            "city": "定西市",
+            "county": "渭源县",
+            "latitude": 35.13649,
+            "longitude": 104.21536,
+            "weight": 1.0,
+            "mapping_precision": "county_proxy",
+            "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html",
+        },
+        ("黄芪", "甘肃"): {
+            "area_id": "gansu-longxi",
+            "province": "甘肃省",
+            "city": "定西市",
+            "county": "陇西县",
+            "latitude": 35.00391,
+            "longitude": 104.63446,
+            "weight": 1.0,
+            "mapping_precision": "county_proxy",
+            "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html",
+        },
+        ("当归", "甘肃"): {
+            "area_id": "gansu-minxian",
+            "province": "甘肃省",
+            "city": "定西市",
+            "county": "岷县",
+            "latitude": 34.43811,
+            "longitude": 104.03688,
+            "weight": 1.0,
+            "mapping_precision": "county_proxy",
+            "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html",
+        },
+        ("甘草", "甘肃"): {
+            "area_id": "gansu-jinta",
+            "province": "甘肃省",
+            "city": "酒泉市",
+            "county": "金塔县",
+            "latitude": 39.98304,
+            "longitude": 98.90210,
+            "weight": 1.0,
+            "mapping_precision": "county_proxy",
+            "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html",
+        },
+        ("甘草", "新疆"): {
+            "area_id": "xinjiang-habahe",
+            "province": "新疆维吾尔自治区",
+            "city": "阿勒泰地区",
+            "county": "哈巴河县",
+            "latitude": 48.06046,
+            "longitude": 86.41920,
+            "weight": 1.0,
+            "mapping_precision": "county_proxy",
+            "source_url": "https://wjw.xinjiang.gov.cn/hfpc/zhgl8/202208/3dbfc887a0ca48abad4136e107474c14.shtml",
+        },
+        ("茯苓", "安徽"): {
+            "area_id": "anhui-jinzhai",
+            "province": "安徽省",
+            "city": "六安市",
+            "county": "金寨县",
+            "latitude": 31.68162,
+            "longitude": 115.87818,
+            "weight": 1.0,
+            "mapping_precision": "county_proxy",
+            "source_url": "https://jhs.moa.gov.cn/cyfp/202404/t20240428_6454506.htm",
+        },
+        ("茯苓", "云南"): {
+            "area_id": "yunnan-shuangbai",
+            "province": "云南省",
+            "city": "楚雄彝族自治州",
+            "county": "双柏县",
+            "latitude": 24.68882,
+            "longitude": 101.64205,
+            "weight": 1.0,
+            "mapping_precision": "county_proxy",
+            "source_url": "https://www.cxshb.gov.cn/info/1041/48292.htm",
+        },
     }
 
-    assert {
-        key: (mapping.areas[0].area_id, mapping.areas[0].latitude, mapping.areas[0].longitude)
-        for key, mapping in mappings.items()
-        if mapping.status == "resolved"
-    } == expected_areas
-    for mapping in mappings.values():
-        if mapping.status == "resolved":
-            assert len(mapping.areas) == 1
-            assert mapping.areas[0].weight == 1.0
-            assert mapping.areas[0].mapping_precision == "county_proxy"
-            assert "代表" in mapping.areas[0].mapping_basis
-            assert "田块" in mapping.areas[0].mapping_basis
+    resolved = {key: mapping for key, mapping in mappings.items() if mapping.status == "resolved"}
+    assert set(resolved) == set(expected_areas)
+    for key, expected in expected_areas.items():
+        assert len(resolved[key].areas) == 1
+        actual = asdict(resolved[key].areas[0])
+        mapping_basis = actual.pop("mapping_basis")
+        assert actual == expected
+        assert mapping_basis.strip()
+        assert "proxy" in mapping_basis or "代表点" in mapping_basis
 
 
 def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
@@ -245,105 +357,190 @@ def test_repository_curated_external_evidence_loads_with_exact_values() -> None:
     )
     policies = config.load_policy_events(EXTERNAL_CONFIG_DIR / "policy_events.csv")
     supply = config.load_supply_signals(EXTERNAL_CONFIG_DIR / "supply_signals.csv")
+    yunnan_report_url = (
+        "https://nync.yn.gov.cn/uploadfile/s38/2023/0518/20230518045813145.pdf"
+    )
+    shuangbai_url = "https://www.cxshb.gov.cn/info/1041/48292.htm"
+    expected_production = {
+        "prod-fuling-yunnan-2020-area": {
+            "record_id": "prod-fuling-yunnan-2020-area",
+            "herb": "茯苓",
+            "origin": "云南",
+            "region_code": "CN-YN",
+            "metric": "planted_area",
+            "value": Decimal("64472"),
+            "unit": "mu",
+            "period_start": date(2020, 1, 1),
+            "period_end": date(2020, 12, 31),
+            "published_at": date(2023, 5, 18),
+            "known_from": date(2023, 5, 18),
+            "source_org": "云南省农业农村厅",
+            "source_title": "2020年度云南省中药材产业发展报告",
+            "source_url": yunnan_report_url,
+        },
+        "prod-fuling-yunnan-2020-output": {
+            "record_id": "prod-fuling-yunnan-2020-output",
+            "herb": "茯苓",
+            "origin": "云南",
+            "region_code": "CN-YN",
+            "metric": "production",
+            "value": Decimal("35290.6"),
+            "unit": "tonne",
+            "period_start": date(2020, 1, 1),
+            "period_end": date(2020, 12, 31),
+            "published_at": date(2023, 5, 18),
+            "known_from": date(2023, 5, 18),
+            "source_org": "云南省农业农村厅",
+            "source_title": "2020年度云南省中药材产业发展报告",
+            "source_url": yunnan_report_url,
+        },
+        "prod-fuling-shuangbai-2024-area": {
+            "record_id": "prod-fuling-shuangbai-2024-area",
+            "herb": "茯苓",
+            "origin": "云南",
+            "region_code": "CN-YN-CX-SB",
+            "metric": "planted_area",
+            "value": Decimal("132000"),
+            "unit": "mu",
+            "period_start": date(2024, 1, 1),
+            "period_end": date(2024, 12, 31),
+            "published_at": date(2025, 5, 26),
+            "known_from": date(2025, 5, 26),
+            "source_org": "双柏县人民政府",
+            "source_title": "发放茯苓优质菌种 科技助农加快乡村振兴",
+            "source_url": shuangbai_url,
+        },
+        "prod-fuling-shuangbai-2024-output": {
+            "record_id": "prod-fuling-shuangbai-2024-output",
+            "herb": "茯苓",
+            "origin": "云南",
+            "region_code": "CN-YN-CX-SB",
+            "metric": "production",
+            "value": Decimal("28600"),
+            "unit": "tonne",
+            "period_start": date(2024, 1, 1),
+            "period_end": date(2024, 12, 31),
+            "published_at": date(2025, 5, 26),
+            "known_from": date(2025, 5, 26),
+            "source_org": "双柏县人民政府",
+            "source_title": "发放茯苓优质菌种 科技助农加快乡村振兴",
+            "source_url": shuangbai_url,
+        },
+    }
 
-    assert len(production) == 4
-    assert len(policies) == 7
-    assert len(supply) == 6
-    assert len({row.record_id for row in production}) == len(production)
-    assert len({row.record_id for row in policies}) == len(policies)
-    assert len({row.record_id for row in supply}) == len(supply)
+    insurance_url = (
+        "https://jrs.mof.gov.cn/jytafwgk_8316/2022jytafwgk/"
+        "zxwytafwgk/202206/t20220628_3822385.htm"
+    )
+    insurance_title = (
+        "财政部关于政协第十三届全国委员会第五次会议第01305号"
+        "（财税金融类085号）提案答复的函"
+    )
+    expected_policies = {}
+    for slug, herb in (("danggui", "当归"), ("dangshen", "党参"), ("huangqi", "黄芪")):
+        record_id = f"policy-insurance-{slug}-2022"
+        expected_policies[record_id] = {
+            "record_id": record_id,
+            "herb": herb,
+            "origin": "甘肃",
+            "region_code": "CN",
+            "policy_type": "insurance_eligibility",
+            "published_at": date(2022, 6, 28),
+            "known_from": date(2022, 6, 28),
+            "effective_start": date(2022, 6, 28),
+            "effective_end": None,
+            "subsidy_yuan_per_mu": None,
+            "budget_yuan": None,
+            "minimum_area_mu": None,
+            "insurance_support": True,
+            "evidence_level": "eligibility_only",
+            "source_org": "财政部",
+            "source_title": insurance_title,
+            "source_url": insurance_url,
+        }
+    hezheng_url = (
+        "https://www.hezheng.gov.cn/hzx/zfxxgk/fdzdgknr/zdmsxx/snbt/art/2025/"
+        "art_22dd26daf3d14562a88739701e649c27.html"
+    )
+    for slug, herb in (("danggui", "当归"), ("dangshen", "党参"), ("huangqi", "黄芪")):
+        record_id = f"policy-hezheng-{slug}-2025"
+        expected_policies[record_id] = {
+            "record_id": record_id,
+            "herb": herb,
+            "origin": "甘肃",
+            "region_code": "CN-GS-LX-HZ",
+            "policy_type": "planting_subsidy",
+            "published_at": date(2025, 4, 1),
+            "known_from": date(2025, 4, 1),
+            "effective_start": date(2025, 4, 1),
+            "effective_end": date(2025, 12, 31),
+            "subsidy_yuan_per_mu": Decimal("500"),
+            "budget_yuan": None,
+            "minimum_area_mu": Decimal("50"),
+            "insurance_support": None,
+            "evidence_level": "explicit_amount",
+            "source_org": "和政县人民政府办公室",
+            "source_title": "和政县2025年农业产业奖补方案",
+            "source_url": hezheng_url,
+        }
+    expected_policies["policy-fuling-yunnan-2025"] = {
+        "record_id": "policy-fuling-yunnan-2025",
+        "herb": "茯苓",
+        "origin": "云南",
+        "region_code": "CN-YN",
+        "policy_type": "industry_support",
+        "published_at": date(2025, 6, 10),
+        "known_from": date(2025, 6, 10),
+        "effective_start": date(2025, 6, 3),
+        "effective_end": None,
+        "subsidy_yuan_per_mu": None,
+        "budget_yuan": None,
+        "minimum_area_mu": None,
+        "insurance_support": None,
+        "evidence_level": "direction_only",
+        "source_org": "云南省林业和草原局",
+        "source_title": "关于云南省十四届人大三次会议第842号建议的答复",
+        "source_url": "https://lcj.yn.gov.cn/html/2025/jianyitianbanli_0610/74766.html",
+    }
 
-    assert {(row.record_id, row.metric, row.value, row.unit) for row in production} == {
-        ("prod-fuling-yunnan-2020-area", "planted_area", Decimal("64472"), "mu"),
-        ("prod-fuling-yunnan-2020-output", "production", Decimal("35290.6"), "tonne"),
-        ("prod-fuling-shuangbai-2024-area", "planted_area", Decimal("132000"), "mu"),
-        ("prod-fuling-shuangbai-2024-output", "production", Decimal("28600"), "tonne"),
-    }
-    assert {
-        (row.record_id, row.period_start, row.period_end, row.published_at, row.known_from)
-        for row in production
-    } == {
-        (
-            "prod-fuling-yunnan-2020-area",
-            date(2020, 1, 1),
-            date(2020, 12, 31),
-            date(2023, 5, 18),
-            date(2023, 5, 18),
-        ),
-        (
-            "prod-fuling-yunnan-2020-output",
-            date(2020, 1, 1),
-            date(2020, 12, 31),
-            date(2023, 5, 18),
-            date(2023, 5, 18),
-        ),
-        (
-            "prod-fuling-shuangbai-2024-area",
-            date(2024, 1, 1),
-            date(2024, 12, 31),
-            date(2025, 5, 26),
-            date(2025, 5, 26),
-        ),
-        (
-            "prod-fuling-shuangbai-2024-output",
-            date(2024, 1, 1),
-            date(2024, 12, 31),
-            date(2025, 5, 26),
-            date(2025, 5, 26),
-        ),
-    }
+    supply_url = "https://m.zyctd.com/zixun/201/1111466.html"
+    supply_title = "2026年6月3日岷县当归城黄芪、当归、党参产销报价统计表"
+    expected_supply = {}
+    supply_values = (
+        ("danggui", "当归", "arrival", "82"),
+        ("danggui", "当归", "traded", "8.2"),
+        ("huangqi", "黄芪", "arrival", "98"),
+        ("huangqi", "黄芪", "traded", "16.7"),
+        ("dangshen", "党参", "arrival", "32"),
+        ("dangshen", "党参", "traded", "11.2"),
+    )
+    for slug, herb, metric, value in supply_values:
+        record_id = f"supply-minxian-{slug}-20260603-{metric}"
+        expected_supply[record_id] = {
+            "record_id": record_id,
+            "herb": herb,
+            "origin": "甘肃",
+            "region_code": "CN-GS-DX-MX",
+            "signal_date": date(2026, 6, 3),
+            "known_from": date(2026, 6, 4),
+            "metric": metric,
+            "value": Decimal(value),
+            "unit": "tonne",
+            "source_level": "merchant_report",
+            "source_org": "中药材天地网",
+            "source_title": supply_title,
+            "source_url": supply_url,
+        }
 
-    policy_by_id = {row.record_id: row for row in policies}
-    insurance_ids = {
-        "policy-insurance-danggui-2022",
-        "policy-insurance-dangshen-2022",
-        "policy-insurance-huangqi-2022",
-    }
-    subsidy_ids = {
-        "policy-hezheng-danggui-2025",
-        "policy-hezheng-dangshen-2025",
-        "policy-hezheng-huangqi-2025",
-    }
-    assert set(policy_by_id) == insurance_ids | subsidy_ids | {"policy-fuling-yunnan-2025"}
-    for record_id in insurance_ids:
-        row = policy_by_id[record_id]
-        assert row.insurance_support is True
-        assert row.evidence_level == "eligibility_only"
-        assert row.subsidy_yuan_per_mu is None
-        assert row.budget_yuan is None
-        assert row.minimum_area_mu is None
-    for record_id in subsidy_ids:
-        row = policy_by_id[record_id]
-        assert row.subsidy_yuan_per_mu == Decimal("500")
-        assert row.minimum_area_mu == Decimal("50")
-        assert row.budget_yuan is None
-        assert row.insurance_support is None
-        assert row.effective_end == date(2025, 12, 31)
-    yunnan_policy = policy_by_id["policy-fuling-yunnan-2025"]
-    assert yunnan_policy.published_at == date(2025, 6, 10)
-    assert yunnan_policy.known_from == date(2025, 6, 10)
-    assert yunnan_policy.effective_start == date(2025, 6, 3)
-    assert yunnan_policy.effective_end is None
-    assert yunnan_policy.subsidy_yuan_per_mu is None
-    assert yunnan_policy.budget_yuan is None
-    assert yunnan_policy.minimum_area_mu is None
-    assert yunnan_policy.insurance_support is None
-
-    assert {
-        (row.record_id, row.metric, row.value) for row in supply
-    } == {
-        ("supply-minxian-danggui-20260603-arrival", "arrival", Decimal("82")),
-        ("supply-minxian-danggui-20260603-traded", "traded", Decimal("8.2")),
-        ("supply-minxian-huangqi-20260603-arrival", "arrival", Decimal("98")),
-        ("supply-minxian-huangqi-20260603-traded", "traded", Decimal("16.7")),
-        ("supply-minxian-dangshen-20260603-arrival", "arrival", Decimal("32")),
-        ("supply-minxian-dangshen-20260603-traded", "traded", Decimal("11.2")),
-    }
-    for row in supply:
-        assert row.signal_date == date(2026, 6, 3)
-        assert row.known_from == date(2026, 6, 4)
-        assert row.unit == "tonne"
-        assert row.source_level == "merchant_report"
+    actual_groups = (
+        ({row.record_id: row for row in production}, expected_production),
+        ({row.record_id: row for row in policies}, expected_policies),
+        ({row.record_id: row for row in supply}, expected_supply),
+    )
+    for actual_by_id, expected_by_id in actual_groups:
+        assert set(actual_by_id) == set(expected_by_id)
+        for record_id, expected in expected_by_id.items():
+            _assert_record_contract(actual_by_id[record_id], expected)
 
 
 def test_repository_source_register_declares_every_external_source_url() -> None:
@@ -354,16 +551,102 @@ def test_repository_source_register_declares_every_external_source_url() -> None
         *config.load_policy_events(EXTERNAL_CONFIG_DIR / "policy_events.csv"),
         *config.load_supply_signals(EXTERNAL_CONFIG_DIR / "supply_signals.csv"),
     ]
+    register = (ROOT / "docs" / "data" / "external-source-register.md").read_text(
+        encoding="utf-8"
+    )
+    expected_sources = {
+        "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html": {
+            "标题": "加强中药材种植加工质量管理保障地方特色经济稳定可持续发展",
+            "发布者": "中国农工民主党甘肃省委员会",
+            "URL": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html",
+            "页面公开日": "2013-02-21",
+            "提取字段": "党参优势产区渭源县、黄芪优势产区陇西县、当归优势产区岷县、甘草种植产区金塔县",
+            "可靠性": "Tier 2（省级民主党派机关网站的调研材料）",
+            "适用区域": "甘肃省",
+        },
+        "https://wjw.xinjiang.gov.cn/hfpc/zhgl8/202208/3dbfc887a0ca48abad4136e107474c14.shtml": {
+            "标题": "中草药从“一株苗”长成“一条链”",
+            "发布者": "新疆维吾尔自治区卫生健康委员会（转载《新疆日报》）",
+            "URL": "https://wjw.xinjiang.gov.cn/hfpc/zhgl8/202208/3dbfc887a0ca48abad4136e107474c14.shtml",
+            "页面公开日": "2022-08-23",
+            "提取字段": "哈巴河县甘草育苗基地、甘草产业链信息",
+            "可靠性": "Tier 2（自治区政府部门网站转载报道）",
+            "适用区域": "新疆维吾尔自治区阿勒泰地区",
+        },
+        "https://jhs.moa.gov.cn/cyfp/202404/t20240428_6454506.htm": {
+            "标题": "一株草，为全域乡村振兴“开良方”——安徽省金寨县打造“西山药库”中药大健康产业",
+            "发布者": "农业农村部发展规划司",
+            "URL": "https://jhs.moa.gov.cn/cyfp/202404/t20240428_6454506.htm",
+            "页面公开日": "2024-04-28",
+            "提取字段": "金寨县茯苓主产区身份、茯苓产业与品种信息",
+            "可靠性": "Tier 2（中央政府部门网站产业报道）",
+            "适用区域": "安徽省六安市金寨县",
+        },
+        "https://www.cxshb.gov.cn/info/1041/48292.htm": {
+            "标题": "发放茯苓优质菌种 科技助农加快乡村振兴",
+            "发布者": "双柏县人民政府",
+            "URL": "https://www.cxshb.gov.cn/info/1041/48292.htm",
+            "页面公开日": "2025-05-26",
+            "提取字段": "2024 年双柏县云茯苓种植面积 13.2 万亩、产销量（鲜品）2.86 万吨，以及双柏县主产区身份",
+            "可靠性": "Tier 2（县级政府网站产业报道）",
+            "适用区域": "云南省楚雄彝族自治州双柏县",
+        },
+        "https://nync.yn.gov.cn/uploadfile/s38/2023/0518/20230518045813145.pdf": {
+            "标题": "2020年度云南省中药材产业发展报告",
+            "发布者": "云南省农业农村厅",
+            "URL": "https://nync.yn.gov.cn/uploadfile/s38/2023/0518/20230518045813145.pdf",
+            "页面公开日": "2023-05-18",
+            "提取字段": "云南省 2020 年茯苓种植面积 64,472 亩、产量 35,290.6 吨",
+            "可靠性": "Tier 1（省级农业主管部门报告）",
+            "适用区域": "云南省",
+        },
+        "https://jrs.mof.gov.cn/jytafwgk_8316/2022jytafwgk/zxwytafwgk/202206/t20220628_3822385.htm": {
+            "标题": "财政部关于政协第十三届全国委员会第五次会议第01305号（财税金融类085号）提案答复的函",
+            "发布者": "财政部",
+            "URL": "https://jrs.mof.gov.cn/jytafwgk_8316/2022jytafwgk/zxwytafwgk/202206/t20220628_3822385.htm",
+            "页面公开日": "2022-06-28",
+            "提取字段": "当归、党参、黄芪的保险支持资格；未提取补贴金额、预算或最低面积",
+            "可靠性": "Tier 1（中央政府部门正式答复）",
+            "适用区域": "全国",
+        },
+        "https://www.hezheng.gov.cn/hzx/zfxxgk/fdzdgknr/zdmsxx/snbt/art/2025/art_22dd26daf3d14562a88739701e649c27.html": {
+            "标题": "和政县2025年农业产业奖补方案",
+            "发布者": "和政县人民政府办公室",
+            "URL": "https://www.hezheng.gov.cn/hzx/zfxxgk/fdzdgknr/zdmsxx/snbt/art/2025/art_22dd26daf3d14562a88739701e649c27.html",
+            "页面公开日": "2025-04-01",
+            "提取字段": "当归、党参、黄芪集中连片新种植 50 亩以上时每亩奖补 500 元；未提取预算或保险支持",
+            "可靠性": "Tier 1（县级政府正式奖补方案）",
+            "适用区域": "甘肃省临夏回族自治州和政县",
+        },
+        "https://lcj.yn.gov.cn/html/2025/jianyitianbanli_0610/74766.html": {
+            "标题": "关于云南省十四届人大三次会议第842号建议的答复",
+            "发布者": "云南省林业和草原局",
+            "URL": "https://lcj.yn.gov.cn/html/2025/jianyitianbanli_0610/74766.html",
+            "页面公开日": "2025-06-10",
+            "提取字段": "云茯苓产业支持方向；未提取补贴金额、预算、最低面积或保险支持",
+            "可靠性": "Tier 1（省级政府部门正式答复）",
+            "适用区域": "云南省，重点涉及双柏县云茯苓产业",
+        },
+        "https://m.zyctd.com/zixun/201/1111466.html": {
+            "标题": "2026年6月3日岷县当归城黄芪、当归、党参产销报价统计表",
+            "发布者": "中药材天地网（来源标注为产地商家）",
+            "URL": "https://m.zyctd.com/zixun/201/1111466.html",
+            "页面公开日": "2026-06-04",
+            "提取字段": "2026-06-03 当归到货 82 吨、成交 8.2 吨；黄芪到货 98 吨、成交 16.7 吨；党参到货 32 吨、成交 11.2 吨",
+            "可靠性": "Tier 3（商户报告，低于政府统计和正式文件）",
+            "适用区域": "甘肃省定西市岷县当归城市场，仅代表该市场当日信号",
+        },
+    }
+    registered_sources = _parse_source_register(register)
     source_urls = {row.source_url for row in records}
     source_urls.update(
         area.source_url for mapping in mappings.values() for area in mapping.areas
     )
-    register = (ROOT / "docs" / "data" / "external-source-register.md").read_text(
-        encoding="utf-8"
-    )
 
-    for source_url in source_urls:
-        assert source_url in register
+    assert set(registered_sources) == source_urls == set(expected_sources)
+    for source_url, expected in expected_sources.items():
+        block = registered_sources[source_url]
+        assert {field: block[field] for field in expected} == expected
 
 
 def test_pyproject_declares_supported_pandas_dependency() -> None:
