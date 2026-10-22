@@ -1,12 +1,17 @@
 """Collect configured NASA POWER areas into one auditable weather batch."""
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from herb_price_pipeline.storage import _validate_run_id, validate_data_root
+from herb_price_pipeline.storage import (
+    _project_relative_path,
+    _validate_run_id,
+    validate_data_root,
+)
 
 from .config import load_production_areas
 from .models import ProductionArea, WeatherRecord
@@ -29,6 +34,18 @@ WEATHER_VALUE_FIELDS = (
     "wind_speed_m_s",
     "solar_radiation_kwh_m2_day",
 )
+
+# These deliberately broad physical/sanity bounds flag only clearly unusable
+# daily values while preserving plausible extremes for all configured regions.
+WEATHER_VALUE_BOUNDS = {
+    "temperature_mean_c": (-100.0, 70.0),
+    "temperature_max_c": (-100.0, 70.0),
+    "temperature_min_c": (-100.0, 70.0),
+    "precipitation_mm": (0.0, 500.0),
+    "relative_humidity_pct": (0.0, 100.0),
+    "wind_speed_m_s": (0.0, 100.0),
+    "solar_radiation_kwh_m2_day": (0.0, 15.0),
+}
 
 
 @dataclass(frozen=True)
@@ -77,19 +94,128 @@ def _default_run_id(data_root: Path) -> str:
         return run_id
 
 
-def _missing_quality(
+def _longest_gap_days(observed_dates: set[date], start_date: date, end_date: date) -> int:
+    longest = 0
+    current = 0
+    cursor = start_date
+    while cursor <= end_date:
+        if cursor in observed_dates:
+            current = 0
+        else:
+            current += 1
+            longest = max(longest, current)
+        cursor += timedelta(days=1)
+    return longest
+
+
+def _area_quality(
     records: tuple[WeatherRecord, ...],
     start_date: date,
     end_date: date,
-) -> tuple[int, dict[str, int]]:
+) -> dict[str, Any]:
     expected_days = (end_date - start_date).days + 1
-    observed_days = {record.weather_date for record in records}
-    missing_days = expected_days - len(observed_days)
+    all_dates = [record.weather_date for record in records]
+    date_counts = Counter(all_dates)
+    observed_dates = set(all_dates)
+    in_range_dates = {
+        weather_date
+        for weather_date in observed_dates
+        if start_date <= weather_date <= end_date
+    }
+    missing_days = expected_days - len(in_range_dates)
     missing_by_field = {
         field: sum(getattr(record, field) is None for record in records)
         for field in WEATHER_VALUE_FIELDS
     }
-    return missing_days, missing_by_field
+    out_of_range_by_field = {
+        field: sum(
+            value is not None and not (lower <= value <= upper)
+            for record in records
+            for value in (getattr(record, field),)
+        )
+        for field, (lower, upper) in WEATHER_VALUE_BOUNDS.items()
+    }
+    return {
+        "requested_start": start_date.isoformat(),
+        "requested_end": end_date.isoformat(),
+        "observed_start": min(observed_dates).isoformat() if observed_dates else None,
+        "observed_end": max(observed_dates).isoformat() if observed_dates else None,
+        "expected_days": expected_days,
+        "observed_days": len(observed_dates),
+        "duplicate_date_count": sum(count - 1 for count in date_counts.values()),
+        "out_of_range_date_count": sum(
+            not start_date <= weather_date <= end_date for weather_date in all_dates
+        ),
+        "missing_days": missing_days,
+        "longest_gap_days": _longest_gap_days(in_range_dates, start_date, end_date),
+        "missing_by_field": missing_by_field,
+        "out_of_range_by_field": out_of_range_by_field,
+        "out_of_range_total": sum(out_of_range_by_field.values()),
+    }
+
+
+def _evidence_fields(raw_path: Path | None, raw_sha256: str | None) -> dict[str, Any]:
+    return {
+        "raw_saved": raw_path is not None,
+        "raw_path": _project_relative_path(raw_path) if raw_path is not None else None,
+        "raw_sha256": raw_sha256,
+    }
+
+
+def _failed_entry(
+    area_id: str,
+    stage: str,
+    error: str,
+    quality: dict[str, Any],
+    raw_path: Path | None,
+    raw_sha256: str | None,
+    **extra: Any,
+) -> dict[str, Any]:
+    return {
+        "area_id": area_id,
+        "status": "failed",
+        "failure_stage": stage,
+        "error": error,
+        "row_count": quality["observed_days"] + quality["duplicate_date_count"],
+        **quality,
+        **_evidence_fields(raw_path, raw_sha256),
+        **extra,
+    }
+
+
+def _aggregate_quality(
+    area_entries: list[dict[str, Any]], start_date: date, end_date: date
+) -> dict[str, Any]:
+    observed_starts = [entry["observed_start"] for entry in area_entries if entry["observed_start"]]
+    observed_ends = [entry["observed_end"] for entry in area_entries if entry["observed_end"]]
+    return {
+        "requested_start": start_date.isoformat(),
+        "requested_end": end_date.isoformat(),
+        "observed_start": min(observed_starts) if observed_starts else None,
+        "observed_end": max(observed_ends) if observed_ends else None,
+        "expected_days": sum(entry["expected_days"] for entry in area_entries),
+        "observed_days": sum(entry["observed_days"] for entry in area_entries),
+        "duplicate_date_count": sum(entry["duplicate_date_count"] for entry in area_entries),
+        "out_of_range_date_count": sum(
+            entry["out_of_range_date_count"] for entry in area_entries
+        ),
+        "missing_days": sum(entry["missing_days"] for entry in area_entries),
+        "longest_gap_days": max(
+            (entry["longest_gap_days"] for entry in area_entries), default=0
+        ),
+        "missing_by_field": {
+            field: sum(entry["missing_by_field"][field] for entry in area_entries)
+            for field in WEATHER_VALUE_FIELDS
+        },
+        "out_of_range_by_field": {
+            field: sum(entry["out_of_range_by_field"][field] for entry in area_entries)
+            for field in WEATHER_VALUE_FIELDS
+        },
+        "out_of_range_total": sum(entry["out_of_range_total"] for entry in area_entries),
+        "raw_saved": {entry["area_id"]: entry["raw_saved"] for entry in area_entries},
+        "raw_path": {entry["area_id"]: entry["raw_path"] for entry in area_entries},
+        "raw_sha256": {entry["area_id"]: entry["raw_sha256"] for entry in area_entries},
+    }
 
 
 def run_weather_collection(
@@ -123,51 +249,112 @@ def run_weather_collection(
 
     csv_rows: list[dict[str, Any]] = []
     area_entries: list[dict[str, Any]] = []
-    total_missing_days = 0
-    total_missing_by_field = {field: 0 for field in WEATHER_VALUE_FIELDS}
-
     for area_id in sorted(areas):
         area = areas[area_id]
-        raw_saved = False
+        empty_quality = _area_quality((), start_date, end_date)
+        raw_path: Path | None = None
+        raw_sha256: str | None = None
         try:
             fetched = client.fetch(area, start_date, end_date)
+        except WeatherFetchError as exc:
+            source_error = _safe_error(exc)
+            evidence_error: str | None = None
+            if exc.raw_bytes is not None:
+                if not isinstance(exc.raw_bytes, bytes):
+                    raise TypeError("WeatherFetchError.raw_bytes must be bytes or None")
+                try:
+                    raw_path, raw_sha256 = save_weather_raw(
+                        data_root, run_id, area.area_id, exc.raw_bytes
+                    )
+                except OSError:
+                    evidence_error = "raw persistence failed"
+            extras: dict[str, Any] = {"source_error": source_error}
+            if evidence_error is not None:
+                extras["evidence_error"] = evidence_error
+            area_entries.append(
+                _failed_entry(
+                    area.area_id,
+                    "fetch",
+                    source_error,
+                    empty_quality,
+                    raw_path,
+                    raw_sha256,
+                    **extras,
+                )
+            )
+            continue
+
+        try:
             raw_path, raw_sha256 = save_weather_raw(
                 data_root, run_id, area.area_id, fetched.raw_bytes
             )
-            raw_saved = True
+        except OSError:
+            area_entries.append(
+                _failed_entry(
+                    area.area_id,
+                    "save_raw",
+                    "OSError: raw persistence failed",
+                    empty_quality,
+                    None,
+                    None,
+                    evidence_error="raw persistence failed",
+                )
+            )
+            continue
+
+        try:
             records = parse_daily_weather(fetched.payload, area.area_id, start_date, end_date)
-            missing_days, missing_by_field = _missing_quality(records, start_date, end_date)
-            total_missing_days += missing_days
-            for field, count in missing_by_field.items():
-                total_missing_by_field[field] += count
-            csv_rows.extend(
-                {
-                    "record": record,
-                    "fetched_at": fetched.fetched_at,
-                    "raw_path": raw_path,
-                    "raw_sha256": raw_sha256,
-                }
-                for record in records
-            )
+        except WeatherParseError as exc:
             area_entries.append(
-                {
-                    "area_id": area.area_id,
-                    "status": "success",
-                    "row_count": len(records),
-                    "missing_days": missing_days,
-                    "missing_by_field": missing_by_field,
-                }
+                _failed_entry(
+                    area.area_id,
+                    "parse",
+                    _safe_error(exc),
+                    empty_quality,
+                    raw_path,
+                    raw_sha256,
+                )
             )
-        except Exception as exc:
-            raw_bytes = getattr(exc, "raw_bytes", None)
-            if not raw_saved and isinstance(raw_bytes, bytes):
-                try:
-                    save_weather_raw(data_root, run_id, area.area_id, raw_bytes)
-                except Exception as save_exc:
-                    exc = save_exc
+            continue
+
+        quality = _area_quality(records, start_date, end_date)
+        quality_failed = (
+            quality["duplicate_date_count"] > 0
+            or quality["out_of_range_date_count"] > 0
+            or quality["out_of_range_total"] > 0
+        )
+        if quality_failed:
             area_entries.append(
-                {"area_id": area.area_id, "status": "failed", "error": _safe_error(exc)}
+                _failed_entry(
+                    area.area_id,
+                    "quality",
+                    "WeatherQualityError: quality validation failed",
+                    quality,
+                    raw_path,
+                    raw_sha256,
+                )
             )
+            continue
+
+        csv_rows.extend(
+            {
+                "record": record,
+                "fetched_at": fetched.fetched_at,
+                "raw_path": raw_path,
+                "raw_sha256": raw_sha256,
+            }
+            for record in records
+        )
+        area_entries.append(
+            {
+                "area_id": area.area_id,
+                "status": "success",
+                "failure_stage": None,
+                "row_count": len(records),
+                **quality,
+                **_evidence_fields(raw_path, raw_sha256),
+            }
+        )
 
     csv_rows.sort(key=lambda item: (item["record"].area_id, item["record"].weather_date))
     successful_areas = sum(entry["status"] == "success" for entry in area_entries)
@@ -187,8 +374,7 @@ def run_weather_collection(
         "requested_areas": len(areas),
         "successful_areas": successful_areas,
         "failed_areas": failed_areas,
-        "missing_days": total_missing_days,
-        "missing_by_field": total_missing_by_field,
+        **_aggregate_quality(area_entries, start_date, end_date),
         "unresolved": unresolved,
         "areas": area_entries,
     }

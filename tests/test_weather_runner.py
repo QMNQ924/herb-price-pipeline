@@ -1,14 +1,17 @@
 import csv
+import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
+from threading import Barrier, Lock
 from typing import Any
 
 import pytest
 
 from herb_price_pipeline import storage as base_storage
 from herb_price_pipeline.external import runner
-from herb_price_pipeline.external.models import AreaMapping, ProductionArea
+from herb_price_pipeline.external.models import AreaMapping, ProductionArea, WeatherRecord
 from herb_price_pipeline.external.runner import run_weather_collection
 from herb_price_pipeline.external.weather_client import WeatherFetchError, WeatherFetchResult
 
@@ -81,7 +84,7 @@ class FakeClient:
 
 
 class FailingClient:
-    def __init__(self, raw_bytes: bytes, message: str) -> None:
+    def __init__(self, raw_bytes: bytes | None, message: str) -> None:
         self.raw_bytes = raw_bytes
         self.message = message
 
@@ -92,7 +95,7 @@ class FailingClient:
 def _run(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    client: FakeClient,
+    client: object,
 ):
     monkeypatch.setattr(runner, "load_production_areas", lambda _: _mappings())
     monkeypatch.setattr(base_storage, "PROJECT_ROOT", tmp_path)
@@ -124,6 +127,15 @@ def test_runner_deduplicates_resolved_areas_skips_unresolved_and_reports_quality
     assert result.report["successful_areas"] == 1
     assert result.report["failed_areas"] == 0
     assert result.report["missing_days"] == 1
+    assert result.report["requested_start"] == "2026-01-01"
+    assert result.report["requested_end"] == "2026-01-04"
+    assert result.report["observed_start"] == "2026-01-01"
+    assert result.report["observed_end"] == "2026-01-03"
+    assert result.report["expected_days"] == 4
+    assert result.report["observed_days"] == 3
+    assert result.report["duplicate_date_count"] == 0
+    assert result.report["longest_gap_days"] == 1
+    assert result.report["out_of_range_total"] == 0
     assert result.report["missing_by_field"] == {
         "temperature_mean_c": 0,
         "temperature_max_c": 0,
@@ -133,9 +145,26 @@ def test_runner_deduplicates_resolved_areas_skips_unresolved_and_reports_quality
         "wind_speed_m_s": 0,
         "solar_radiation_kwh_m2_day": 0,
     }
+    assert result.report["out_of_range_by_field"] == {
+        field: 0 for field in result.report["missing_by_field"]
+    }
     assert result.report["unresolved"] == [
         {"herb": "白术", "origin": "安徽", "reason": "没有可靠县级证据"}
     ]
+    area_report = result.report["areas"][0]
+    assert area_report["requested_start"] == "2026-01-01"
+    assert area_report["requested_end"] == "2026-01-04"
+    assert area_report["observed_start"] == "2026-01-01"
+    assert area_report["observed_end"] == "2026-01-03"
+    assert area_report["expected_days"] == 4
+    assert area_report["observed_days"] == 3
+    assert area_report["duplicate_date_count"] == 0
+    assert area_report["missing_days"] == 1
+    assert area_report["longest_gap_days"] == 1
+    assert area_report["out_of_range_total"] == 0
+    assert area_report["raw_saved"] is True
+    assert area_report["raw_path"].endswith(f"/{RUN_ID}/shared-area.json")
+    assert area_report["raw_sha256"] == hashlib.sha256(client.raw_bytes).hexdigest()
     with result.csv_path.open(encoding="utf-8-sig", newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert [(row["area_id"], row["weather_date"]) for row in rows] == [
@@ -163,13 +192,14 @@ def test_runner_persists_raw_before_parser_failure_and_sanitizes_report(
     report_text = result.report_path.read_text(encoding="utf-8")
     assert secret not in report_text
     assert '"secret"' not in report_text
-    assert result.report["areas"] == [
-        {
-            "area_id": "shared-area",
-            "status": "failed",
-            "error": "WeatherParseError: weather payload validation failed",
-        }
-    ]
+    area_report = result.report["areas"][0]
+    assert area_report["area_id"] == "shared-area"
+    assert area_report["status"] == "failed"
+    assert area_report["failure_stage"] == "parse"
+    assert area_report["error"] == "WeatherParseError: weather payload validation failed"
+    assert area_report["raw_saved"] is True
+    assert area_report["raw_path"].endswith(f"/{RUN_ID}/shared-area.json")
+    assert area_report["raw_sha256"] == hashlib.sha256(raw).hexdigest()
     with result.csv_path.open(encoding="utf-8-sig", newline="") as stream:
         assert list(csv.DictReader(stream)) == []
 
@@ -196,7 +226,238 @@ def test_runner_does_not_leak_url_from_fetch_error_and_keeps_error_raw(
     result = _run(tmp_path, monkeypatch, client)
 
     assert result.exit_code == 1
-    assert result.report["areas"][0]["error"] == "WeatherFetchError: details omitted"
+    area_report = result.report["areas"][0]
+    assert area_report["error"] == "WeatherFetchError: details omitted"
+    assert area_report["failure_stage"] == "fetch"
+    assert area_report["raw_saved"] is True
+    assert area_report["raw_path"].endswith(f"/{RUN_ID}/shared-area.json")
+    assert area_report["raw_sha256"] == hashlib.sha256(raw).hexdigest()
     assert secret_url not in result.report_path.read_text(encoding="utf-8")
     raw_path = tmp_path / "raw" / "weather" / "2026-10-16" / RUN_ID / "shared-area.json"
     assert raw_path.read_bytes() == raw
+
+
+@pytest.mark.parametrize(
+    ("parameter", "value", "field"),
+    [
+        ("RH2M", 1000.0, "relative_humidity_pct"),
+        ("PRECTOTCORR", -1.0, "precipitation_mm"),
+        ("WS2M", -1.0, "wind_speed_m_s"),
+        ("ALLSKY_SFC_SW_DWN", -1.0, "solar_radiation_kwh_m2_day"),
+        ("T2M", 200.0, "temperature_mean_c"),
+    ],
+)
+def test_runner_rejects_out_of_range_weather_without_writing_area_rows(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    parameter: str,
+    value: float,
+    field: str,
+) -> None:
+    payload = _payload()
+    payload["properties"]["parameter"][parameter]["20260102"] = value
+
+    result = _run(tmp_path, monkeypatch, FakeClient(payload))
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 1
+    assert area_report["status"] == "failed"
+    assert area_report["failure_stage"] == "quality"
+    assert area_report["out_of_range_by_field"][field] == 1
+    assert area_report["out_of_range_total"] == 1
+    assert result.report["out_of_range_total"] == 1
+    assert area_report["raw_saved"] is True
+    with result.csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        assert list(csv.DictReader(stream)) == []
+
+
+def _record(weather_date: date) -> WeatherRecord:
+    return WeatherRecord(
+        area_id="shared-area",
+        weather_date=weather_date,
+        temperature_mean_c=1.0,
+        temperature_max_c=2.0,
+        temperature_min_c=0.0,
+        precipitation_mm=0.5,
+        relative_humidity_pct=60.0,
+        wind_speed_m_s=2.0,
+        solar_radiation_kwh_m2_day=3.0,
+    )
+
+
+def test_runner_rejects_duplicate_dates_instead_of_hiding_them_with_a_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        runner,
+        "parse_daily_weather",
+        lambda *args: (_record(date(2026, 1, 2)), _record(date(2026, 1, 2))),
+    )
+
+    result = _run(tmp_path, monkeypatch, FakeClient(_payload()))
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 1
+    assert area_report["failure_stage"] == "quality"
+    assert area_report["duplicate_date_count"] == 1
+    assert area_report["observed_days"] == 1
+
+
+def test_runner_rejects_records_outside_the_requested_date_range(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        runner,
+        "parse_daily_weather",
+        lambda *args: (_record(date(2025, 12, 31)), _record(date(2026, 1, 2))),
+    )
+
+    result = _run(tmp_path, monkeypatch, FakeClient(_payload()))
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 1
+    assert area_report["failure_stage"] == "quality"
+    assert area_report["out_of_range_date_count"] == 1
+    assert area_report["observed_start"] == "2025-12-31"
+
+
+def test_runner_empty_success_records_report_the_entire_requested_gap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner, "parse_daily_weather", lambda *args: ())
+
+    result = _run(tmp_path, monkeypatch, FakeClient(_payload()))
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 0
+    assert area_report["observed_start"] is None
+    assert area_report["observed_end"] is None
+    assert area_report["expected_days"] == 4
+    assert area_report["observed_days"] == 0
+    assert area_report["missing_days"] == 4
+    assert area_report["longest_gap_days"] == 4
+
+
+class BuggyClient:
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def fetch(self, area: ProductionArea, start_date: date, end_date: date) -> WeatherFetchResult:
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        AttributeError("programming defect"),
+        TypeError("programming defect"),
+        AssertionError("programming defect"),
+    ],
+)
+def test_runner_does_not_downgrade_programming_errors_to_area_failures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    with pytest.raises(type(error), match="programming defect"):
+        _run(tmp_path, monkeypatch, BuggyClient(error))
+
+
+def test_fetch_failure_keeps_source_error_when_raw_evidence_persistence_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_error = "network request failed after four attempts"
+    client = FailingClient(b'{"partial":true}', source_error)
+
+    def fail_save(*args, **kwargs):
+        raise OSError("D:/secret/path unavailable")
+
+    monkeypatch.setattr(runner, "save_weather_raw", fail_save)
+    result = _run(tmp_path, monkeypatch, client)
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 1
+    assert area_report["failure_stage"] == "fetch"
+    assert area_report["source_error"] == f"WeatherFetchError: {source_error}"
+    assert area_report["evidence_error"] == "raw persistence failed"
+    assert area_report["raw_saved"] is False
+    assert area_report["raw_path"] is None
+    assert area_report["raw_sha256"] is None
+    assert "secret" not in result.report_path.read_text(encoding="utf-8")
+
+
+def test_fetch_failure_without_raw_records_null_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = FailingClient(None, "network request failed after four attempts")
+
+    result = _run(tmp_path, monkeypatch, client)
+
+    area_report = result.report["areas"][0]
+    assert area_report["failure_stage"] == "fetch"
+    assert area_report["raw_saved"] is False
+    assert area_report["raw_path"] is None
+    assert area_report["raw_sha256"] is None
+
+
+def test_initial_raw_persistence_oserror_has_stable_save_stage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        runner,
+        "save_weather_raw",
+        lambda *args, **kwargs: (_ for _ in ()).throw(OSError("D:/secret/path")),
+    )
+
+    result = _run(tmp_path, monkeypatch, FakeClient(_payload()))
+
+    area_report = result.report["areas"][0]
+    assert area_report["failure_stage"] == "save_raw"
+    assert area_report["error"] == "OSError: raw persistence failed"
+    assert area_report["evidence_error"] == "raw persistence failed"
+    assert "secret" not in result.report_path.read_text(encoding="utf-8")
+
+
+def test_concurrent_same_run_id_allows_one_fetch_and_never_overwrites_raw(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class CountingClient(FakeClient):
+        def __init__(self) -> None:
+            super().__init__(_payload(), b'{"stable":true}')
+            self.lock = Lock()
+
+        def fetch(self, area, start_date, end_date):
+            with self.lock:
+                return super().fetch(area, start_date, end_date)
+
+    monkeypatch.setattr(runner, "load_production_areas", lambda _: _mappings())
+    monkeypatch.setattr(base_storage, "PROJECT_ROOT", tmp_path)
+    barrier = Barrier(2)
+    client = CountingClient()
+
+    def worker():
+        barrier.wait()
+        return run_weather_collection(
+            tmp_path / "areas.json",
+            tmp_path,
+            date(2026, 1, 1),
+            date(2026, 1, 4),
+            client,
+            RUN_ID,
+        )
+
+    results: list[object] = []
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [executor.submit(worker) for _ in range(2)]
+        for future in futures:
+            try:
+                results.append(future.result())
+            except FileExistsError as exc:
+                results.append(exc)
+
+    assert sum(not isinstance(result, Exception) for result in results) == 1
+    assert sum(isinstance(result, FileExistsError) for result in results) == 1
+    assert client.calls == ["shared-area"]
+    raw_path = tmp_path / "raw" / "weather" / "2026-10-16" / RUN_ID / "shared-area.json"
+    assert raw_path.read_bytes() == client.raw_bytes
+    assert hashlib.sha256(raw_path.read_bytes()).hexdigest() == hashlib.sha256(
+        client.raw_bytes
+    ).hexdigest()

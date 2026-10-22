@@ -4,8 +4,9 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
-from datetime import datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,7 @@ WEATHER_FIELDS = [
 ]
 
 _AREA_ID_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*\Z")
+_SHA256_PATTERN = re.compile(r"[0-9a-f]{64}\Z")
 _WINDOWS_RESERVED_NAMES = {"con", "prn", "aux", "nul"} | {
     f"{prefix}{number}" for prefix in ("com", "lpt") for number in range(1, 10)
 }
@@ -116,14 +118,39 @@ def write_weather_csv(
         record = item["record"]
         if not isinstance(record, WeatherRecord):
             raise TypeError("weather row record must be a WeatherRecord")
+        _validate_area_id(record.area_id)
+        if type(record.weather_date) is not date:
+            raise ValueError("weather_date must be a date")
+        for field in WEATHER_FIELDS[2:9]:
+            value = getattr(record, field)
+            if value is None:
+                continue
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"{field} must be null or a finite number")
+            try:
+                finite = math.isfinite(float(value))
+            except (OverflowError, ValueError):
+                finite = False
+            if not finite:
+                raise ValueError(f"{field} must be null or a finite number")
+        fetched_at = item["fetched_at"]
+        if (
+            not isinstance(fetched_at, datetime)
+            or fetched_at.tzinfo is None
+            or fetched_at.utcoffset() is None
+        ):
+            raise ValueError("fetched_at must be a timezone-aware datetime")
+        raw_sha256 = item["raw_sha256"]
+        if not isinstance(raw_sha256, str) or not _SHA256_PATTERN.fullmatch(raw_sha256):
+            raise ValueError("raw_sha256 must be 64 lowercase hexadecimal characters")
         row = {
             field: getattr(record, field)
             for field in WEATHER_FIELDS[:9]
         }
         row["weather_date"] = record.weather_date.isoformat()
-        row["fetched_at"] = item["fetched_at"].isoformat()
+        row["fetched_at"] = fetched_at.astimezone(timezone.utc).isoformat()
         row["raw_path"] = _project_relative_path(item["raw_path"])
-        row["raw_sha256"] = item["raw_sha256"]
+        row["raw_sha256"] = raw_sha256
         writer.writerow(row)
     _atomic_write(path, text.getvalue().encode("utf-8-sig"))
     return path

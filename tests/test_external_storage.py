@@ -1,7 +1,8 @@
 import csv
 import hashlib
 import json
-from datetime import date, datetime, timezone
+from dataclasses import replace
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -141,3 +142,66 @@ def test_weather_run_reservation_is_unique_and_detects_existing_artifacts(tmp_pa
     (tmp_path / "reports" / other_run).mkdir(parents=True)
     with pytest.raises(FileExistsError, match="artifacts"):
         reserve_weather_run(tmp_path, other_run)
+
+
+def test_write_weather_csv_normalizes_aware_fetched_at_to_utc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(base_storage, "PROJECT_ROOT", tmp_path)
+    item = _weather_row(tmp_path / "raw.json")
+    item["fetched_at"] = datetime(
+        2026, 10, 16, 12, 5, tzinfo=timezone(timedelta(hours=8))
+    )
+
+    path = write_weather_csv(tmp_path, RUN_ID, [item])
+
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        assert next(csv.DictReader(stream))["fetched_at"] == "2026-10-16T04:05:00+00:00"
+
+
+def test_write_weather_csv_rejects_naive_fetched_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(base_storage, "PROJECT_ROOT", tmp_path)
+    item = _weather_row(tmp_path / "raw.json")
+    item["fetched_at"] = datetime(2026, 10, 16, 4, 5)
+
+    with pytest.raises(ValueError, match="timezone-aware"):
+        write_weather_csv(tmp_path, RUN_ID, [item])
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("temperature_mean_c", True),
+        ("temperature_max_c", "4.0"),
+        ("temperature_min_c", float("nan")),
+        ("precipitation_mm", float("inf")),
+    ],
+)
+def test_write_weather_csv_rejects_nonfinite_non_numeric_or_boolean_weather_values(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    field: str,
+    value: object,
+) -> None:
+    monkeypatch.setattr(base_storage, "PROJECT_ROOT", tmp_path)
+    item = _weather_row(tmp_path / "raw.json")
+    item["record"] = replace(item["record"], **{field: value})
+
+    with pytest.raises(ValueError, match=f"{field}.*finite number"):
+        write_weather_csv(tmp_path, RUN_ID, [item])
+
+
+@pytest.mark.parametrize("digest", ["a" * 63, "A" * 64, "g" * 64, ""])
+def test_write_weather_csv_rejects_invalid_raw_sha256(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    digest: str,
+) -> None:
+    monkeypatch.setattr(base_storage, "PROJECT_ROOT", tmp_path)
+    item = _weather_row(tmp_path / "raw.json")
+    item["raw_sha256"] = digest
+
+    with pytest.raises(ValueError, match="raw_sha256"):
+        write_weather_csv(tmp_path, RUN_ID, [item])
