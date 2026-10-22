@@ -4,7 +4,8 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx
@@ -44,6 +45,19 @@ class WeatherFetchError(RuntimeError):
 
 class WeatherRateLimitExceeded(WeatherFetchError):
     """NASA POWER rate limiting exhausted the bounded retry budget."""
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _reject_nonstandard_json_constant(value: str) -> None:
+    raise ValueError("nonstandard JSON constant")
 
 
 class NasaPowerClient:
@@ -87,19 +101,28 @@ class NasaPowerClient:
         if start_date > end_date:
             raise ValueError("start_date must not be after end_date")
 
-    @staticmethod
-    def _rate_limit_delay(value: str | None, fallback: float) -> float:
+    def _rate_limit_delay(self, value: str | None, fallback: float) -> float:
         if value is None:
             return fallback
         value = value.strip()
-        if not value.isascii() or not value.isdecimal():
-            return fallback
+        if value.isascii() and value.isdecimal():
+            try:
+                return min(float(int(value)), MAX_RETRY_AFTER_SECONDS)
+            except (ValueError, OverflowError):
+                return fallback
         try:
-            return min(float(int(value)), MAX_RETRY_AFTER_SECONDS)
-        except (ValueError, OverflowError):
+            retry_at = parsedate_to_datetime(value)
+            if retry_at.tzinfo is None or retry_at.utcoffset() != timedelta(0):
+                return fallback
+            delay = max(
+                0.0,
+                (retry_at.astimezone(timezone.utc) - self._utc_now()).total_seconds(),
+            )
+        except (ValueError, TypeError, OverflowError, IndexError):
             return fallback
+        return min(delay, MAX_RETRY_AFTER_SECONDS)
 
-    def _fetched_at(self) -> datetime:
+    def _utc_now(self) -> datetime:
         value = self._clock()
         if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
             raise WeatherFetchError("clock must return a timezone-aware datetime")
@@ -128,13 +151,24 @@ class NasaPowerClient:
             request_url = str(request.url)
             try:
                 response = self._client.send(request, auth=None, follow_redirects=False)
+            except httpx.DecodingError:
+                if attempt == 3:
+                    raise WeatherFetchError("response decoding failed after four attempts") from None
+                self._sleeper(_RETRY_DELAYS[attempt])
+                continue
             except httpx.TransportError:
                 if attempt == 3:
                     raise WeatherFetchError("network request failed after four attempts") from None
                 self._sleeper(_RETRY_DELAYS[attempt])
                 continue
 
-            raw = response.content
+            try:
+                raw = response.content
+            except httpx.DecodingError:
+                if attempt == 3:
+                    raise WeatherFetchError("response decoding failed after four attempts") from None
+                self._sleeper(_RETRY_DELAYS[attempt])
+                continue
             status = response.status_code
             if status == 429:
                 if attempt == 3:
@@ -154,7 +188,11 @@ class NasaPowerClient:
                 raise WeatherFetchError(f"unexpected HTTP {status}", raw)
 
             try:
-                payload = json.loads(raw)
+                payload = json.loads(
+                    raw,
+                    object_pairs_hook=_reject_duplicate_json_keys,
+                    parse_constant=_reject_nonstandard_json_constant,
+                )
             except (ValueError, UnicodeError):
                 raise WeatherFetchError("invalid JSON response", raw) from None
             if not isinstance(payload, dict):
@@ -162,7 +200,7 @@ class NasaPowerClient:
             return WeatherFetchResult(
                 raw_bytes=raw,
                 payload=payload,
-                fetched_at=self._fetched_at(),
+                fetched_at=self._utc_now(),
                 request_url=request_url,
             )
 
