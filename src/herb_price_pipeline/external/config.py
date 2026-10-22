@@ -177,10 +177,19 @@ def _parse_area(item: Any, context: str) -> ProductionArea:
     )
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ExternalConfigError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def load_production_areas(path: Path) -> dict[tuple[str, str], AreaMapping]:
     try:
         with path.open(encoding="utf-8") as config_file:
-            document = json.load(config_file)
+            document = json.load(config_file, object_pairs_hook=_reject_duplicate_json_keys)
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ExternalConfigError(f"could not load production area configuration: {exc}") from exc
 
@@ -191,6 +200,7 @@ def load_production_areas(path: Path) -> dict[tuple[str, str], AreaMapping]:
         raise ExternalConfigError("mappings must be a list")
 
     result: dict[tuple[str, str], AreaMapping] = {}
+    area_definitions: dict[str, ProductionArea] = {}
     for index, item in enumerate(entries):
         context = f"mappings[{index}]"
         if not isinstance(item, dict):
@@ -215,10 +225,23 @@ def load_production_areas(path: Path) -> dict[tuple[str, str], AreaMapping]:
             raise ExternalConfigError(f"{context} resolved mapping must contain areas")
         if status == "unresolved" and raw_areas:
             raise ExternalConfigError(f"{context} unresolved mapping must not contain areas")
-        areas = tuple(_parse_area(area, f"{context}.areas[{area_index}]") for area_index, area in enumerate(raw_areas))
-        area_ids = [area.area_id for area in areas]
+        parsed_areas = tuple(
+            _parse_area(area, f"{context}.areas[{area_index}]")
+            for area_index, area in enumerate(raw_areas)
+        )
+        area_ids = [area.area_id for area in parsed_areas]
         if len(area_ids) != len(set(area_ids)):
             raise ExternalConfigError(f"{context} contains duplicate area_id")
+        canonical_areas: list[ProductionArea] = []
+        for area in parsed_areas:
+            existing = area_definitions.get(area.area_id)
+            if existing is not None and existing != area:
+                raise ExternalConfigError(f"conflicting definition for area_id: {area.area_id}")
+            if existing is None:
+                area_definitions[area.area_id] = area
+                existing = area
+            canonical_areas.append(existing)
+        areas = tuple(canonical_areas)
         if status == "resolved" and abs(math.fsum(area.weight for area in areas) - 1.0) > 1e-9:
             raise ExternalConfigError(f"{context} resolved area weights must sum to 1")
         result[key] = AreaMapping(herb=herb, origin=origin, status=status, reason=reason, areas=areas)
@@ -313,6 +336,8 @@ def _parse_production_statistic(row: dict[str, str], context: str) -> Production
     period_start = _csv_date(row, "period_start", context)
     period_end = _csv_date(row, "period_end", context)
     assert value is not None and period_start is not None and period_end is not None
+    if period_start > period_end:
+        raise ExternalConfigError(f"{context}.period_start must not be after period_end")
     source_url = _validate_https(row["source_url"], f"{context}.source_url")
     return ProductionStatistic(
         record_id=_csv_text(row, "record_id", context),
@@ -340,6 +365,9 @@ def _parse_policy_event(row: dict[str, str], context: str) -> PolicyEvent:
     published_at, known_from = _published_dates(row, context)
     effective_start = _csv_date(row, "effective_start", context)
     assert effective_start is not None
+    effective_end = _csv_date(row, "effective_end", context, optional=True)
+    if effective_end is not None and effective_start > effective_end:
+        raise ExternalConfigError(f"{context}.effective_start must not be after effective_end")
     source_url = _validate_https(row["source_url"], f"{context}.source_url")
     return PolicyEvent(
         record_id=_csv_text(row, "record_id", context),
@@ -350,7 +378,7 @@ def _parse_policy_event(row: dict[str, str], context: str) -> PolicyEvent:
         published_at=published_at,
         known_from=known_from,
         effective_start=effective_start,
-        effective_end=_csv_date(row, "effective_end", context, optional=True),
+        effective_end=effective_end,
         subsidy_yuan_per_mu=_csv_decimal(row, "subsidy_yuan_per_mu", context, optional=True),
         budget_yuan=_csv_decimal(row, "budget_yuan", context, optional=True),
         minimum_area_mu=_csv_decimal(row, "minimum_area_mu", context, optional=True),

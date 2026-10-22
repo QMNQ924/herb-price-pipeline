@@ -1,4 +1,5 @@
 import csv
+import copy
 import importlib
 import json
 from dataclasses import FrozenInstanceError, fields
@@ -72,6 +73,12 @@ def _external_models():
 def _write_json(tmp_path: Path, mappings: list[dict]) -> Path:
     path = tmp_path / "production_areas.json"
     path.write_text(json.dumps({"mappings": mappings}, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def _write_raw_json(tmp_path: Path, document: str) -> Path:
+    path = tmp_path / "production_areas.json"
+    path.write_text(document, encoding="utf-8")
     return path
 
 
@@ -282,6 +289,42 @@ def test_load_production_areas_rejects_duplicate_area_id_within_mapping(tmp_path
         config.load_production_areas(_write_json(tmp_path, [mapping]))
 
 
+def test_load_production_areas_shares_identical_area_definition_across_mappings(
+    tmp_path: Path,
+) -> None:
+    config = _external_config()
+    first = _resolved_mapping()
+    second = {
+        "herb": "当归",
+        "origin": "甘肃",
+        "status": "resolved",
+        "reason": None,
+        "areas": [copy.deepcopy(first["areas"][0])],
+    }
+
+    loaded = config.load_production_areas(_write_json(tmp_path, [first, second]))
+
+    assert loaded[("党参", "甘肃")].areas[0] is loaded[("当归", "甘肃")].areas[0]
+
+
+def test_load_production_areas_rejects_conflicting_area_definition_across_mappings(
+    tmp_path: Path,
+) -> None:
+    config = _external_config()
+    first = _resolved_mapping()
+    second = {
+        "herb": "当归",
+        "origin": "甘肃",
+        "status": "resolved",
+        "reason": None,
+        "areas": [copy.deepcopy(first["areas"][0])],
+    }
+    second["areas"][0]["source_url"] = "https://example.org/areas/conflicting-source"
+
+    with pytest.raises(config.ExternalConfigError, match="conflicting.*area_id"):
+        config.load_production_areas(_write_json(tmp_path, [first, second]))
+
+
 @pytest.mark.parametrize(
     ("update", "match"),
     [
@@ -418,6 +461,63 @@ def test_load_production_areas_accepts_https_url_with_normal_path_and_query(tmp_
     assert loaded[("党参", "甘肃")].areas[0].source_url == source_url
 
 
+def test_load_production_areas_rejects_duplicate_top_level_mappings_key(tmp_path: Path) -> None:
+    config = _external_config()
+    document = '{"mappings": [], "mappings": []}'
+
+    with pytest.raises(config.ExternalConfigError, match="duplicate JSON key.*mappings"):
+        config.load_production_areas(_write_raw_json(tmp_path, document))
+
+
+@pytest.mark.parametrize(
+    ("duplicate_key", "duplicate_fragment"),
+    [
+        ("status", '"status": "resolved", "status": "resolved"'),
+        ("latitude", '"latitude": 34.438, "latitude": 34.438'),
+        (
+            "source_url",
+            '"source_url": "https://example.org/areas/minxian", '
+            '"source_url": "https://example.org/areas/minxian"',
+        ),
+    ],
+)
+def test_load_production_areas_rejects_duplicate_nested_json_key(
+    tmp_path: Path, duplicate_key: str, duplicate_fragment: str
+) -> None:
+    config = _external_config()
+    area_fields = [
+        '"area_id": "gansu-dingxi-minxian"',
+        '"province": "甘肃省"',
+        '"city": "定西市"',
+        '"county": "岷县"',
+        '"longitude": 104.039',
+        '"weight": 1.0',
+        '"mapping_precision": "county"',
+        '"mapping_basis": "公开产区资料"',
+    ]
+    area_fields.append(
+        duplicate_fragment if duplicate_key == "latitude" else '"latitude": 34.438'
+    )
+    area_fields.append(
+        duplicate_fragment
+        if duplicate_key == "source_url"
+        else '"source_url": "https://example.org/areas/minxian"'
+    )
+    area = "{" + ", ".join(area_fields) + "}"
+    mapping_fields = (
+        '"herb": "党参", "origin": "甘肃", "reason": null, '
+        f'"areas": [{area}]'
+    )
+    if duplicate_key == "status":
+        mapping_fields = f'{duplicate_fragment}, {mapping_fields}'
+    else:
+        mapping_fields = f'"status": "resolved", {mapping_fields}'
+    document = f'{{"mappings": [{{{mapping_fields}}}]}}'
+
+    with pytest.raises(config.ExternalConfigError, match=f"duplicate JSON key.*{duplicate_key}"):
+        config.load_production_areas(_write_raw_json(tmp_path, document))
+
+
 def test_load_production_statistics_parses_dates_and_decimal(tmp_path: Path) -> None:
     config = _external_config()
     records = config.load_production_statistics(
@@ -441,6 +541,83 @@ def test_load_policy_events_parses_optional_fields_and_boolean(tmp_path: Path) -
     assert records[0].budget_yuan is None
     assert records[0].minimum_area_mu == Decimal("10")
     assert records[0].insurance_support is True
+
+
+@pytest.mark.parametrize(
+    ("loader_name", "filename", "headers", "row", "start_field", "end_field"),
+    [
+        (
+            "load_production_statistics",
+            "production_statistics.csv",
+            PRODUCTION_HEADERS,
+            _production_row(),
+            "period_start",
+            "period_end",
+        ),
+        (
+            "load_policy_events",
+            "policy_events.csv",
+            POLICY_HEADERS,
+            _policy_row(),
+            "effective_start",
+            "effective_end",
+        ),
+    ],
+)
+def test_curated_loaders_allow_equal_period_boundaries(
+    tmp_path: Path,
+    loader_name: str,
+    filename: str,
+    headers: list[str],
+    row: dict[str, str],
+    start_field: str,
+    end_field: str,
+) -> None:
+    config = _external_config()
+    row[start_field] = "2025-01-01"
+    row[end_field] = "2025-01-01"
+
+    records = getattr(config, loader_name)(_write_csv(tmp_path, filename, headers, [row]))
+
+    assert getattr(records[0], start_field) == getattr(records[0], end_field)
+
+
+@pytest.mark.parametrize(
+    ("loader_name", "filename", "headers", "row", "start_field", "end_field"),
+    [
+        (
+            "load_production_statistics",
+            "production_statistics.csv",
+            PRODUCTION_HEADERS,
+            _production_row(),
+            "period_start",
+            "period_end",
+        ),
+        (
+            "load_policy_events",
+            "policy_events.csv",
+            POLICY_HEADERS,
+            _policy_row(),
+            "effective_start",
+            "effective_end",
+        ),
+    ],
+)
+def test_curated_loaders_reject_reversed_period_boundaries(
+    tmp_path: Path,
+    loader_name: str,
+    filename: str,
+    headers: list[str],
+    row: dict[str, str],
+    start_field: str,
+    end_field: str,
+) -> None:
+    config = _external_config()
+    row[start_field] = "2025-01-02"
+    row[end_field] = "2025-01-01"
+
+    with pytest.raises(config.ExternalConfigError, match=f"{start_field}.*{end_field}"):
+        getattr(config, loader_name)(_write_csv(tmp_path, filename, headers, [row]))
 
 
 def test_load_supply_signals_parses_dates_and_decimal(tmp_path: Path) -> None:
