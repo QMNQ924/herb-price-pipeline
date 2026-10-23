@@ -101,7 +101,7 @@ def _parse_price(value: Any, row_number: int, *, allow_missing: bool) -> float:
         or as_float <= 0
     ):
         raise ValueError(f"row {row_number} price must be finite and positive: {value!r}")
-    if Decimal(str(as_float)) != parsed.normalize():
+    if Decimal(str(as_float)) != parsed:
         raise ValueError(
             f"row {row_number} price cannot be represented as float without precision loss"
         )
@@ -116,12 +116,54 @@ def _validate_identity_consistency(frame: pd.DataFrame) -> None:
 
 
 def _nonblank_physical_lines(stream: TextIO, run_id: str) -> Iterator[str]:
+    state = "field_start"
     for physical_line_number, line in enumerate(stream, start=1):
         if not line.strip():
             raise ValueError(
                 f"price run {run_id} contains a blank physical line at line {physical_line_number}"
             )
+        offset = 0
+        while offset < len(line):
+            character = line[offset]
+            is_newline = character == "\n"
+            if character == "\r":
+                if offset + 1 >= len(line) or line[offset + 1] != "\n":
+                    raise ValueError(
+                        f"price run {run_id} is not valid CSV near physical line {physical_line_number}"
+                    )
+                is_newline = True
+                offset += 1
+
+            if state == "quoted":
+                if character == '"':
+                    state = "after_quote"
+            elif is_newline:
+                state = "field_start"
+            elif state == "field_start":
+                if character == '"':
+                    state = "quoted"
+                elif character != ",":
+                    state = "unquoted"
+            elif state == "unquoted":
+                if character == '"':
+                    raise ValueError(
+                        f"price run {run_id} is not valid CSV near physical line {physical_line_number}"
+                    )
+                if character == ",":
+                    state = "field_start"
+            elif state == "after_quote":
+                if character == '"':
+                    state = "quoted"
+                elif character == ",":
+                    state = "field_start"
+                else:
+                    raise ValueError(
+                        f"price run {run_id} is not valid CSV near physical line {physical_line_number}"
+                    )
+            offset += 1
         yield line
+    if state == "quoted":
+        raise ValueError(f"price run {run_id} is not valid CSV: unterminated quoted field")
 
 
 def _normalize_prices(frame: pd.DataFrame, *, allow_missing_prices: bool) -> pd.DataFrame:

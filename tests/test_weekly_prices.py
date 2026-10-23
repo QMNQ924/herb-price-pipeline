@@ -127,6 +127,32 @@ def test_read_price_runs_rejects_malformed_csv_quoting_without_echoing_content(
     assert sentinel not in str(captured.value)
 
 
+@pytest.mark.parametrize("bare_source", ['zyc"td', 'zyc""td'])
+def test_read_price_runs_rejects_bare_quotes_in_unquoted_fields(
+    tmp_path: Path, bare_source: str
+) -> None:
+    path = _write_run(tmp_path, RUN_A, [_row()], encoding="utf-8")
+    contents = path.read_text(encoding="utf-8")
+    path.write_text(contents.replace("zyctd,", f"{bare_source},", 1), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="valid CSV") as captured:
+        read_price_runs(tmp_path, [RUN_A])
+    assert bare_source not in str(captured.value)
+
+
+@pytest.mark.parametrize("source", ["zyc,td", 'zyc"td'])
+def test_read_price_runs_accepts_dictwriter_quoted_commas_and_escaped_quotes(
+    tmp_path: Path, source: str
+) -> None:
+    row = _row()
+    row["source"] = source
+    _write_run(tmp_path, RUN_A, [row], encoding="utf-8")
+
+    result = read_price_runs(tmp_path, [RUN_A])
+
+    assert result.loc[0, "source"] == source
+
+
 def test_read_price_runs_rejects_whitespace_only_physical_lines(tmp_path: Path) -> None:
     path = _write_run(tmp_path, RUN_A, [_row()], encoding="utf-8")
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -189,7 +215,7 @@ def test_read_price_runs_rejects_non_finite_or_non_positive_prices(
 
 @pytest.mark.parametrize(
     ("price", "expected"),
-    [("1e3", 1000.0), ("10.5000", 10.5)],
+    [("1e3", 1000.0), ("10.5000", 10.5), ("+1e3", 1000.0), ("+10.5000", 10.5)],
 )
 def test_read_price_runs_accepts_exact_scientific_notation_and_trailing_zeroes(
     tmp_path: Path, price: str, expected: float
@@ -201,7 +227,15 @@ def test_read_price_runs_accepts_exact_scientific_notation_and_trailing_zeroes(
     assert result.loc[0, "price"] == expected
 
 
-@pytest.mark.parametrize("price", ["1e-324", "10000000000000001"])
+@pytest.mark.parametrize(
+    "price",
+    [
+        "1e-324",
+        "10000000000000001",
+        "1.00000000000000000000000000001",
+        "10000000000000000000000000001",
+    ],
+)
 def test_read_price_runs_rejects_float_underflow_or_precision_collapse(
     tmp_path: Path, price: str
 ) -> None:
