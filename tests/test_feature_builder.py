@@ -5,6 +5,7 @@ import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -15,7 +16,16 @@ from herb_price_pipeline.features.builder import (
     FeatureBuildResult,
     build_weekly_feature_batch,
 )
-from herb_price_pipeline.features.quality import assert_no_future_information
+from herb_price_pipeline.features.prices import PRICE_LAGS, ROLLING_WINDOWS
+from herb_price_pipeline.features.quality import (
+    assert_no_future_information,
+    build_feature_quality,
+)
+from herb_price_pipeline.features.slow_variables import (
+    CONTEXT_PRODUCTION_FEATURES,
+    PRODUCTION_FEATURES,
+)
+from herb_price_pipeline.features.weather import WEEKLY_WEATHER_FEATURES
 from herb_price_pipeline.storage import CSV_FIELDS, PROJECT_ROOT
 
 
@@ -131,6 +141,7 @@ def _write_fixture(
         "2026-01-04",
         "2026-12-27",
     ),
+    second_series_dates: tuple[str, ...] = (),
 ) -> FixturePaths:
     data_root = tmp_path / "data"
     output_root = tmp_path / "features"
@@ -161,6 +172,15 @@ def _write_fixture(
                 "fetched_at": "2026-10-20T01:02:03+00:00",
                 "raw_path": _relative_to_project(price_raw),
                 "raw_sha256": price_raw_sha,
+            }
+        )
+    for index, quote_date in enumerate(second_series_dates):
+        price_rows.append(
+            {
+                **price_rows[0],
+                "series_id": "dangshen-gansu-second",
+                "quote_date": quote_date,
+                "price": str(20 + index),
             }
         )
     _write_csv(
@@ -373,10 +393,47 @@ def test_build_weekly_feature_batch_is_deterministic_auditable_and_split_safe(
     assert first.manifest["price_run_ids"] == [PRICE_RUN]
     assert first.manifest["weather_run_id"] == WEATHER_RUN
     assert first.manifest["target_columns"] == ["target_price_1w", "target_price_4w"]
-    assert "target_price_1w" not in first.manifest["feature_columns"]
-    assert "split" not in first.manifest["feature_columns"]
-    assert not any(column.startswith("price_rolling_") for column in first.manifest["feature_columns"])
-    assert not any(column.endswith("_known_from") for column in first.manifest["feature_columns"])
+    feature_columns = set(first.manifest["feature_columns"])
+    expected_price_features = {
+        "price_close",
+        "price_mean",
+        "price_min",
+        "price_max",
+        "weeks_since_last_price_change",
+        *(f"price_lag_{lag}w" for lag in PRICE_LAGS),
+        *(
+            field
+            for window in ROLLING_WINDOWS
+            for field in (f"price_rolling_mean_{window}w", f"price_rolling_std_{window}w")
+        ),
+    }
+    expected_slow_features = {
+        *(PRODUCTION_FEATURES.values()),
+        *(CONTEXT_PRODUCTION_FEATURES.values()),
+        "active_policy_count",
+        "policy_subsidy_yuan_per_mu_max",
+        "policy_subsidy_yuan_per_mu_sum",
+        "policy_insurance_support",
+        "policy_weeks_since_latest_effective_start",
+        "context_policy_count",
+        "context_policy_has_explicit_subsidy",
+        "context_policy_insurance_support",
+        "supply_arrival_tonne",
+        "supply_arrival_tonne_weeks_since_last_record",
+    }
+    expected_slow_features.update(
+        column for column in first.manifest["output_columns"] if column.endswith("_missing")
+    )
+    assert expected_price_features <= feature_columns
+    assert set(WEEKLY_WEATHER_FEATURES) <= feature_columns
+    assert expected_slow_features <= feature_columns
+    assert set(first.manifest["derived_columns"]) <= feature_columns
+    assert not feature_columns.intersection(first.manifest["target_columns"])
+    assert "split" not in feature_columns
+    assert not feature_columns.intersection(first.manifest["identity_columns"])
+    assert not feature_columns.intersection(first.manifest["audit_columns"])
+    assert "supply_arrival_tonne_source_level" in first.manifest["audit_columns"]
+    assert not any(column.endswith("_known_from") for column in feature_columns)
     assert first.manifest["raw_artifacts"]["count"] == 2
     assert {item["sha256"] for item in first.manifest["raw_artifacts"]["artifacts"]} == {
         _sha256(paths.price_raw_path),
@@ -392,6 +449,30 @@ def test_build_weekly_feature_batch_is_deterministic_auditable_and_split_safe(
         "supply_signals",
     }
     assert all(not Path(item["path"]).is_absolute() for item in first.manifest["inputs"])
+    assert all(item["path_base"] == "project_root" for item in first.manifest["inputs"])
+    for item in first.manifest["inputs"]:
+        assert (PROJECT_ROOT / item["path"]).resolve().is_file()
+    assert first.manifest["data_range"] == {
+        "start": "2024-12-22",
+        "end": "2026-12-27",
+    }
+    assert first.manifest["code_version"]["package"] == "herb-price-pipeline"
+    assert first.manifest["code_version"]["version"] == "0.1.0"
+    source_hash = first.manifest["code_version"]["source_tree_sha256"]
+    assert len(source_hash) == 64 and set(source_hash) <= set("0123456789abcdef")
+    from herb_price_pipeline.features import builder
+
+    package_root = Path(builder.__file__).resolve().parents[1]
+    independent_digest = hashlib.sha256()
+    for source_path in sorted(
+        package_root.rglob("*.py"),
+        key=lambda path: path.relative_to(package_root).as_posix(),
+    ):
+        relative = source_path.relative_to(package_root).as_posix().encode("utf-8")
+        independent_digest.update(len(relative).to_bytes(8, "big"))
+        independent_digest.update(relative)
+        independent_digest.update(hashlib.sha256(source_path.read_bytes()).digest())
+    assert source_hash == independent_digest.hexdigest()
 
     frame = pd.read_csv(first.csv_path, encoding="utf-8-sig", keep_default_na=False)
     assert frame.columns[:8].tolist() == [
@@ -427,6 +508,15 @@ def test_build_weekly_feature_batch_is_deterministic_auditable_and_split_safe(
     assert first.quality["max_week_end"] == "2026-12-27"
     assert first.quality["weather_coverage"]["available_rows"] == 6
     assert first.quality["target_availability"]["target_price_1w"]["available"] == 3
+    assert first.quality["series_last_price_dates"] == {
+        "dangshen-gansu-test": "2026-12-27"
+    }
+    assert first.quality["external_last_dates"] == {
+        "weather": "2026-12-27",
+        "production": "2024-03-01",
+        "policy": "2024-01-01",
+        "supply": "2026-01-01",
+    }
     assert set(first.quality["missing_rates"]) == set(frame.columns)
     assert all(path.read_bytes() == content for path, content in input_snapshots.items())
 
@@ -588,3 +678,111 @@ def test_assert_no_future_information_checks_known_dates_exact_lags_and_targets(
     bad_target.loc[0, "target_price_1w"] = 999
     with pytest.raises(ValueError, match="target_price_1w"):
         assert_no_future_information(bad_target)
+
+
+def test_portable_input_path_is_a_real_project_relative_reference(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from herb_price_pipeline.features import builder
+
+    project_root = tmp_path / "project"
+    source = tmp_path / "outside" / "source.csv"
+    source.parent.mkdir(parents=True)
+    source.write_text("evidence", encoding="utf-8")
+    project_root.mkdir()
+    monkeypatch.setattr(builder, "PROJECT_ROOT", project_root)
+
+    portable = builder._portable_input_path(source)
+
+    assert portable.startswith("../")
+    assert (project_root / portable).resolve() == source.resolve()
+
+
+def test_cross_drive_manifest_path_failure_cleans_reserved_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from herb_price_pipeline.features import builder
+
+    paths = _write_fixture(tmp_path)
+    monkeypatch.setattr(builder, "PROJECT_ROOT", Path("Z:/different-project"))
+
+    with pytest.raises(ValueError, match="project-root relative"):
+        _build(paths)
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
+    assert not list(paths.output_root.glob(f".{OUTPUT_RUN_A}*"))
+
+
+def test_feature_quality_reports_sorted_series_and_external_last_dates() -> None:
+    frame = pd.DataFrame(
+        [
+            {
+                "series_id": series_id,
+                "week_end": pd.Timestamp("2025-01-05"),
+                "split": "validation",
+                "weather_missing": False,
+                "target_price_1w": None,
+                "target_price_4w": None,
+                "temperature_mean_c": 10.0,
+                "temperature_max_c": 14.0,
+                "temperature_min_c": 6.0,
+                "precipitation_mm": 1.0,
+                "relative_humidity_pct": 60.0,
+                "wind_speed_m_s": 2.0,
+                "solar_radiation_kwh_m2_day": 4.0,
+            }
+            for series_id in ("series-b", "series-a")
+        ]
+    )
+
+    quality = build_feature_quality(
+        frame,
+        {},
+        {},
+        series_last_price_dates={
+            "series-b": date(2025, 1, 4),
+            "series-a": date(2024, 12, 31),
+        },
+        external_last_dates={
+            "weather": date(2025, 1, 5),
+            "production": None,
+            "policy": date(2024, 12, 20),
+            "supply": None,
+        },
+    )
+
+    assert list(quality["series_last_price_dates"]) == ["series-a", "series-b"]
+    assert quality["series_last_price_dates"] == {
+        "series-a": "2024-12-31",
+        "series-b": "2025-01-04",
+    }
+    assert quality["external_last_dates"] == {
+        "policy": "2024-12-20",
+        "production": None,
+        "supply": None,
+        "weather": "2025-01-05",
+    }
+
+
+def test_builder_uses_each_series_true_last_daily_quote_date(tmp_path: Path) -> None:
+    paths = _write_fixture(
+        tmp_path,
+        second_series_dates=("2024-12-26", "2025-01-03"),
+    )
+
+    quality = _build(paths).quality
+
+    assert quality["series_last_price_dates"] == {
+        "dangshen-gansu-second": "2025-01-03",
+        "dangshen-gansu-test": "2026-12-27",
+    }
+
+
+def test_code_version_prefers_the_checked_out_pyproject_over_installed_metadata(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from herb_price_pipeline.features import builder
+
+    monkeypatch.setattr(builder.importlib.metadata, "version", lambda _: "9.9.9")
+
+    assert builder._package_version() == "0.1.0"

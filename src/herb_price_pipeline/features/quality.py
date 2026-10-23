@@ -159,10 +159,37 @@ def _target_counts(frame: pd.DataFrame, column: str) -> dict[str, Any]:
     }
 
 
+def _normalized_last_dates(
+    values: Mapping[str, date | datetime | pd.Timestamp | None] | None,
+    *,
+    label: str,
+    allow_none: bool,
+) -> dict[str, str | None]:
+    if values is None:
+        return {}
+    if not isinstance(values, Mapping):
+        raise TypeError(f"{label} must be a mapping")
+    result: dict[str, str | None] = {}
+    for key in sorted(values):
+        if not isinstance(key, str) or not key or key != key.strip():
+            raise ValueError(f"{label} keys must be non-empty text")
+        value = values[key]
+        if value is None:
+            if not allow_none:
+                raise ValueError(f"{label}[{key!r}] must be a calendar date")
+            result[key] = None
+        else:
+            result[key] = _calendar_date(value, label, 0).isoformat()
+    return result
+
+
 def build_feature_quality(
     frame: pd.DataFrame,
     mappings: Mapping[tuple[str, str], AreaMapping],
     source_counts: Mapping[str, int],
+    *,
+    series_last_price_dates: Mapping[str, date | datetime | pd.Timestamp] | None = None,
+    external_last_dates: Mapping[str, date | datetime | pd.Timestamp | None] | None = None,
 ) -> dict[str, Any]:
     """Build a JSON-safe, deterministic quality summary for a feature batch."""
 
@@ -214,6 +241,22 @@ def build_feature_quality(
             raise ValueError("supply source tier count must be a non-negative integer")
         normalized_source_counts[source_level] = count
 
+    normalized_series_dates = _normalized_last_dates(
+        series_last_price_dates,
+        label="series_last_price_dates",
+        allow_none=False,
+    )
+    normalized_external_dates: dict[str, str | None] = {
+        source: None for source in ("policy", "production", "supply", "weather")
+    }
+    normalized_external_dates.update(
+        _normalized_last_dates(
+            external_last_dates,
+            label="external_last_dates",
+            allow_none=True,
+        )
+    )
+
     core_weather_columns = (
         "temperature_mean_c",
         "temperature_max_c",
@@ -242,6 +285,8 @@ def build_feature_quality(
         "mapping_counts": mapping_counts,
         "mapping_warnings": warnings,
         "supply_source_tier_counts": normalized_source_counts,
+        "series_last_price_dates": normalized_series_dates,
+        "external_last_dates": normalized_external_dates,
         "min_week_end": min(week_dates).isoformat() if week_dates else None,
         "max_week_end": max(week_dates).isoformat() if week_dates else None,
         "weather_coverage": {

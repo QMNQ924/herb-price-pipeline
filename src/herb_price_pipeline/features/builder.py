@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import importlib.metadata
 import io
 import json
 import math
 import os
 import re
 import shutil
+import tomllib
 import unicodedata
 import uuid
 from collections import Counter
@@ -70,6 +72,7 @@ _VALIDATION_END = date(2025, 12, 28)
 _TEST_START = date(2026, 1, 4)
 _TEST_END = date(2026, 12, 27)
 _SHA256_PATTERN = re.compile(r"[0-9a-f]{64}\Z")
+_PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
 
 @dataclass(frozen=True)
@@ -88,6 +91,40 @@ def _sha256_file(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _source_tree_sha256() -> str:
+    digest = hashlib.sha256()
+    paths = sorted(
+        _PACKAGE_ROOT.rglob("*.py"),
+        key=lambda path: path.relative_to(_PACKAGE_ROOT).as_posix(),
+    )
+    if not paths:
+        raise ValueError("package source tree contains no Python files")
+    for path in paths:
+        relative = path.relative_to(_PACKAGE_ROOT).as_posix().encode("utf-8")
+        digest.update(len(relative).to_bytes(8, "big"))
+        digest.update(relative)
+        content_hash = hashlib.sha256(path.read_bytes()).digest()
+        digest.update(content_hash)
+    return digest.hexdigest()
+
+
+def _package_version() -> str:
+    pyproject_path = _PACKAGE_ROOT.parents[1] / "pyproject.toml"
+    if pyproject_path.is_file():
+        try:
+            with pyproject_path.open("rb") as stream:
+                value = tomllib.load(stream)["project"]["version"]
+        except (OSError, KeyError, tomllib.TOMLDecodeError) as exc:
+            raise ValueError("could not determine herb-price-pipeline package version") from exc
+        if not isinstance(value, str) or not value:
+            raise ValueError("herb-price-pipeline package version must be non-empty text")
+        return value
+    try:
+        return importlib.metadata.version("herb-price-pipeline")
+    except importlib.metadata.PackageNotFoundError as exc:
+        raise ValueError("could not determine herb-price-pipeline package version") from exc
 
 
 def _strict_physical_lines(stream: TextIO, label: str) -> Iterator[str]:
@@ -266,12 +303,15 @@ def _validate_raw_artifacts(evidence_frames: Iterable[pd.DataFrame]) -> list[dic
     return artifacts
 
 
-def _portable_input_path(path: Path, sha256: str) -> str:
+def _portable_input_path(path: Path) -> str:
     resolved = path.resolve()
     try:
-        return resolved.relative_to(PROJECT_ROOT.resolve()).as_posix()
-    except ValueError:
-        return f"external/{sha256[:16]}/{resolved.name}"
+        relative = os.path.relpath(resolved, PROJECT_ROOT.resolve())
+    except ValueError as exc:
+        raise ValueError(
+            f"input path cannot be represented as a project-root relative path: {resolved.name}"
+        ) from exc
+    return Path(relative).as_posix()
 
 
 def _input_record(role: str, path: Path, *, run_id: str | None = None) -> dict[str, str]:
@@ -281,7 +321,8 @@ def _input_record(role: str, path: Path, *, run_id: str | None = None) -> dict[s
     sha256 = _sha256_file(path)
     result = {
         "role": role,
-        "path": _portable_input_path(path, sha256),
+        "path": _portable_input_path(path),
+        "path_base": "project_root",
         "sha256": sha256,
     }
     if run_id is not None:
@@ -344,7 +385,7 @@ def _stable_output_columns(frame: pd.DataFrame) -> tuple[list[str], list[str], l
     features = [
         column
         for column in ordered
-        if column not in {*identity_and_split, *_TARGET_COLUMNS, *audits, *_ROLLING_COLUMNS}
+        if column not in {*identity_and_split, *_TARGET_COLUMNS, *audits}
     ]
     return ordered, features, audits
 
@@ -534,6 +575,8 @@ def build_weekly_feature_batch(
             raise AssertionError("slow-variable join changed feature row cardinality")
         if assembled.duplicated(["series_id", "week_end"], keep=False).any():
             raise AssertionError("feature assembly created duplicate series/week keys")
+        if assembled.empty:
+            raise ValueError("assembled feature batch contains no rows")
         assembled["split"] = [
             _split_for_week(value, row_number)
             for row_number, value in enumerate(assembled["week_end"], start=2)
@@ -545,7 +588,30 @@ def build_weekly_feature_batch(
         ).reset_index(drop=True)
         assert_no_future_information(assembled)
         source_counts = Counter(signal.source_level for signal in supply_signals)
-        quality = build_feature_quality(assembled, mappings, source_counts)
+        series_last_price_dates = {
+            str(series_id): latest.date()
+            for series_id, latest in price_daily.groupby(
+                "series_id", sort=True, observed=True
+            )["quote_date"].max().items()
+        }
+        external_last_dates = {
+            "weather": max(weather_daily["weather_date"]),
+            "production": max(
+                (record.known_from for record in production_statistics), default=None
+            ),
+            "policy": max((record.known_from for record in policy_events), default=None),
+            "supply": max(
+                (max(record.signal_date, record.known_from) for record in supply_signals),
+                default=None,
+            ),
+        }
+        quality = build_feature_quality(
+            assembled,
+            mappings,
+            source_counts,
+            series_last_price_dates=series_last_price_dates,
+            external_last_dates=external_last_dates,
+        )
 
         csv_bytes = _serialize_csv(assembled)
         temporary_csv = temporary_directory / "weekly_features.csv"
@@ -559,7 +625,16 @@ def build_weekly_feature_batch(
             "schema_version": 1,
             "run_id": reserved_run_id,
             "built_at": datetime.now(timezone.utc).isoformat(),
+            "code_version": {
+                "package": "herb-price-pipeline",
+                "version": _package_version(),
+                "source_tree_sha256": _source_tree_sha256(),
+            },
             "week_definition": "W-SUN",
+            "data_range": {
+                "start": assembled["week_end"].min().date().isoformat(),
+                "end": assembled["week_end"].max().date().isoformat(),
+            },
             "split_boundaries": {
                 "train": {"end": _TRAIN_END.isoformat()},
                 "validation": {
