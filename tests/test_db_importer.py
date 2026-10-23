@@ -13,6 +13,7 @@ from herb_price_pipeline.database.importer import (
     ImportValidationError,
     import_collection_run,
 )
+from herb_price_pipeline.database.display_config import DisplayEntry, apply_display_config
 from herb_price_pipeline.database.models import (
     Base,
     DataSource,
@@ -217,6 +218,49 @@ def test_reimport_same_run_does_not_duplicate_observations(
         assert session.scalar(select(func.count()).select_from(PriceRevision)) == 0
         assert session.scalar(select(func.count()).select_from(RawArtifact)) == 1
         assert session.scalar(select(func.count()).select_from(SeriesQuality)) == 1
+
+
+def test_reimport_reuses_herb_after_public_display_code_is_applied(
+    import_fixture: ImportFixture,
+) -> None:
+    _import(import_fixture)
+    apply_display_config(
+        import_fixture.session_factory,
+        [DisplayEntry("dangshen", SERIES_ID, 1)],
+    )
+
+    summary = _import(import_fixture)
+
+    assert summary.inserted_observations == 0
+    assert summary.unchanged_observations == 2
+    with import_fixture.session_factory() as session:
+        assert session.scalar(select(func.count()).select_from(Herb)) == 1
+        herb = session.scalar(select(Herb))
+        assert herb is not None
+        assert herb.code == "dangshen"
+
+
+def test_reimport_still_rejects_changed_series_identity(
+    import_fixture: ImportFixture,
+) -> None:
+    _import(import_fixture)
+    config = json.loads(import_fixture.config_path.read_text(encoding="utf-8"))
+    config["series"][0]["herb"] = "黄芪"
+    import_fixture.config_path.write_text(
+        json.dumps(config, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    rows = _read_rows(import_fixture.csv_path)
+    for row in rows:
+        row["herb"] = "黄芪"
+    _write_csv(import_fixture.csv_path, rows)
+
+    with pytest.raises(ImportValidationError, match="dimensions changed"):
+        _import(import_fixture)
+
+    with import_fixture.session_factory() as session:
+        assert session.scalar(select(func.count()).select_from(Herb)) == 1
+        assert session.scalar(select(func.count()).select_from(PriceSeries)) == 1
 
 
 def test_changed_price_creates_revision_and_updates_current_value(

@@ -1,4 +1,4 @@
-FROM python:3.13-slim
+FROM python:3.13.7-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -6,12 +6,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+COPY requirements.lock ./
+RUN python -m pip install --no-cache-dir -r requirements.lock
+
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY config ./config
 
-RUN python -m pip install --no-cache-dir .
+RUN python -m pip install --no-cache-dir --no-deps --no-build-isolation .
+
+RUN groupadd --system app \
+    && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app
+
+USER app
 
 CMD ["herb-db", "verify"]

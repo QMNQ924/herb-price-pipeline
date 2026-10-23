@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from herb_price_pipeline.config import ConfigError, load_series
 from herb_price_pipeline.models import SeriesConfig
 
+from .dimension_codes import generated_dimension_code
 from .models import (
     DataSource,
     Herb,
@@ -283,11 +284,6 @@ def _quality_by_series(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return result
 
 
-def _stable_code(prefix: str, name: str) -> str:
-    digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
-    return f"{prefix}_{digest}"
-
-
 def _get_or_create(
     session: Session,
     model: type[_Model],
@@ -311,22 +307,60 @@ def _series_for_config(
         {"code": source_code},
         {"name": source_code, "base_url": None},
     )
+    series = session.scalar(
+        select(PriceSeries).where(PriceSeries.series_code == config.series_id)
+    )
+    if series is not None:
+        herb = session.get(Herb, series.herb_id)
+        market = session.get(Market, series.market_id)
+        region = session.get(Region, series.origin_region_id)
+        specification = session.get(HerbSpecification, series.specification_id)
+        actual_identity = (
+            series.source_id,
+            herb.name if herb is not None else None,
+            market.name if market is not None else None,
+            region.name if region is not None else None,
+            specification.name if specification is not None else None,
+        )
+        expected_identity = (
+            source.id,
+            config.herb,
+            config.market,
+            config.origin,
+            config.specification,
+        )
+        if actual_identity != expected_identity:
+            raise ImportValidationError(
+                f"existing price series dimensions changed for {config.series_id}"
+            )
+        request = config.request
+        series.source_params = {
+            "tcmId": request.tcm_id,
+            "productId": request.product_id,
+            "areaId": request.area_id,
+            "mId": request.m_id,
+            "mbsId": request.mbs_id,
+        }
+        series.source_unit = config.unit
+        series.unit_status = unit_status
+        return series
+
     herb = _get_or_create(
         session,
         Herb,
-        {"code": _stable_code("herb", config.herb)},
+        {"code": generated_dimension_code("herb", config.herb)},
         {"name": config.herb},
     )
     market = _get_or_create(
         session,
         Market,
-        {"code": _stable_code("market", config.market)},
+        {"code": generated_dimension_code("market", config.market)},
         {"name": config.market},
     )
     region = _get_or_create(
         session,
         Region,
-        {"code": _stable_code("region", config.origin)},
+        {"code": generated_dimension_code("region", config.origin)},
         {"name": config.origin, "level": "source"},
     )
     specification = _get_or_create(
@@ -343,45 +377,19 @@ def _series_for_config(
         "mId": request.m_id,
         "mbsId": request.mbs_id,
     }
-    series = session.scalar(
-        select(PriceSeries).where(PriceSeries.series_code == config.series_id)
+    series = PriceSeries(
+        series_code=config.series_id,
+        source_id=source.id,
+        herb_id=herb.id,
+        market_id=market.id,
+        origin_region_id=region.id,
+        specification_id=specification.id,
+        source_params=source_params,
+        source_unit=config.unit,
+        unit_status=unit_status,
     )
-    if series is None:
-        series = PriceSeries(
-            series_code=config.series_id,
-            source_id=source.id,
-            herb_id=herb.id,
-            market_id=market.id,
-            origin_region_id=region.id,
-            specification_id=specification.id,
-            source_params=source_params,
-            source_unit=config.unit,
-            unit_status=unit_status,
-        )
-        session.add(series)
-        session.flush()
-    else:
-        expected_ids = (
-            source.id,
-            herb.id,
-            market.id,
-            region.id,
-            specification.id,
-        )
-        actual_ids = (
-            series.source_id,
-            series.herb_id,
-            series.market_id,
-            series.origin_region_id,
-            series.specification_id,
-        )
-        if actual_ids != expected_ids:
-            raise ImportValidationError(
-                f"existing price series dimensions changed for {config.series_id}"
-            )
-        series.source_params = source_params
-        series.source_unit = config.unit
-        series.unit_status = unit_status
+    session.add(series)
+    session.flush()
     return series
 
 

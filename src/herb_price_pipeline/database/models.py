@@ -139,6 +139,74 @@ class PriceSeries(TimestampMixin, Base):
     specification: Mapped[HerbSpecification] = relationship()
 
 
+class HerbDisplayConfig(TimestampMixin, Base):
+    __tablename__ = "herb_display_config"
+
+    herb_id: Mapped[int] = mapped_column(
+        ForeignKey("herb.id", ondelete="CASCADE"), primary_key=True
+    )
+    primary_series_id: Mapped[int] = mapped_column(
+        ForeignKey("price_series.id"), unique=True, nullable=False
+    )
+    public_visible: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    display_order: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class PredictionRun(TimestampMixin, Base):
+    __tablename__ = "prediction_run"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft','published','failed')",
+            name="ck_prediction_run_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BIGINT_PK, primary_key=True)
+    model_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    model_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    trained_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    metrics: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+
+class PricePrediction(TimestampMixin, Base):
+    __tablename__ = "price_prediction"
+    __table_args__ = (
+        UniqueConstraint(
+            "run_id",
+            "series_id",
+            "target_date",
+            name="uq_prediction_run_series_date",
+        ),
+        CheckConstraint(
+            "predicted_price > 0", name="ck_prediction_positive"
+        ),
+        CheckConstraint("lower_price > 0", name="ck_prediction_lower_positive"),
+        CheckConstraint("upper_price > 0", name="ck_prediction_upper_positive"),
+        CheckConstraint(
+            "lower_price <= predicted_price", name="ck_prediction_lower_bound"
+        ),
+        CheckConstraint(
+            "predicted_price <= upper_price", name="ck_prediction_upper_bound"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BIGINT_PK, primary_key=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("prediction_run.id"), nullable=False
+    )
+    series_id: Mapped[int] = mapped_column(
+        ForeignKey("price_series.id"), nullable=False
+    )
+    target_date: Mapped[date] = mapped_column(Date, nullable=False)
+    predicted_price: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    lower_price: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    upper_price: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+
+
 class IngestRun(Base):
     __tablename__ = "ingest_run"
     __table_args__ = (
