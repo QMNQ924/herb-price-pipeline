@@ -1,0 +1,590 @@
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from herb_price_pipeline.external.storage import WEATHER_FIELDS
+from herb_price_pipeline.features.builder import (
+    FeatureBuildResult,
+    build_weekly_feature_batch,
+)
+from herb_price_pipeline.features.quality import assert_no_future_information
+from herb_price_pipeline.storage import CSV_FIELDS, PROJECT_ROOT
+
+
+PRICE_RUN = "20261020T010203000001Z"
+WEATHER_RUN = "20261020T010203000002Z"
+OUTPUT_RUN_A = "20261020T010203000003Z"
+OUTPUT_RUN_B = "20261020T010203000004Z"
+
+PRODUCTION_HEADERS = (
+    "record_id",
+    "herb",
+    "origin",
+    "region_code",
+    "feature_scope",
+    "metric",
+    "value",
+    "unit",
+    "period_start",
+    "period_end",
+    "published_at",
+    "known_from",
+    "source_org",
+    "source_title",
+    "source_url",
+)
+POLICY_HEADERS = (
+    "record_id",
+    "herb",
+    "origin",
+    "region_code",
+    "applicability",
+    "policy_type",
+    "published_at",
+    "known_from",
+    "effective_start",
+    "effective_end",
+    "subsidy_yuan_per_mu",
+    "budget_yuan",
+    "minimum_area_mu",
+    "insurance_support",
+    "evidence_level",
+    "source_org",
+    "source_title",
+    "source_url",
+)
+SUPPLY_HEADERS = (
+    "record_id",
+    "herb",
+    "origin",
+    "region_code",
+    "signal_date",
+    "known_from",
+    "metric",
+    "value",
+    "unit",
+    "source_level",
+    "source_org",
+    "source_title",
+    "source_url",
+)
+
+
+@dataclass(frozen=True)
+class FixturePaths:
+    data_root: Path
+    output_root: Path
+    areas_path: Path
+    production_path: Path
+    policy_path: Path
+    supply_path: Path
+    price_raw_path: Path
+    weather_raw_path: Path
+
+
+def test_features_package_exports_builder_and_quality_api() -> None:
+    from herb_price_pipeline import features
+
+    assert features.build_weekly_feature_batch is build_weekly_feature_batch
+    assert features.assert_no_future_information is assert_no_future_information
+
+
+def _relative_to_project(path: Path) -> str:
+    return path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _write_csv(
+    path: Path,
+    fields: tuple[str, ...] | list[str],
+    rows: list[dict[str, str]],
+    *,
+    bom: bool = True,
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    encoding = "utf-8-sig" if bom else "utf-8"
+    with path.open("w", encoding=encoding, newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _write_fixture(
+    tmp_path: Path,
+    *,
+    price_dates: tuple[str, ...] = (
+        "2024-12-22",
+        "2024-12-29",
+        "2025-01-05",
+        "2025-12-28",
+        "2026-01-04",
+        "2026-12-27",
+    ),
+) -> FixturePaths:
+    data_root = tmp_path / "data"
+    output_root = tmp_path / "features"
+    config_root = tmp_path / "config"
+    raw_root = tmp_path / "evidence"
+    raw_root.mkdir(parents=True)
+    price_raw = raw_root / "price.json"
+    weather_raw = raw_root / "weather.json"
+    price_raw.write_bytes(b'{"kind":"price"}\n')
+    weather_raw.write_bytes(b'{"kind":"weather"}\n')
+    price_raw_sha = _sha256(price_raw)
+    weather_raw_sha = _sha256(weather_raw)
+
+    price_rows: list[dict[str, str]] = []
+    for index, quote_date in enumerate(price_dates):
+        price_rows.append(
+            {
+                "source": "fixture",
+                "series_id": "dangshen-gansu-test",
+                "herb": "党参",
+                "market": "亳州",
+                "origin": "甘肃",
+                "specification": "统",
+                "quote_date": quote_date,
+                "price": str(10 + index),
+                "unit": "元",
+                "unit_status": "verified",
+                "fetched_at": "2026-10-20T01:02:03+00:00",
+                "raw_path": _relative_to_project(price_raw),
+                "raw_sha256": price_raw_sha,
+            }
+        )
+    _write_csv(
+        data_root / "processed" / PRICE_RUN / "prices.csv",
+        CSV_FIELDS,
+        price_rows,
+    )
+
+    weather_rows: list[dict[str, str]] = []
+    for week_index, week_end_text in enumerate(price_dates):
+        week_end = pd.Timestamp(week_end_text)
+        monday = week_end - pd.Timedelta(days=6)
+        for day_offset in range(7):
+            day = monday + pd.Timedelta(days=day_offset)
+            temperature = 10 + week_index
+            weather_rows.append(
+                {
+                    "area_id": "gansu-weiyuan",
+                    "weather_date": day.date().isoformat(),
+                    "temperature_mean_c": str(temperature),
+                    "temperature_max_c": str(temperature + 4),
+                    "temperature_min_c": str(temperature - 4),
+                    "precipitation_mm": "1" if day_offset == 2 else "0",
+                    "relative_humidity_pct": "60",
+                    "wind_speed_m_s": "2",
+                    "solar_radiation_kwh_m2_day": "4",
+                    "fetched_at": "2026-10-20T01:02:03+00:00",
+                    "raw_path": _relative_to_project(weather_raw),
+                    "raw_sha256": weather_raw_sha,
+                }
+            )
+    _write_csv(
+        data_root / "external" / "processed" / "weather" / WEATHER_RUN / "daily_weather.csv",
+        WEATHER_FIELDS,
+        weather_rows,
+    )
+
+    areas_path = config_root / "production_areas.json"
+    areas_path.parent.mkdir(parents=True, exist_ok=True)
+    areas_path.write_text(
+        json.dumps(
+            {
+                "mappings": [
+                    {
+                        "herb": "党参",
+                        "origin": "甘肃",
+                        "status": "resolved",
+                        "reason": None,
+                        "areas": [
+                            {
+                                "area_id": "gansu-weiyuan",
+                                "province": "甘肃省",
+                                "city": "定西市",
+                                "county": "渭源县",
+                                "region_code": "CN-GS-DX-WY",
+                                "latitude": 35.13649,
+                                "longitude": 104.21536,
+                                "coordinate_system": "WGS84",
+                                "coordinate_source_url": "https://example.com/coordinate",
+                                "coordinate_retrieved_at": "2026-10-16",
+                                "weight": 1.0,
+                                "mapping_precision": "county_proxy",
+                                "mapping_basis": "fixture",
+                                "source_url": "https://example.com/mapping",
+                            }
+                        ],
+                    },
+                    {
+                        "herb": "白术",
+                        "origin": "安徽",
+                        "status": "unresolved",
+                        "reason": "公开证据不足",
+                        "areas": [],
+                    },
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    production_path = config_root / "production_statistics.csv"
+    _write_csv(
+        production_path,
+        PRODUCTION_HEADERS,
+        [
+            {
+                "record_id": "prod-dangshen-gansu-2023",
+                "herb": "党参",
+                "origin": "甘肃",
+                "region_code": "CN-GS",
+                "feature_scope": "origin_level",
+                "metric": "planted_area",
+                "value": "1000",
+                "unit": "mu",
+                "period_start": "2023-01-01",
+                "period_end": "2023-12-31",
+                "published_at": "2024-03-01",
+                "known_from": "2024-03-01",
+                "source_org": "fixture",
+                "source_title": "fixture",
+                "source_url": "https://example.com/production",
+            }
+        ],
+        bom=False,
+    )
+    policy_path = config_root / "policy_events.csv"
+    _write_csv(
+        policy_path,
+        POLICY_HEADERS,
+        [
+            {
+                "record_id": "policy-dangshen-gansu",
+                "herb": "党参",
+                "origin": "甘肃",
+                "region_code": "CN-GS",
+                "applicability": "origin_level",
+                "policy_type": "insurance_eligibility",
+                "published_at": "2024-01-01",
+                "known_from": "2024-01-01",
+                "effective_start": "2024-01-01",
+                "effective_end": "",
+                "subsidy_yuan_per_mu": "",
+                "budget_yuan": "",
+                "minimum_area_mu": "",
+                "insurance_support": "true",
+                "evidence_level": "eligibility_only",
+                "source_org": "fixture",
+                "source_title": "fixture",
+                "source_url": "https://example.com/policy",
+            }
+        ],
+        bom=False,
+    )
+    supply_path = config_root / "supply_signals.csv"
+    _write_csv(
+        supply_path,
+        SUPPLY_HEADERS,
+        [
+            {
+                "record_id": "supply-dangshen-gansu",
+                "herb": "党参",
+                "origin": "甘肃",
+                "region_code": "CN-GS-DX-MX",
+                "signal_date": "2025-12-29",
+                "known_from": "2026-01-01",
+                "metric": "arrival",
+                "value": "32",
+                "unit": "tonne",
+                "source_level": "merchant_report",
+                "source_org": "fixture",
+                "source_title": "fixture",
+                "source_url": "https://example.com/supply",
+            }
+        ],
+        bom=False,
+    )
+    return FixturePaths(
+        data_root=data_root,
+        output_root=output_root,
+        areas_path=areas_path,
+        production_path=production_path,
+        policy_path=policy_path,
+        supply_path=supply_path,
+        price_raw_path=price_raw,
+        weather_raw_path=weather_raw,
+    )
+
+
+def _build(paths: FixturePaths, run_id: str = OUTPUT_RUN_A) -> FeatureBuildResult:
+    return build_weekly_feature_batch(
+        data_root=paths.data_root,
+        weather_run_id=WEATHER_RUN,
+        price_run_ids=(PRICE_RUN,),
+        areas_path=paths.areas_path,
+        production_stats_path=paths.production_path,
+        policy_events_path=paths.policy_path,
+        supply_signals_path=paths.supply_path,
+        output_root=paths.output_root,
+        run_id=run_id,
+    )
+
+
+def test_build_weekly_feature_batch_is_deterministic_auditable_and_split_safe(
+    tmp_path: Path,
+) -> None:
+    paths = _write_fixture(tmp_path)
+    input_snapshots = {
+        path: path.read_bytes()
+        for path in (
+            paths.areas_path,
+            paths.production_path,
+            paths.policy_path,
+            paths.supply_path,
+            paths.price_raw_path,
+            paths.weather_raw_path,
+        )
+    }
+
+    first = _build(paths, OUTPUT_RUN_A)
+    second = _build(paths, OUTPUT_RUN_B)
+
+    assert first.csv_path.read_bytes().startswith(b"\xef\xbb\xbf")
+    assert first.csv_path.read_bytes() == second.csv_path.read_bytes()
+    assert first.manifest["output_sha256"] == second.manifest["output_sha256"]
+    assert first.manifest["output_sha256"] == _sha256(first.csv_path)
+    assert first.manifest["schema"] == "herb-price-weekly-features"
+    assert first.manifest["schema_version"] == 1
+    assert first.manifest["week_definition"] == "W-SUN"
+    assert first.manifest["price_run_ids"] == [PRICE_RUN]
+    assert first.manifest["weather_run_id"] == WEATHER_RUN
+    assert first.manifest["target_columns"] == ["target_price_1w", "target_price_4w"]
+    assert "target_price_1w" not in first.manifest["feature_columns"]
+    assert "split" not in first.manifest["feature_columns"]
+    assert not any(column.startswith("price_rolling_") for column in first.manifest["feature_columns"])
+    assert not any(column.endswith("_known_from") for column in first.manifest["feature_columns"])
+    assert first.manifest["raw_artifacts"]["count"] == 2
+    assert {item["sha256"] for item in first.manifest["raw_artifacts"]["artifacts"]} == {
+        _sha256(paths.price_raw_path),
+        _sha256(paths.weather_raw_path),
+    }
+    input_roles = {item["role"] for item in first.manifest["inputs"]}
+    assert input_roles == {
+        "price_csv",
+        "weather_csv",
+        "production_areas",
+        "production_statistics",
+        "policy_events",
+        "supply_signals",
+    }
+    assert all(not Path(item["path"]).is_absolute() for item in first.manifest["inputs"])
+
+    frame = pd.read_csv(first.csv_path, encoding="utf-8-sig", keep_default_na=False)
+    assert frame.columns[:8].tolist() == [
+        "series_id",
+        "herb",
+        "market",
+        "origin",
+        "specification",
+        "production_area_id",
+        "week_end",
+        "split",
+    ]
+    assert frame.columns[-2:].tolist() == ["target_price_1w", "target_price_4w"]
+    assert set(frame.loc[frame["week_end"] <= "2024-12-29", "split"]) == {"train"}
+    assert set(frame.loc[frame["week_end"].between("2025-01-05", "2025-12-28"), "split"]) == {
+        "validation"
+    }
+    assert set(frame.loc[frame["week_end"].between("2026-01-04", "2026-12-27"), "split"]) == {
+        "test"
+    }
+    csv_text = first.csv_path.read_text(encoding="utf-8-sig")
+    assert "NaN" not in csv_text and "Infinity" not in csv_text
+    assert ",True," not in csv_text and ",False," not in csv_text
+    assert ",true," in csv_text or ",false," in csv_text
+
+    assert first.quality["series_count"] == 1
+    assert first.quality["row_count"] == 6
+    assert first.quality["split_counts"] == {"train": 2, "validation": 2, "test": 2}
+    assert first.quality["mapping_counts"] == {"resolved": 1, "unresolved": 1}
+    assert first.quality["mapping_warnings"][0]["herb"] == "白术"
+    assert first.quality["supply_source_tier_counts"] == {"merchant_report": 1}
+    assert first.quality["min_week_end"] == "2024-12-22"
+    assert first.quality["max_week_end"] == "2026-12-27"
+    assert first.quality["weather_coverage"]["available_rows"] == 6
+    assert first.quality["target_availability"]["target_price_1w"]["available"] == 3
+    assert set(first.quality["missing_rates"]) == set(frame.columns)
+    assert all(path.read_bytes() == content for path, content in input_snapshots.items())
+
+
+def test_builder_rejects_missing_input_run_and_leaves_no_batch(tmp_path: Path) -> None:
+    paths = _write_fixture(tmp_path)
+
+    with pytest.raises(FileNotFoundError, match="price run"):
+        build_weekly_feature_batch(
+            data_root=paths.data_root,
+            weather_run_id=WEATHER_RUN,
+            price_run_ids=("20261020T010203000099Z",),
+            areas_path=paths.areas_path,
+            production_stats_path=paths.production_path,
+            policy_events_path=paths.policy_path,
+            supply_signals_path=paths.supply_path,
+            output_root=paths.output_root,
+            run_id=OUTPUT_RUN_A,
+        )
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
+
+
+def test_builder_rejects_mismatched_raw_hash_and_cleans_temporary_state(tmp_path: Path) -> None:
+    paths = _write_fixture(tmp_path)
+    price_csv = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
+    with price_csv.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        row["raw_sha256"] = "0" * 64
+    _write_csv(price_csv, CSV_FIELDS, rows)
+
+    with pytest.raises(ValueError, match="raw artifact SHA-256 mismatch"):
+        _build(paths)
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
+    assert not list(paths.output_root.glob(f".{OUTPUT_RUN_A}*"))
+
+
+@pytest.mark.parametrize("source", ["price", "weather"])
+def test_builder_rejects_raw_path_traversal(tmp_path: Path, source: str) -> None:
+    paths = _write_fixture(tmp_path)
+    if source == "price":
+        path = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
+        fields = CSV_FIELDS
+    else:
+        path = (
+            paths.data_root
+            / "external"
+            / "processed"
+            / "weather"
+            / WEATHER_RUN
+            / "daily_weather.csv"
+        )
+        fields = WEATHER_FIELDS
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    rows[0]["raw_path"] = "../outside.json"
+    _write_csv(path, fields, rows)
+
+    with pytest.raises(ValueError, match="raw_path.*project root"):
+        _build(paths)
+
+
+def test_builder_rejects_conflicting_hash_claims_for_the_same_raw_path(tmp_path: Path) -> None:
+    paths = _write_fixture(tmp_path)
+    path = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    rows[1]["raw_sha256"] = "0" * 64
+    _write_csv(path, CSV_FIELDS, rows)
+
+    with pytest.raises(ValueError, match="conflicting SHA-256"):
+        _build(paths)
+
+
+def test_builder_rejects_existing_output_and_unsafe_run_id(tmp_path: Path) -> None:
+    paths = _write_fixture(tmp_path)
+    existing = paths.output_root / OUTPUT_RUN_A
+    existing.mkdir(parents=True)
+    sentinel = existing / "sentinel.txt"
+    sentinel.write_text("do not overwrite", encoding="utf-8")
+
+    with pytest.raises(FileExistsError, match="output run"):
+        _build(paths)
+    with pytest.raises(ValueError, match="run_id"):
+        _build(paths, "../escape")
+
+    assert sentinel.read_text(encoding="utf-8") == "do not overwrite"
+
+
+def test_builder_allows_exactly_one_concurrent_build_for_the_same_run_id(tmp_path: Path) -> None:
+    paths = _write_fixture(tmp_path)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(lambda _: _capture_build(paths), range(2)))
+
+    assert sum(isinstance(item, FeatureBuildResult) for item in outcomes) == 1
+    errors = [item for item in outcomes if isinstance(item, Exception)]
+    assert len(errors) == 1 and isinstance(errors[0], FileExistsError)
+    assert (paths.output_root / OUTPUT_RUN_A / "weekly_features.csv").is_file()
+
+
+def _capture_build(paths: FixturePaths) -> FeatureBuildResult | Exception:
+    try:
+        return _build(paths)
+    except Exception as exc:  # noqa: BLE001 - test records the competing outcome
+        return exc
+
+
+def test_builder_rejects_out_of_supported_split_range(tmp_path: Path) -> None:
+    paths = _write_fixture(tmp_path, price_dates=("2027-01-03",))
+
+    with pytest.raises(ValueError, match="supported split range"):
+        _build(paths)
+
+
+def test_builder_hashes_each_raw_artifact_once_even_when_many_rows_reference_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = _write_fixture(tmp_path)
+    from herb_price_pipeline.features import builder
+
+    original = builder._sha256_file
+    calls: list[Path] = []
+
+    def recording_hash(path: Path) -> str:
+        calls.append(path.resolve())
+        return original(path)
+
+    monkeypatch.setattr(builder, "_sha256_file", recording_hash)
+
+    _build(paths)
+
+    assert calls.count(paths.price_raw_path.resolve()) == 1
+    assert calls.count(paths.weather_raw_path.resolve()) == 1
+
+
+def test_assert_no_future_information_checks_known_dates_exact_lags_and_targets(
+    tmp_path: Path,
+) -> None:
+    paths = _write_fixture(tmp_path)
+    result = _build(paths)
+    frame = pd.read_csv(result.csv_path, encoding="utf-8-sig")
+
+    assert_no_future_information(frame)
+
+    future = frame.copy()
+    future.loc[0, "production_area_mu_known_from"] = "2025-01-01"
+    with pytest.raises(ValueError, match="future information"):
+        assert_no_future_information(future)
+
+    bad_lag = frame.copy()
+    bad_lag.loc[2, "price_lag_1w"] = 999
+    with pytest.raises(ValueError, match="price_lag_1w"):
+        assert_no_future_information(bad_lag)
+
+    bad_target = frame.copy()
+    bad_target.loc[0, "target_price_1w"] = 999
+    with pytest.raises(ValueError, match="target_price_1w"):
+        assert_no_future_information(bad_target)

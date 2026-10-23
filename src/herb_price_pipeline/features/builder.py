@@ -1,0 +1,611 @@
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import shutil
+import unicodedata
+import uuid
+from collections import Counter
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from decimal import Decimal, InvalidOperation
+from pathlib import Path, PureWindowsPath
+from typing import Any, TextIO
+
+import numpy as np
+import pandas as pd
+
+from herb_price_pipeline.external.config import (
+    load_policy_events,
+    load_production_areas,
+    load_production_statistics,
+    load_supply_signals,
+)
+from herb_price_pipeline.external.storage import WEATHER_FIELDS, _validate_area_id
+from herb_price_pipeline.features.prices import (
+    _OUTPUT_COLUMNS as PRICE_OUTPUT_COLUMNS,
+    build_weekly_price_features,
+    read_price_runs,
+)
+from herb_price_pipeline.features.quality import (
+    assert_no_future_information,
+    build_feature_quality,
+)
+from herb_price_pipeline.features.slow_variables import attach_slow_variables
+from herb_price_pipeline.features.weather import (
+    DAILY_WEATHER_FIELDS,
+    WEEKLY_WEATHER_FEATURES,
+    attach_weather,
+    build_weekly_weather,
+)
+from herb_price_pipeline.storage import (
+    PROJECT_ROOT,
+    _atomic_write,
+    _validate_run_id,
+)
+
+
+_IDENTITY_COLUMNS = (
+    "series_id",
+    "herb",
+    "market",
+    "origin",
+    "specification",
+    "production_area_id",
+    "week_end",
+)
+_TARGET_COLUMNS = ("target_price_1w", "target_price_4w")
+_ROLLING_COLUMNS = tuple(
+    column for column in PRICE_OUTPUT_COLUMNS if column.startswith("price_rolling_")
+)
+_TRAIN_END = date(2024, 12, 29)
+_VALIDATION_START = date(2025, 1, 5)
+_VALIDATION_END = date(2025, 12, 28)
+_TEST_START = date(2026, 1, 4)
+_TEST_END = date(2026, 12, 27)
+_SHA256_PATTERN = re.compile(r"[0-9a-f]{64}\Z")
+
+
+@dataclass(frozen=True)
+class FeatureBuildResult:
+    run_id: str
+    csv_path: Path
+    manifest_path: Path
+    quality_path: Path
+    manifest: dict[str, Any]
+    quality: dict[str, Any]
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _strict_physical_lines(stream: TextIO, label: str) -> Iterator[str]:
+    state = "field_start"
+    for physical_line_number, line in enumerate(stream, start=1):
+        if not line.strip():
+            raise ValueError(
+                f"{label} contains a blank physical line at line {physical_line_number}"
+            )
+        offset = 0
+        while offset < len(line):
+            character = line[offset]
+            is_newline = character == "\n"
+            if character == "\r":
+                if offset + 1 >= len(line) or line[offset + 1] != "\n":
+                    raise ValueError(f"{label} is not valid CSV near line {physical_line_number}")
+                is_newline = True
+                offset += 1
+            if state == "quoted":
+                if character == '"':
+                    state = "after_quote"
+            elif is_newline:
+                state = "field_start"
+            elif state == "field_start":
+                if character == '"':
+                    state = "quoted"
+                elif character != ",":
+                    state = "unquoted"
+            elif state == "unquoted":
+                if character == '"':
+                    raise ValueError(f"{label} is not valid CSV near line {physical_line_number}")
+                if character == ",":
+                    state = "field_start"
+            elif state == "after_quote":
+                if character == '"':
+                    state = "quoted"
+                elif character == ",":
+                    state = "field_start"
+                else:
+                    raise ValueError(f"{label} is not valid CSV near line {physical_line_number}")
+            offset += 1
+        yield line
+    if state == "quoted":
+        raise ValueError(f"{label} is not valid CSV: unterminated quoted field")
+
+
+def _parse_date(value: str, field: str, row_number: int) -> date:
+    try:
+        result = date.fromisoformat(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"weather row {row_number} {field} must use YYYY-MM-DD") from exc
+    if result.isoformat() != value:
+        raise ValueError(f"weather row {row_number} {field} must use YYYY-MM-DD")
+    return result
+
+
+def _parse_optional_float(value: str, field: str, row_number: int) -> float | None:
+    if value == "":
+        return None
+    try:
+        decimal = Decimal(value)
+        result = float(decimal)
+    except (InvalidOperation, ValueError, OverflowError) as exc:
+        raise ValueError(f"weather row {row_number} {field} must be finite or blank") from exc
+    if not decimal.is_finite() or not math.isfinite(result):
+        raise ValueError(f"weather row {row_number} {field} must be finite or blank")
+    return result
+
+
+def _parse_aware_datetime(value: str, label: str) -> datetime:
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ValueError(f"{label} must be a non-empty ISO datetime")
+    try:
+        result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"{label} must be a timezone-aware ISO datetime") from exc
+    if result.tzinfo is None or result.utcoffset() is None:
+        raise ValueError(f"{label} must be a timezone-aware ISO datetime")
+    return result
+
+
+def _read_weather_run(data_root: Path, run_id: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    _validate_run_id(run_id)
+    path = data_root / "external" / "processed" / "weather" / run_id / "daily_weather.csv"
+    if not path.is_file():
+        raise FileNotFoundError(f"weather run {run_id} is missing: {path}")
+    label = f"weather run {run_id}"
+    normalized: list[dict[str, Any]] = []
+    evidence: list[dict[str, str]] = []
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(_strict_physical_lines(stream, label), strict=True)
+            if reader.fieldnames != WEATHER_FIELDS:
+                raise ValueError(f"{label} has invalid columns; expected exact WEATHER_FIELDS order")
+            for row_number, row in enumerate(reader, start=2):
+                if None in row or any(value is None for value in row.values()):
+                    raise ValueError(f"{label} row {row_number} has the wrong column count")
+                area_id = row["area_id"]
+                _validate_area_id(area_id)
+                parsed: dict[str, Any] = {
+                    "area_id": area_id,
+                    "weather_date": _parse_date(row["weather_date"], "weather_date", row_number),
+                }
+                for field in DAILY_WEATHER_FIELDS:
+                    parsed[field] = _parse_optional_float(row[field], field, row_number)
+                _parse_aware_datetime(row["fetched_at"], f"weather row {row_number} fetched_at")
+                normalized.append(parsed)
+                evidence.append(
+                    {
+                        "raw_path": row["raw_path"],
+                        "raw_sha256": row["raw_sha256"],
+                    }
+                )
+    except (UnicodeError, csv.Error) as exc:
+        raise ValueError(f"{label} could not be decoded as a valid CSV") from exc
+    if not normalized:
+        raise ValueError(f"{label} contains no data rows")
+    daily = pd.DataFrame(normalized, columns=("area_id", "weather_date", *DAILY_WEATHER_FIELDS))
+    return daily, pd.DataFrame(evidence, columns=("raw_path", "raw_sha256"))
+
+
+def _validate_price_metadata(frame: pd.DataFrame) -> None:
+    for row_number, row in enumerate(frame.itertuples(index=False), start=2):
+        _parse_aware_datetime(row.fetched_at, f"price row {row_number} fetched_at")
+
+
+def _resolve_raw_path(raw_path: str, row_label: str) -> Path:
+    if (
+        not isinstance(raw_path, str)
+        or not raw_path
+        or raw_path != raw_path.strip()
+        or "\\" in raw_path
+        or any(unicodedata.category(character).startswith("C") for character in raw_path)
+    ):
+        raise ValueError(f"{row_label} raw_path must be a safe project-root relative path")
+    windows_path = PureWindowsPath(raw_path)
+    relative = Path(raw_path)
+    if windows_path.is_absolute() or windows_path.drive or relative.is_absolute():
+        raise ValueError(f"{row_label} raw_path must be relative to the project root")
+    if any(part in {"", ".", ".."} for part in relative.parts):
+        raise ValueError(f"{row_label} raw_path must remain within the project root")
+    project_root = PROJECT_ROOT.resolve()
+    resolved = (project_root / relative).resolve()
+    try:
+        resolved.relative_to(project_root)
+    except ValueError as exc:
+        raise ValueError(f"{row_label} raw_path must remain within the project root") from exc
+    if not resolved.is_file():
+        raise FileNotFoundError(f"{row_label} raw artifact is missing: {raw_path}")
+    return resolved
+
+
+def _validate_raw_artifacts(evidence_frames: Iterable[pd.DataFrame]) -> list[dict[str, str]]:
+    claims: dict[Path, tuple[str, str]] = {}
+    for frame_index, frame in enumerate(evidence_frames, start=1):
+        for row_number, row in enumerate(frame.itertuples(index=False), start=2):
+            label = f"input {frame_index} row {row_number}"
+            raw_path = row.raw_path
+            expected = row.raw_sha256
+            if not isinstance(expected, str) or not _SHA256_PATTERN.fullmatch(expected):
+                raise ValueError(f"{label} raw_sha256 must be 64 lowercase hexadecimal characters")
+            resolved = _resolve_raw_path(raw_path, label)
+            previous = claims.get(resolved)
+            if previous is not None and previous[0] != expected:
+                raise ValueError(f"raw_path {raw_path!r} has conflicting SHA-256 values")
+            claims[resolved] = (expected, raw_path)
+
+    artifacts: list[dict[str, str]] = []
+    for resolved, (expected, declared_path) in sorted(
+        claims.items(), key=lambda item: item[1][1]
+    ):
+        actual = _sha256_file(resolved)
+        if actual != expected:
+            raise ValueError(f"raw artifact SHA-256 mismatch: {declared_path}")
+        artifacts.append({"path": declared_path, "sha256": actual})
+    return artifacts
+
+
+def _portable_input_path(path: Path, sha256: str) -> str:
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return f"external/{sha256[:16]}/{resolved.name}"
+
+
+def _input_record(role: str, path: Path, *, run_id: str | None = None) -> dict[str, str]:
+    if not path.is_file():
+        label = f"price run {run_id}" if role == "price_csv" else f"{role} input"
+        raise FileNotFoundError(f"{label} is missing: {path}")
+    sha256 = _sha256_file(path)
+    result = {
+        "role": role,
+        "path": _portable_input_path(path, sha256),
+        "sha256": sha256,
+    }
+    if run_id is not None:
+        result["run_id"] = run_id
+    return result
+
+
+def _split_for_week(value: Any, row_number: int) -> str:
+    if not isinstance(value, pd.Timestamp) or pd.isna(value) or value.tzinfo is not None:
+        raise ValueError(f"row {row_number} week_end must be an unzoned timestamp")
+    week_end = value.date()
+    if week_end.weekday() != 6:
+        raise ValueError(f"row {row_number} week_end must be a Sunday")
+    if week_end <= _TRAIN_END:
+        return "train"
+    if _VALIDATION_START <= week_end <= _VALIDATION_END:
+        return "validation"
+    if _TEST_START <= week_end <= _TEST_END:
+        return "test"
+    raise ValueError(
+        f"row {row_number} week_end {week_end.isoformat()} is outside the supported split range"
+    )
+
+
+def _audit_columns(columns: Sequence[str]) -> list[str]:
+    suffixes = ("_known_from", "_period_end", "_published_at", "_record_id", "_source_level")
+    return [column for column in columns if column.endswith(suffixes)]
+
+
+def _stable_output_columns(frame: pd.DataFrame) -> tuple[list[str], list[str], list[str]]:
+    missing_identity = [column for column in _IDENTITY_COLUMNS if column not in frame.columns]
+    if missing_identity:
+        raise ValueError(f"assembled features are missing identity columns: {missing_identity}")
+    missing_targets = [column for column in _TARGET_COLUMNS if column not in frame.columns]
+    if missing_targets:
+        raise ValueError(f"assembled features are missing target columns: {missing_targets}")
+
+    identity_and_split = [*_IDENTITY_COLUMNS, "split"]
+    audits = _audit_columns(list(frame.columns))
+    body = [
+        column
+        for column in frame.columns
+        if column not in {*identity_and_split, *_TARGET_COLUMNS}
+    ]
+    price_body = [
+        column
+        for column in PRICE_OUTPUT_COLUMNS
+        if column not in {*_IDENTITY_COLUMNS, *_TARGET_COLUMNS, "week_end"}
+        and column in body
+    ]
+    weather_body = [
+        column for column in (*WEEKLY_WEATHER_FEATURES, "weather_missing") if column in body
+    ]
+    remaining = [
+        column for column in body if column not in {*price_body, *weather_body}
+    ]
+    ordered = [*identity_and_split, *price_body, *weather_body, *remaining, *_TARGET_COLUMNS]
+    if len(ordered) != len(set(ordered)) or set(ordered) != set(frame.columns):
+        raise AssertionError("stable output column assembly lost or duplicated columns")
+    features = [
+        column
+        for column in ordered
+        if column not in {*identity_and_split, *_TARGET_COLUMNS, *audits, *_ROLLING_COLUMNS}
+    ]
+    return ordered, features, audits
+
+
+def _csv_value(value: Any, column: str, row_number: int) -> str:
+    if value is None or value is pd.NA:
+        return ""
+    if isinstance(value, (float, np.floating)) and math.isnan(float(value)):
+        return ""
+    if isinstance(value, pd.Timestamp):
+        if pd.isna(value):
+            return ""
+        if value.tzinfo is not None:
+            return value.isoformat()
+        if value.time() == datetime.min.time():
+            return value.date().isoformat()
+        return value.isoformat()
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, (bool, np.bool_)):
+        return "true" if bool(value) else "false"
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            raise ValueError(f"row {row_number} {column} must be finite or missing")
+        return format(value, "f")
+    if isinstance(value, (float, np.floating)):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError(f"row {row_number} {column} must be finite or missing")
+        return format(number, ".17g")
+    if isinstance(value, str):
+        return value
+    raise TypeError(f"row {row_number} {column} has unsupported output type {type(value).__name__}")
+
+
+def _serialize_csv(frame: pd.DataFrame) -> bytes:
+    text = io.StringIO(newline="")
+    writer = csv.DictWriter(text, fieldnames=list(frame.columns), lineterminator="\n")
+    writer.writeheader()
+    for row_number, row in enumerate(frame.itertuples(index=False, name=None), start=2):
+        writer.writerow(
+            {
+                column: _csv_value(value, column, row_number)
+                for column, value in zip(frame.columns, row, strict=True)
+            }
+        )
+    return b"\xef\xbb\xbf" + text.getvalue().encode("utf-8")
+
+
+def _json_bytes(value: dict[str, Any]) -> bytes:
+    return (
+        json.dumps(
+            value,
+            ensure_ascii=False,
+            sort_keys=True,
+            indent=2,
+            allow_nan=False,
+        )
+        + "\n"
+    ).encode("utf-8")
+
+
+def _reserve_output_run(output_root: Path, requested_run_id: str | None) -> tuple[str, Path]:
+    output_root.mkdir(parents=True, exist_ok=True)
+    reservations = output_root / ".runs"
+    reservations.mkdir(exist_ok=True)
+    for _ in range(100):
+        candidate = requested_run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        _validate_run_id(candidate)
+        final = output_root / candidate
+        if final.exists():
+            if requested_run_id is not None:
+                raise FileExistsError(f"output run already exists: {candidate}")
+            continue
+        reservation = reservations / candidate
+        try:
+            reservation.mkdir()
+        except FileExistsError:
+            if requested_run_id is not None:
+                raise FileExistsError(f"output run is already being built: {candidate}") from None
+            continue
+        if final.exists():
+            reservation.rmdir()
+            if requested_run_id is not None:
+                raise FileExistsError(f"output run already exists: {candidate}")
+            continue
+        return candidate, reservation
+    raise FileExistsError("could not reserve a unique default feature run_id")
+
+
+def _remove_empty_directory(path: Path) -> None:
+    try:
+        path.rmdir()
+    except (FileNotFoundError, OSError):
+        pass
+
+
+def build_weekly_feature_batch(
+    data_root: Path,
+    weather_run_id: str,
+    price_run_ids: tuple[str, ...],
+    areas_path: Path,
+    production_stats_path: Path,
+    policy_events_path: Path,
+    supply_signals_path: Path,
+    output_root: Path,
+    run_id: str | None = None,
+) -> FeatureBuildResult:
+    """Assemble one immutable, auditable weekly training-data batch."""
+
+    data_root = Path(data_root).resolve()
+    output_root = Path(output_root).resolve()
+    areas_path = Path(areas_path).resolve()
+    production_stats_path = Path(production_stats_path).resolve()
+    policy_events_path = Path(policy_events_path).resolve()
+    supply_signals_path = Path(supply_signals_path).resolve()
+    if not isinstance(price_run_ids, tuple) or not price_run_ids:
+        raise ValueError("price_run_ids must be a non-empty tuple")
+    if len(set(price_run_ids)) != len(price_run_ids):
+        raise ValueError("price_run_ids contains a duplicate run_id")
+    for price_run_id in price_run_ids:
+        _validate_run_id(price_run_id)
+    _validate_run_id(weather_run_id)
+    if run_id is not None:
+        _validate_run_id(run_id)
+
+    reserved_run_id, reservation = _reserve_output_run(output_root, run_id)
+    final_directory = output_root / reserved_run_id
+    temporary_directory = output_root / f".{reserved_run_id}.tmp-{uuid.uuid4().hex}"
+    try:
+        temporary_directory.mkdir()
+        price_paths = [
+            data_root / "processed" / price_run_id / "prices.csv"
+            for price_run_id in price_run_ids
+        ]
+        weather_path = (
+            data_root
+            / "external"
+            / "processed"
+            / "weather"
+            / weather_run_id
+            / "daily_weather.csv"
+        )
+        inputs = [
+            *(
+                _input_record("price_csv", path, run_id=selected_run)
+                for path, selected_run in zip(price_paths, price_run_ids, strict=True)
+            ),
+            _input_record("weather_csv", weather_path, run_id=weather_run_id),
+            _input_record("production_areas", areas_path),
+            _input_record("production_statistics", production_stats_path),
+            _input_record("policy_events", policy_events_path),
+            _input_record("supply_signals", supply_signals_path),
+        ]
+
+        price_daily = read_price_runs(data_root, price_run_ids)
+        _validate_price_metadata(price_daily)
+        weather_daily, weather_evidence = _read_weather_run(data_root, weather_run_id)
+        raw_artifacts = _validate_raw_artifacts(
+            (
+                price_daily.loc[:, ["raw_path", "raw_sha256"]],
+                weather_evidence,
+            )
+        )
+
+        mappings = load_production_areas(areas_path)
+        production_statistics = load_production_statistics(production_stats_path)
+        policy_events = load_policy_events(policy_events_path)
+        supply_signals = load_supply_signals(supply_signals_path)
+
+        price_weekly = build_weekly_price_features(price_daily)
+        weather_weekly = build_weekly_weather(weather_daily)
+        with_weather = attach_weather(price_weekly, mappings, weather_weekly)
+        if len(with_weather) != len(price_weekly):
+            raise AssertionError("weather join changed feature row cardinality")
+        assembled = attach_slow_variables(
+            with_weather,
+            production_statistics,
+            policy_events,
+            supply_signals,
+        )
+        if len(assembled) != len(price_weekly):
+            raise AssertionError("slow-variable join changed feature row cardinality")
+        if assembled.duplicated(["series_id", "week_end"], keep=False).any():
+            raise AssertionError("feature assembly created duplicate series/week keys")
+        assembled["split"] = [
+            _split_for_week(value, row_number)
+            for row_number, value in enumerate(assembled["week_end"], start=2)
+        ]
+
+        output_columns, feature_columns, audit_columns = _stable_output_columns(assembled)
+        assembled = assembled.loc[:, output_columns].sort_values(
+            ["series_id", "week_end"], kind="stable"
+        ).reset_index(drop=True)
+        assert_no_future_information(assembled)
+        source_counts = Counter(signal.source_level for signal in supply_signals)
+        quality = build_feature_quality(assembled, mappings, source_counts)
+
+        csv_bytes = _serialize_csv(assembled)
+        temporary_csv = temporary_directory / "weekly_features.csv"
+        _atomic_write(temporary_csv, csv_bytes)
+        output_sha256 = _sha256_file(temporary_csv)
+        raw_summary_payload = json.dumps(
+            raw_artifacts, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        manifest: dict[str, Any] = {
+            "schema": "herb-price-weekly-features",
+            "schema_version": 1,
+            "run_id": reserved_run_id,
+            "built_at": datetime.now(timezone.utc).isoformat(),
+            "week_definition": "W-SUN",
+            "split_boundaries": {
+                "train": {"end": _TRAIN_END.isoformat()},
+                "validation": {
+                    "start": _VALIDATION_START.isoformat(),
+                    "end": _VALIDATION_END.isoformat(),
+                },
+                "test": {
+                    "start": _TEST_START.isoformat(),
+                    "end": _TEST_END.isoformat(),
+                },
+            },
+            "price_run_ids": list(price_run_ids),
+            "weather_run_id": weather_run_id,
+            "inputs": inputs,
+            "raw_artifacts": {
+                "count": len(raw_artifacts),
+                "artifacts": raw_artifacts,
+                "summary_sha256": hashlib.sha256(raw_summary_payload).hexdigest(),
+            },
+            "identity_columns": list(_IDENTITY_COLUMNS),
+            "split_column": "split",
+            "feature_columns": feature_columns,
+            "derived_columns": list(_ROLLING_COLUMNS),
+            "target_columns": list(_TARGET_COLUMNS),
+            "audit_columns": audit_columns,
+            "output_columns": output_columns,
+            "output_rows": int(len(assembled)),
+            "output_path": "weekly_features.csv",
+            "output_sha256": output_sha256,
+        }
+        _atomic_write(temporary_directory / "quality.json", _json_bytes(quality))
+        _atomic_write(temporary_directory / "manifest.json", _json_bytes(manifest))
+
+        if final_directory.exists():
+            raise FileExistsError(f"output run already exists: {reserved_run_id}")
+        os.rename(temporary_directory, final_directory)
+        return FeatureBuildResult(
+            run_id=reserved_run_id,
+            csv_path=final_directory / "weekly_features.csv",
+            manifest_path=final_directory / "manifest.json",
+            quality_path=final_directory / "quality.json",
+            manifest=manifest,
+            quality=quality,
+        )
+    finally:
+        if temporary_directory.exists():
+            shutil.rmtree(temporary_directory)
+        _remove_empty_directory(reservation)
+        _remove_empty_directory(reservation.parent)
