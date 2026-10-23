@@ -45,6 +45,28 @@ def _daily(area_id: str, day: str, **overrides: object) -> dict[str, object]:
     return {"area_id": area_id, "weather_date": day, **WEATHER_VALUES, **overrides}
 
 
+def _weather_week(
+    area_id: str,
+    week_end: str,
+    *,
+    temperature_mean_c: float = 10.0,
+    precipitation_mm: float = 0.0,
+) -> list[dict[str, object]]:
+    sunday = pd.Timestamp(week_end)
+    monday = sunday - pd.Timedelta(days=6)
+    return [
+        _daily(
+            area_id,
+            (monday + pd.Timedelta(days=offset)).date().isoformat(),
+            temperature_mean_c=temperature_mean_c,
+            temperature_max_c=temperature_mean_c + 4,
+            temperature_min_c=temperature_mean_c - 4,
+            precipitation_mm=precipitation_mm,
+        )
+        for offset in range(7)
+    ]
+
+
 def _prices(*week_ends: str, herb: str = "党参", origin: str = "甘肃") -> pd.DataFrame:
     return pd.DataFrame(
         [
@@ -185,18 +207,18 @@ def _supply(
 def test_build_weekly_weather_aggregates_all_fields_and_trailing_dry_days() -> None:
     daily = pd.DataFrame(
         [
-            _daily("a", "2024-01-01", temperature_mean_c=8, temperature_max_c=11,
-                   temperature_min_c=3, precipitation_mm=2, relative_humidity_pct=50,
-                   wind_speed_m_s=1, solar_radiation_kwh_m2_day=3),
-            _daily("a", "2024-01-05", temperature_mean_c=10, temperature_max_c=15,
-                   temperature_min_c=4, precipitation_mm=0, relative_humidity_pct=60,
-                   wind_speed_m_s=3, solar_radiation_kwh_m2_day=5),
-            _daily("a", "2024-01-06", temperature_mean_c=12, temperature_max_c=17,
-                   temperature_min_c=5, precipitation_mm=0, relative_humidity_pct=70,
-                   wind_speed_m_s=2, solar_radiation_kwh_m2_day=4),
-            _daily("a", "2024-01-07", temperature_mean_c=14, temperature_max_c=19,
-                   temperature_min_c=6, precipitation_mm=0, relative_humidity_pct=80,
-                   wind_speed_m_s=4, solar_radiation_kwh_m2_day=6),
+            _daily(
+                "a",
+                f"2024-01-0{day}",
+                temperature_mean_c=day + 7,
+                temperature_max_c=day + 12,
+                temperature_min_c=day + 2,
+                precipitation_mm=2 if day == 4 else 0,
+                relative_humidity_pct=day + 49,
+                wind_speed_m_s=day,
+                solar_radiation_kwh_m2_day=day + 2,
+            )
+            for day in range(1, 8)
         ]
     )
 
@@ -208,24 +230,26 @@ def test_build_weekly_weather_aggregates_all_fields_and_trailing_dry_days() -> N
     assert row["temperature_max_c"] == 19
     assert row["temperature_min_c"] == 3
     assert row["precipitation_mm"] == 2
-    assert row["relative_humidity_pct"] == 65
-    assert row["wind_speed_m_s"] == 2.5
-    assert row["solar_radiation_kwh_m2_day"] == 4.5
+    assert row["relative_humidity_pct"] == 53
+    assert row["wind_speed_m_s"] == 4
+    assert row["solar_radiation_kwh_m2_day"] == 6
     assert row["rain_day_count"] == 1
     assert row["trailing_dry_day_count"] == 3
+    assert row["weather_observed_day_count"] == 7
+    assert row["weather_week_complete"]
 
 
 def test_weather_anomalies_use_only_current_and_past_and_prior_years() -> None:
     daily = pd.DataFrame(
         [
-            _daily("a", "2023-01-08", temperature_mean_c=4, precipitation_mm=8),
-            _daily("a", "2024-01-07", temperature_mean_c=10, precipitation_mm=2),
-            _daily("a", "2024-01-14", temperature_mean_c=14, precipitation_mm=6),
-            _daily("a", "2025-01-05", temperature_mean_c=100, precipitation_mm=100),
+            *_weather_week("a", "2023-01-08", temperature_mean_c=4, precipitation_mm=8),
+            *_weather_week("a", "2024-01-07", temperature_mean_c=10, precipitation_mm=2),
+            *_weather_week("a", "2024-01-14", temperature_mean_c=14, precipitation_mm=6),
+            *_weather_week("a", "2025-01-05", temperature_mean_c=60, precipitation_mm=100),
         ]
     )
 
-    early = build_weekly_weather(daily.iloc[:3])
+    early = build_weekly_weather(daily.iloc[:21])
     with_future = build_weekly_weather(daily)
     row = with_future.loc[with_future["week_end"] == "2024-01-14"].iloc[0]
 
@@ -234,20 +258,19 @@ def test_weather_anomalies_use_only_current_and_past_and_prior_years() -> None:
         row,
         check_names=False,
     )
-    assert row["temperature_mean_c_anomaly_4w"] == 2
-    assert row["precipitation_mm_anomaly_4w"] == 2
+    assert pd.isna(row["temperature_mean_c_anomaly_4w"])
+    assert pd.isna(row["precipitation_mm_anomaly_4w"])
     history_row = with_future.loc[with_future["week_end"] == "2024-01-07"].iloc[0]
     assert history_row["temperature_mean_c_anomaly_climatology"] == 6
-    assert history_row["precipitation_mm_anomaly_climatology"] == -6
+    assert history_row["precipitation_mm_anomaly_climatology"] == -42
     assert pd.isna(with_future.iloc[0]["temperature_mean_c_anomaly_climatology"])
 
 
 def test_weather_long_gap_does_not_forge_weeks_dry_streak_or_rolling_baseline() -> None:
     daily = pd.DataFrame(
         [
-            _daily("a", "2024-01-07", temperature_mean_c=1),
-            _daily("a", "2025-08-16", temperature_mean_c=20),
-            _daily("a", "2025-08-17", temperature_mean_c=22),
+            *_weather_week("a", "2024-01-07", temperature_mean_c=1),
+            *_weather_week("a", "2025-08-17", temperature_mean_c=20),
         ]
     )
 
@@ -255,8 +278,8 @@ def test_weather_long_gap_does_not_forge_weeks_dry_streak_or_rolling_baseline() 
 
     assert weekly["week_end"].tolist() == [pd.Timestamp("2024-01-07"), pd.Timestamp("2025-08-17")]
     late = weekly.iloc[1]
-    assert late["trailing_dry_day_count"] == 2
-    assert late["temperature_mean_c_anomaly_4w"] == 0
+    assert pd.isna(late["trailing_dry_day_count"])
+    assert pd.isna(late["temperature_mean_c_anomaly_4w"])
 
 
 @pytest.mark.parametrize(
@@ -276,12 +299,113 @@ def test_build_weekly_weather_rejects_invalid_contract(mutator, message: str) ->
         build_weekly_weather(mutator(frame))
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("precipitation_mm", -0.1),
+        ("relative_humidity_pct", 100.1),
+        ("wind_speed_m_s", -0.1),
+        ("solar_radiation_kwh_m2_day", -0.1),
+    ],
+)
+def test_build_weekly_weather_reuses_daily_quality_bounds(field: str, value: float) -> None:
+    frame = pd.DataFrame(_weather_week("a", "2024-01-07"))
+    frame.loc[0, field] = value
+    with pytest.raises(ValueError, match=field):
+        build_weekly_weather(frame)
+
+
+def test_build_weekly_weather_rejects_temperature_order_violations() -> None:
+    frame = pd.DataFrame(_weather_week("a", "2024-01-07"))
+    frame.loc[0, ["temperature_min_c", "temperature_mean_c", "temperature_max_c"]] = [
+        12,
+        10,
+        11,
+    ]
+    with pytest.raises(ValueError, match="temperature order"):
+        build_weekly_weather(frame)
+
+
 def test_precipitation_all_missing_stays_missing_instead_of_zero() -> None:
     weekly = build_weekly_weather(
-        pd.DataFrame([_daily("a", "2024-01-07", precipitation_mm=np.nan)])
+        pd.DataFrame(
+            [
+                row | {"precipitation_mm": np.nan}
+                for row in _weather_week("a", "2024-01-07")
+            ]
+        )
     )
     assert pd.isna(weekly.loc[0, "precipitation_mm"])
     assert pd.isna(weekly.loc[0, "rain_day_count"])
+
+
+def test_weekly_weather_requires_every_calendar_day_and_field_value() -> None:
+    missing_tuesday = pd.DataFrame(_weather_week("a", "2024-01-07")).iloc[[0, 2, 3, 4, 5, 6]]
+    partial = build_weekly_weather(missing_tuesday)
+    assert partial.loc[0, "weather_observed_day_count"] == 6
+    assert not partial.loc[0, "weather_week_complete"]
+    assert partial.loc[0, list(WEATHER_VALUES)].isna().all()
+    assert pd.isna(partial.loc[0, "rain_day_count"])
+    assert pd.isna(partial.loc[0, "trailing_dry_day_count"])
+
+    one_missing_field = pd.DataFrame(_weather_week("a", "2024-01-07"))
+    one_missing_field.loc[2, "wind_speed_m_s"] = np.nan
+    weekly = build_weekly_weather(one_missing_field)
+    assert weekly.loc[0, "weather_week_complete"]
+    assert pd.isna(weekly.loc[0, "wind_speed_m_s"])
+    assert weekly.loc[0, "temperature_mean_c"] == 10
+
+
+def test_dry_streak_stays_unknown_after_missing_until_rain_resets_it() -> None:
+    first = _weather_week("a", "2024-01-07")
+    first[1]["precipitation_mm"] = np.nan
+    second = _weather_week("a", "2024-01-14")
+    second[0]["precipitation_mm"] = 1
+    weekly = build_weekly_weather(pd.DataFrame([*first, *second]))
+
+    assert pd.isna(weekly.loc[weekly["week_end"] == "2024-01-07", "trailing_dry_day_count"].iloc[0])
+    assert weekly.loc[weekly["week_end"] == "2024-01-14", "trailing_dry_day_count"].iloc[0] == 6
+
+    sunday_missing = _weather_week("b", "2024-01-07")
+    sunday_missing[-1]["precipitation_mm"] = np.nan
+    sunday_week = build_weekly_weather(pd.DataFrame(sunday_missing))
+    assert pd.isna(sunday_week.loc[0, "trailing_dry_day_count"])
+
+
+def test_four_week_anomaly_uses_four_prior_exact_calendar_weeks() -> None:
+    rows: list[dict[str, object]] = []
+    for week_end, temperature, precipitation in (
+        ("2024-01-07", 1, 10),
+        ("2024-01-14", 2, 20),
+        ("2024-01-21", 3, 30),
+        ("2024-01-28", 4, 40),
+        ("2024-02-04", 10, 100),
+    ):
+        rows.extend(
+            _weather_week(
+                "a",
+                week_end,
+                temperature_mean_c=temperature,
+                precipitation_mm=precipitation,
+            )
+        )
+    weekly = build_weekly_weather(pd.DataFrame(rows))
+
+    assert weekly.iloc[:4]["temperature_mean_c_anomaly_4w"].isna().all()
+    assert weekly.iloc[4]["temperature_mean_c_anomaly_4w"] == 7.5
+    assert weekly.iloc[4]["precipitation_mm_anomaly_4w"] == 525
+
+
+def test_climatology_matches_iso_week_53_only_to_earlier_week_53() -> None:
+    rows = [
+        *_weather_week("a", "2021-01-03", temperature_mean_c=5),
+        *_weather_week("a", "2027-01-03", temperature_mean_c=9),
+    ]
+    weekly = build_weekly_weather(pd.DataFrame(rows))
+    assert int(weekly.loc[0, "week_end"].isocalendar().week) == 53
+    assert int(weekly.loc[1, "week_end"].isocalendar().week) == 53
+    assert pd.isna(weekly.loc[0, "temperature_mean_c_anomaly_climatology"])
+    assert weekly.loc[1, "temperature_mean_c_anomaly_climatology"] == 4
 
 
 def test_attach_weather_weights_resolved_areas_and_preserves_input() -> None:
@@ -291,8 +415,8 @@ def test_attach_weather_weights_resolved_areas_and_preserves_input() -> None:
     weekly = build_weekly_weather(
         pd.DataFrame(
             [
-                _daily("a", "2024-01-07", temperature_mean_c=10),
-                _daily("b", "2024-01-07", temperature_mean_c=20),
+                *_weather_week("a", "2024-01-07", temperature_mean_c=10),
+                *_weather_week("b", "2024-01-07", temperature_mean_c=20),
             ]
         )
     )
@@ -303,7 +427,7 @@ def test_attach_weather_weights_resolved_areas_and_preserves_input() -> None:
     assert len(result) == 1
     assert result.loc[0, "production_area_id"] == "a|b"
     assert result.loc[0, "temperature_mean_c"] == 17.5
-    assert not result.loc[0, "weather_missing"]
+    assert result.loc[0, "weather_missing"]  # anomaly history is not available yet
 
 
 def test_attach_weather_unresolved_or_incomplete_area_set_is_all_missing() -> None:
@@ -314,7 +438,7 @@ def test_attach_weather_unresolved_or_incomplete_area_set_is_all_missing() -> No
     assert pd.isna(unresolved.loc[0, "temperature_mean_c"])
 
     mappings = _mapping(_area("a", 0.5), _area("b", 0.5))
-    only_a = build_weekly_weather(pd.DataFrame([_daily("a", "2024-01-07")]))
+    only_a = build_weekly_weather(pd.DataFrame(_weather_week("a", "2024-01-07")))
     incomplete = attach_weather(prices, mappings, only_a)
     assert incomplete.loc[0, "production_area_id"] == "a|b"
     assert incomplete.loc[0, "weather_missing"]
@@ -325,7 +449,12 @@ def test_attach_weather_flags_missing_core_measurement_without_erasing_other_fie
     prices = _prices("2024-01-07")
     mappings = _mapping(_area("a"))
     weekly = build_weekly_weather(
-        pd.DataFrame([_daily("a", "2024-01-07", precipitation_mm=np.nan)])
+        pd.DataFrame(
+            [
+                row | {"precipitation_mm": np.nan}
+                for row in _weather_week("a", "2024-01-07")
+            ]
+        )
     )
 
     result = attach_weather(prices, mappings, weekly)
@@ -337,13 +466,56 @@ def test_attach_weather_flags_missing_core_measurement_without_erasing_other_fie
 
 def test_attach_weather_rejects_bad_weights_duplicate_weather_and_unknown_mapping() -> None:
     prices = _prices("2024-01-07")
-    weekly = build_weekly_weather(pd.DataFrame([_daily("a", "2024-01-07")]))
+    weekly = build_weekly_weather(pd.DataFrame(_weather_week("a", "2024-01-07")))
     with pytest.raises(ValueError, match="weights.*sum"):
         attach_weather(prices, _mapping(_area("a", 0.9)), weekly)
     with pytest.raises(ValueError, match="duplicate.*area_id.*week_end"):
         attach_weather(prices, _mapping(_area("a")), pd.concat([weekly, weekly]))
     with pytest.raises(ValueError, match="mapping"):
         attach_weather(_prices("2024-01-07", herb="黄芪"), _mapping(_area("a")), weekly)
+
+
+def test_attach_weather_is_complete_only_when_every_training_feature_exists() -> None:
+    rows: list[dict[str, object]] = []
+    rows.extend(
+        _weather_week("a", "2023-02-05", temperature_mean_c=5, precipitation_mm=1)
+    )
+    for week_end, temperature in (
+        ("2024-01-07", 1),
+        ("2024-01-14", 2),
+        ("2024-01-21", 3),
+        ("2024-01-28", 4),
+        ("2024-02-04", 10),
+    ):
+        rows.extend(
+            _weather_week("a", week_end, temperature_mean_c=temperature, precipitation_mm=1)
+        )
+    weekly = build_weekly_weather(pd.DataFrame(rows))
+
+    complete = attach_weather(_prices("2024-02-04"), _mapping(_area("a")), weekly)
+    assert not complete.loc[0, "weather_missing"]
+
+    incomplete = attach_weather(_prices("2024-01-07"), _mapping(_area("a")), weekly)
+    assert incomplete.loc[0, "weather_missing"]
+    assert pd.isna(incomplete.loc[0, "temperature_mean_c_anomaly_4w"])
+
+    audit_partial = weekly.copy()
+    target = audit_partial["week_end"] == "2024-02-04"
+    audit_partial.loc[target, "weather_observed_day_count"] = 6
+    audit_partial.loc[target, "weather_week_complete"] = False
+    rejected_partial = attach_weather(
+        _prices("2024-02-04"), _mapping(_area("a")), audit_partial
+    )
+    assert rejected_partial.loc[0, "weather_missing"]
+    assert pd.isna(rejected_partial.loc[0, "temperature_mean_c"])
+
+
+def test_attach_weather_empty_output_has_stable_dtypes() -> None:
+    empty_prices = _prices("2024-01-07").iloc[0:0]
+    result = attach_weather(empty_prices, {}, pd.DataFrame())
+    assert result["production_area_id"].dtype == object
+    assert result["weather_missing"].dtype == bool
+    assert result["temperature_mean_c"].dtype == np.dtype("float64")
 
 
 def test_production_asof_scope_metadata_and_future_leakage() -> None:
@@ -375,19 +547,44 @@ def test_production_asof_scope_metadata_and_future_leakage() -> None:
     assert after["production_area_mu"] != after["context_production_area_mu"]
 
 
-def test_production_same_day_tie_is_deterministic_and_invalid_decimal_is_rejected() -> None:
+def test_production_conflicting_same_period_evidence_is_rejected() -> None:
     prices = _prices("2024-03-03")
     first = _stat("a-record", value="100")
     second = _stat("z-record", value="200")
+    with pytest.raises(ValueError, match="conflicting production evidence"):
+        attach_slow_variables(prices, [second, first], [], [])
+    changed_period_start = replace(second, value=first.value, period_start=date(2023, 2, 1))
+    with pytest.raises(ValueError, match="conflicting production evidence"):
+        attach_slow_variables(prices, [first, changed_period_start], [], [])
+
+
+def test_identical_production_evidence_is_deterministic_and_invalid_decimal_is_rejected() -> None:
+    prices = _prices("2024-03-03")
+    first = _stat("a-record", value="100")
+    second = _stat("z-record", value="100")
     left = attach_slow_variables(prices, [second, first], [], [])
     right = attach_slow_variables(prices, [first, second], [], [])
     pd.testing.assert_frame_equal(left, right)
-    assert left.loc[0, "production_area_mu"] == 200
+    assert left.loc[0, "production_area_mu"] == 100
     assert left.loc[0, "production_area_mu_record_id"] == "z-record"
 
     too_precise = replace(first, value=Decimal("1.00000000000000000000000000001"))
     with pytest.raises(ValueError, match="precision"):
         attach_slow_variables(prices, [too_precise], [], [])
+
+
+def test_production_rejects_future_periods_and_negative_values() -> None:
+    prices = _prices("2024-03-03")
+    future_period = _stat(
+        "future-period",
+        period_end=date(2024, 12, 31),
+        published_at=date(2024, 3, 1),
+        known_from=date(2024, 3, 1),
+    )
+    with pytest.raises(ValueError, match="period_end.*known_from"):
+        attach_slow_variables(prices, [future_period], [], [])
+    with pytest.raises(ValueError, match="non-negative"):
+        attach_slow_variables(prices, [_stat("negative", value="-1")], [], [])
 
 
 def test_policy_requires_known_and_effective_dates_and_separates_context() -> None:
@@ -445,6 +642,26 @@ def test_policy_expiry_and_unknown_values_remain_null() -> None:
     assert pd.isna(result.loc[0, "policy_insurance_support"])
     assert result.loc[1, "active_policy_count"] == 0
     assert not result.loc[1, "active_policy_count_missing"]
+
+
+def test_policy_rejects_invalid_evidence_and_negative_money() -> None:
+    prices = _prices("2024-03-10")
+    non_explicit_subsidy = replace(
+        _policy("non-explicit", subsidy="100"), evidence_level="direction_only"
+    )
+    with pytest.raises(ValueError, match="evidence_level.*subsidy"):
+        attach_slow_variables(prices, [], [non_explicit_subsidy], [])
+    with pytest.raises(ValueError, match="evidence_level"):
+        attach_slow_variables(
+            prices,
+            [],
+            [replace(_policy("invalid-level"), evidence_level="hearsay")],
+            [],
+        )
+    for field in ("subsidy_yuan_per_mu", "budget_yuan", "minimum_area_mu"):
+        invalid = replace(_policy(f"negative-{field}"), **{field: Decimal("-1")})
+        with pytest.raises(ValueError, match="non-negative"):
+            attach_slow_variables(prices, [], [invalid], [])
 
 
 def test_policy_counts_distinguish_unknown_evidence_from_known_inactive_evidence() -> None:
@@ -523,7 +740,7 @@ def test_supply_availability_week_asof_sum_units_staleness_and_source_level() ->
     signals = [
         _supply("a", value="32"),
         _supply("b", value="8"),
-        _supply("c", unit="kg", value="3", source_level="government_report"),
+        _supply("c", unit="kg", value="3", source_level="official"),
     ]
 
     result = attach_slow_variables(prices, [], [], signals)
@@ -538,6 +755,19 @@ def test_supply_availability_week_asof_sum_units_staleness_and_source_level() ->
     assert result.loc[2, "supply_arrival_tonne_weeks_since_last_record"] == 1
 
 
+def test_supply_source_tiers_are_stably_merged_with_same_week_decimal_sum() -> None:
+    prices = _prices("2026-06-07")
+    signals = [
+        _supply("official", value="0.1", source_level="official"),
+        _supply("merchant", value="0.2", source_level="merchant_report"),
+    ]
+    left = attach_slow_variables(prices, [], [], signals)
+    right = attach_slow_variables(prices, [], [], list(reversed(signals)))
+    pd.testing.assert_frame_equal(left, right)
+    assert left.loc[0, "supply_arrival_tonne"] == 0.3
+    assert left.loc[0, "supply_arrival_tonne_source_level"] == "merchant_report|official"
+
+
 def test_supply_rejects_duplicate_records_and_slug_collisions() -> None:
     prices = _prices("2026-06-07")
     record = _supply("same")
@@ -549,6 +779,84 @@ def test_supply_rejects_duplicate_records_and_slug_collisions() -> None:
             [],
             [],
             [_supply("a", metric="arrival-rate"), _supply("b", metric="arrival rate")],
+        )
+
+
+def test_supply_rejects_negative_values_invalid_tiers_and_generated_column_collisions() -> None:
+    prices = _prices("2026-06-07")
+    with pytest.raises(ValueError, match="non-negative"):
+        attach_slow_variables(prices, [], [], [_supply("negative", value="-1")])
+    with pytest.raises(ValueError, match="source_level"):
+        attach_slow_variables(
+            prices, [], [], [_supply("bad-tier", source_level="government_report")]
+        )
+    with pytest.raises(ValueError, match="column collision"):
+        attach_slow_variables(
+            prices,
+            [],
+            [],
+            [_supply("a"), _supply("b", unit="tonne missing")],
+        )
+    with pytest.raises(ValueError, match="column collision"):
+        attach_slow_variables(
+            prices.assign(supply_arrival_tonne=123.0),
+            [],
+            [],
+            [_supply("a")],
+        )
+
+
+def test_decimal_sums_are_exact_before_float_conversion() -> None:
+    prices = _prices("2026-06-07")
+    supply = attach_slow_variables(
+        prices,
+        [],
+        [],
+        [_supply("a", value="0.1"), _supply("b", value="0.2")],
+    )
+    assert supply.loc[0, "supply_arrival_tonne"] == 0.3
+
+    policy = attach_slow_variables(
+        _prices("2024-03-10"),
+        [],
+        [_policy("a", subsidy="0.1"), _policy("b", subsidy="0.2")],
+        [],
+    )
+    assert policy.loc[0, "policy_subsidy_yuan_per_mu_sum"] == 0.3
+
+    with pytest.raises(ValueError, match="precision"):
+        attach_slow_variables(
+            prices,
+            [],
+            [],
+            [
+                _supply("large", value="9007199254740992"),
+                _supply("one", value="1"),
+            ],
+        )
+    with pytest.raises(ValueError, match="finite|represented"):
+        attach_slow_variables(
+            prices,
+            [],
+            [],
+            [_supply("huge-a", value="1e308"), _supply("huge-b", value="1e308")],
+        )
+    with pytest.raises(ValueError, match="precision"):
+        attach_slow_variables(
+            _prices("2024-03-10"),
+            [],
+            [
+                _policy("large", subsidy="9007199254740992"),
+                _policy("one", subsidy="1"),
+            ],
+            [],
+        )
+    with pytest.raises(ValueError, match="finite|represented"):
+        attach_slow_variables(
+            _prices("2024-03-10"),
+            [],
+            [_policy("huge-a", subsidy="1e308"), _policy("huge-b", subsidy="1e308")],
+            [],
         )
 
 
@@ -566,6 +874,19 @@ def test_slow_variable_join_preserves_price_rows_order_and_key_uniqueness() -> N
     assert result[["series_id", "week_end"]].values.tolist() == original[["series_id", "week_end"]].values.tolist()
     assert len(result) == len(prices)
     assert not result.duplicated(["series_id", "week_end"]).any()
+
+
+def test_feature_joins_intentionally_return_stable_range_index_for_nonunique_input_index() -> None:
+    prices = pd.concat(
+        [_prices("2024-03-03"), _prices("2024-03-10").assign(series_id="series-b")],
+        ignore_index=True,
+    )
+    prices.index = [7, 7]
+    slow = attach_slow_variables(prices, [], [], [])
+    assert slow.index.equals(pd.RangeIndex(2))
+
+    weather = attach_weather(prices, _mapping(_area("a")), pd.DataFrame())
+    assert weather.index.equals(pd.RangeIndex(2))
 
 
 def test_curated_external_rows_smoke_without_cross_scope_contamination() -> None:

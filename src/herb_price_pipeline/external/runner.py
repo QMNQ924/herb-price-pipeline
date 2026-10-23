@@ -27,35 +27,13 @@ from .weather_parser import (
     WeatherParseError,
     parse_daily_weather_with_diagnostics,
 )
-
-
-WEATHER_VALUE_FIELDS = (
-    "temperature_mean_c",
-    "temperature_max_c",
-    "temperature_min_c",
-    "precipitation_mm",
-    "relative_humidity_pct",
-    "wind_speed_m_s",
-    "solar_radiation_kwh_m2_day",
+from .weather_quality import (
+    TEMPERATURE_ORDER_TOLERANCE,
+    WEATHER_VALUE_BOUNDS,
+    WEATHER_VALUE_FIELDS,
+    temperature_order_is_invalid,
 )
 
-# These deliberately broad physical/sanity bounds flag only clearly unusable
-# daily values while preserving plausible extremes for all configured regions.
-# NASA POWER's agriculture-community daily precipitation unit is mm/day:
-# https://power.larc.nasa.gov/docs/tutorials/parameters/
-# WMO records 1,825 mm in 24 hours at Foc-Foc, La Reunion, so 2,000 mm/day
-# retains a safety margin above the official record:
-# https://wmo.int/asu-map?book=21486&map=Rain_081&original_nid=21824
-WEATHER_VALUE_BOUNDS = {
-    "temperature_mean_c": (-100.0, 70.0),
-    "temperature_max_c": (-100.0, 70.0),
-    "temperature_min_c": (-100.0, 70.0),
-    "precipitation_mm": (0.0, 2000.0),
-    "relative_humidity_pct": (0.0, 100.0),
-    "wind_speed_m_s": (0.0, 100.0),
-    "solar_radiation_kwh_m2_day": (0.0, 15.0),
-}
-TEMPERATURE_ORDER_TOLERANCE = 1e-9
 
 
 @dataclass(frozen=True)
@@ -119,21 +97,10 @@ def _longest_gap_days(observed_dates: set[date], start_date: date, end_date: dat
 
 
 def _temperature_order_is_invalid(record: WeatherRecord) -> bool:
-    minimum = record.temperature_min_c
-    mean = record.temperature_mean_c
-    maximum = record.temperature_max_c
-    return (
-        minimum is not None
-        and mean is not None
-        and minimum - TEMPERATURE_ORDER_TOLERANCE > mean
-    ) or (
-        mean is not None
-        and maximum is not None
-        and mean - TEMPERATURE_ORDER_TOLERANCE > maximum
-    ) or (
-        minimum is not None
-        and maximum is not None
-        and minimum - TEMPERATURE_ORDER_TOLERANCE > maximum
+    return temperature_order_is_invalid(
+        record.temperature_min_c,
+        record.temperature_mean_c,
+        record.temperature_max_c,
     )
 
 

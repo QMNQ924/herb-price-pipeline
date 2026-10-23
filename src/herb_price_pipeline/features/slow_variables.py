@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import re
+from bisect import bisect_right
 from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -64,6 +65,16 @@ def _decimal_to_float(value: Decimal, field: str, record_id: str) -> float:
     return result
 
 
+def _require_nonnegative(value: Decimal, field: str, record_id: str) -> None:
+    if value < 0:
+        raise ValueError(f"{record_id} {field} must be non-negative")
+
+
+def _decimal_sum_to_float(values: Sequence[Decimal], field: str, context: str) -> float:
+    total = sum(values, start=Decimal(0))
+    return _decimal_to_float(total, field, context)
+
+
 def _unique_record_ids(records: Sequence[Any], kind: str) -> None:
     seen: set[str] = set()
     for record in records:
@@ -94,7 +105,31 @@ def _validate_statistics(records: Sequence[ProductionStatistic]) -> list[Product
             raise ValueError(f"{record.record_id} period_start is after period_end")
         if published_at > known_from:
             raise ValueError(f"{record.record_id} published_at is after known_from")
+        if period_end > known_from:
+            raise ValueError(f"{record.record_id} period_end must not be after known_from")
         _decimal_to_float(record.value, "value", record.record_id)
+        _require_nonnegative(record.value, "value", record.record_id)
+    evidence_groups: dict[
+        tuple[str, str, str, str, str, date, date],
+        tuple[Decimal, date, str],
+    ] = {}
+    for record in result:
+        key = (
+            record.herb,
+            record.origin,
+            record.feature_scope,
+            record.metric,
+            record.unit,
+            record.known_from,
+            record.period_end,
+        )
+        signature = (record.value, record.period_start, record.region_code)
+        previous = evidence_groups.get(key)
+        if previous is not None and previous != signature:
+            raise ValueError(
+                "conflicting production evidence for the same identity, known_from and period_end"
+            )
+        evidence_groups[key] = signature
     return result
 
 
@@ -110,6 +145,12 @@ def _validate_policies(records: Sequence[PolicyEvent]) -> list[PolicyEvent]:
             _validate_text(getattr(record, field), field, record.record_id)
         if record.applicability not in {"origin_level", "context_only"}:
             raise ValueError(f"{record.record_id} has invalid applicability")
+        if record.evidence_level not in {
+            "explicit_amount",
+            "eligibility_only",
+            "direction_only",
+        }:
+            raise ValueError(f"{record.record_id} has invalid evidence_level")
         published_at = _validate_date(record.published_at, "published_at", record.record_id)
         known_from = _validate_date(record.known_from, "known_from", record.record_id)
         effective_start = _validate_date(record.effective_start, "effective_start", record.record_id)
@@ -125,6 +166,11 @@ def _validate_policies(records: Sequence[PolicyEvent]) -> list[PolicyEvent]:
             value = getattr(record, field)
             if value is not None:
                 _decimal_to_float(value, field, record.record_id)
+                _require_nonnegative(value, field, record.record_id)
+        if record.subsidy_yuan_per_mu is not None and record.evidence_level != "explicit_amount":
+            raise ValueError(
+                f"{record.record_id} evidence_level must be explicit_amount when subsidy_yuan_per_mu is present"
+            )
         if record.insurance_support is not None and not isinstance(record.insurance_support, bool):
             raise ValueError(f"{record.record_id} insurance_support must be bool or null")
     return result
@@ -140,9 +186,12 @@ def _validate_supply(records: Sequence[SupplySignal]) -> list[SupplySignal]:
             raise TypeError("supply_signals contains a non-SupplySignal value")
         for field in ("herb", "origin", "region_code", "metric", "unit", "source_level"):
             _validate_text(getattr(record, field), field, record.record_id)
+        if record.source_level not in {"official", "market_operator", "merchant_report"}:
+            raise ValueError(f"{record.record_id} has invalid source_level")
         _validate_date(record.signal_date, "signal_date", record.record_id)
         _validate_date(record.known_from, "known_from", record.record_id)
         _decimal_to_float(record.value, "value", record.record_id)
+        _require_nonnegative(record.value, "value", record.record_id)
     return result
 
 
@@ -174,7 +223,7 @@ def _attach_production(
             candidates = [
                 record
                 for record in feature_records.get((row["herb"], row["origin"], output), [])
-                if record.known_from <= week_date
+                if record.period_end <= week_date and record.known_from <= week_date
             ]
             if not candidates:
                 continue
@@ -272,14 +321,21 @@ def _attach_policies(result: pd.DataFrame, records: Sequence[PolicyEvent]) -> No
         if known_direct:
             result.at[index, "active_policy_count"] = float(len(direct))
             result.at[index, "active_policy_count_missing"] = False
-        subsidies = [
-            _decimal_to_float(record.subsidy_yuan_per_mu, "subsidy_yuan_per_mu", record.record_id)
+        subsidy_decimals = [
+            record.subsidy_yuan_per_mu
             for record in direct
-            if record.subsidy_yuan_per_mu is not None
+            if record.evidence_level == "explicit_amount"
+            and record.subsidy_yuan_per_mu is not None
         ]
-        if subsidies:
+        if subsidy_decimals:
+            subsidies = [
+                _decimal_to_float(value, "subsidy_yuan_per_mu", "active policy evidence")
+                for value in subsidy_decimals
+            ]
             result.at[index, "policy_subsidy_yuan_per_mu_max"] = max(subsidies)
-            result.at[index, "policy_subsidy_yuan_per_mu_sum"] = math.fsum(subsidies)
+            result.at[index, "policy_subsidy_yuan_per_mu_sum"] = _decimal_sum_to_float(
+                subsidy_decimals, "subsidy_yuan_per_mu sum", "active policy evidence"
+            )
             result.at[index, "policy_subsidy_yuan_per_mu_missing"] = False
         insurance = _insurance_aggregate(direct)
         if insurance is not None:
@@ -296,7 +352,9 @@ def _attach_policies(result: pd.DataFrame, records: Sequence[PolicyEvent]) -> No
             result.at[index, "context_policy_count"] = float(len(context))
             result.at[index, "context_policy_count_missing"] = False
             result.at[index, "context_policy_has_explicit_subsidy"] = any(
-                record.subsidy_yuan_per_mu is not None for record in context
+                record.evidence_level == "explicit_amount"
+                and record.subsidy_yuan_per_mu is not None
+                for record in context
             )
             result.at[index, "context_policy_has_explicit_subsidy_missing"] = False
             context_insurance = _insurance_aggregate(context)
@@ -316,7 +374,9 @@ def _sunday(value: date) -> date:
     return value.fromordinal(value.toordinal() + (6 - value.weekday()))
 
 
-def _supply_columns(records: Sequence[SupplySignal]) -> dict[tuple[str, str], str]:
+def _supply_columns(
+    records: Sequence[SupplySignal], forbidden_columns: set[str]
+) -> dict[tuple[str, str], str]:
     result: dict[tuple[str, str], str] = {}
     reverse: dict[str, tuple[str, str]] = {}
     for record in records:
@@ -327,11 +387,27 @@ def _supply_columns(records: Sequence[SupplySignal]) -> dict[tuple[str, str], st
             raise ValueError(f"supply slug collision: {previous!r} and {key!r} both map to {base}")
         reverse[base] = key
         result[key] = base
+    generated: dict[str, tuple[str, str]] = {}
+    for key, base in result.items():
+        for column in (
+            base,
+            f"{base}_missing",
+            f"{base}_weeks_since_last_record",
+            f"{base}_source_level",
+        ):
+            if column in forbidden_columns:
+                raise ValueError(f"supply column collision with existing column: {column}")
+            previous = generated.get(column)
+            if previous is not None and previous != key:
+                raise ValueError(
+                    f"supply column collision: {previous!r} and {key!r} both generate {column}"
+                )
+            generated[column] = key
     return result
 
 
 def _attach_supply(result: pd.DataFrame, records: Sequence[SupplySignal]) -> None:
-    columns = _supply_columns(records)
+    columns = _supply_columns(records, set(result.columns))
     for base in sorted(columns.values()):
         result[base] = pd.Series(math.nan, index=result.index, dtype="float64")
         result[f"{base}_missing"] = pd.Series(True, index=result.index, dtype="bool")
@@ -346,7 +422,7 @@ def _attach_supply(result: pd.DataFrame, records: Sequence[SupplySignal]) -> Non
         week = _sunday(available_date)
         key = (record.herb, record.origin, record.metric, record.unit, week)
         aggregate = aggregates.setdefault(key, {"values": [], "source_levels": set()})
-        aggregate["values"].append(_decimal_to_float(record.value, "value", record.record_id))
+        aggregate["values"].append(record.value)
         aggregate["source_levels"].add(record.source_level)
 
     histories: dict[tuple[str, str, str, str], list[tuple[date, float, str]]] = {}
@@ -354,21 +430,28 @@ def _attach_supply(result: pd.DataFrame, records: Sequence[SupplySignal]) -> Non
         histories.setdefault((herb, origin, metric, unit), []).append(
             (
                 week,
-                math.fsum(aggregate["values"]),
+                _decimal_sum_to_float(
+                    aggregate["values"], "supply weekly sum", "supply weekly aggregate"
+                ),
                 "|".join(sorted(aggregate["source_levels"])),
             )
         )
     for history in histories.values():
         history.sort(key=lambda item: item[0])
+    history_dates = {
+        key: [entry[0] for entry in history]
+        for key, history in histories.items()
+    }
 
     for index, row in result.iterrows():
         week_end = row["week_end"].date()
         for (metric, unit), base in sorted(columns.items(), key=lambda item: item[1]):
             history = histories.get((row["herb"], row["origin"], metric, unit), [])
-            eligible = [entry for entry in history if entry[0] <= week_end]
-            if not eligible:
+            dates = history_dates.get((row["herb"], row["origin"], metric, unit), [])
+            position = bisect_right(dates, week_end)
+            if position == 0:
                 continue
-            record_week, value, source_level = eligible[-1]
+            record_week, value, source_level = history[position - 1]
             result.at[index, base] = value
             result.at[index, f"{base}_missing"] = False
             result.at[index, f"{base}_weeks_since_last_record"] = (
@@ -385,7 +468,9 @@ def attach_slow_variables(
 ) -> pd.DataFrame:
     """Attach publication-aware production, policy and supply features.
 
-    The input row order and cardinality are retained. Production and supply use
+    The input row order and cardinality are retained and the result intentionally
+    uses a stable RangeIndex, even when the caller supplied a non-unique index.
+    Production and supply use
     backward as-of selection on `known_from`/availability, while policies must
     be both known and active at the price week's end.
     """

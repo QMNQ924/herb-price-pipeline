@@ -10,6 +10,10 @@ import numpy as np
 import pandas as pd
 
 from herb_price_pipeline.external.models import AreaMapping, ProductionArea
+from herb_price_pipeline.external.weather_quality import (
+    WEATHER_VALUE_BOUNDS,
+    temperature_order_is_invalid,
+)
 
 
 DAILY_WEATHER_FIELDS = (
@@ -32,13 +36,8 @@ WEEKLY_WEATHER_FEATURES = (
     "precipitation_mm_anomaly_climatology",
 )
 
-_CORE_WEEKLY_WEATHER_FEATURES = (
-    *DAILY_WEATHER_FIELDS,
-    "rain_day_count",
-    "trailing_dry_day_count",
-)
-
-_WEEKLY_COLUMNS = ("area_id", "week_end", *WEEKLY_WEATHER_FEATURES)
+_WEEKLY_AUDIT_FIELDS = ("weather_observed_day_count", "weather_week_complete")
+_WEEKLY_COLUMNS = ("area_id", "week_end", *_WEEKLY_AUDIT_FIELDS, *WEEKLY_WEATHER_FEATURES)
 
 
 def _text_identity(value: Any, field: str, row_number: int) -> str:
@@ -107,6 +106,21 @@ def _normalize_daily_weather(daily_weather: pd.DataFrame) -> pd.DataFrame:
         )
         for field in DAILY_WEATHER_FIELDS:
             result.at[index, field] = _optional_number(result.at[index, field], field, row_number)
+        for field, (lower, upper) in WEATHER_VALUE_BOUNDS.items():
+            value = result.at[index, field]
+            if not pd.isna(value) and not lower <= float(value) <= upper:
+                raise ValueError(
+                    f"row {row_number} {field} must be between {lower} and {upper}"
+                )
+        minimum = result.at[index, "temperature_min_c"]
+        mean = result.at[index, "temperature_mean_c"]
+        maximum = result.at[index, "temperature_max_c"]
+        if temperature_order_is_invalid(
+            None if pd.isna(minimum) else float(minimum),
+            None if pd.isna(mean) else float(mean),
+            None if pd.isna(maximum) else float(maximum),
+        ):
+            raise ValueError(f"row {row_number} has invalid temperature order")
     result["weather_date"] = pd.to_datetime(result["weather_date"])
     for field in DAILY_WEATHER_FIELDS:
         result[field] = pd.to_numeric(result[field], errors="raise").astype("float64")
@@ -123,34 +137,25 @@ def _normalize_daily_weather(daily_weather: pd.DataFrame) -> pd.DataFrame:
 def _daily_dry_streak(rows: pd.DataFrame) -> pd.Series:
     streaks: list[float] = []
     previous_date: pd.Timestamp | None = None
-    streak = 0
+    streak: int | None = 0
     for row in rows.itertuples(index=False):
         current_date = row.weather_date
         precipitation = row.precipitation_mm
-        if previous_date is None or (current_date - previous_date).days != 1:
-            streak = 0
+        if previous_date is not None and (current_date - previous_date).days != 1:
+            streak = None
         if pd.isna(precipitation):
             streaks.append(math.nan)
-            streak = 0
+            streak = None
         elif precipitation > 0:
             streak = 0
             streaks.append(0.0)
+        elif streak is None:
+            streaks.append(math.nan)
         else:
             streak += 1
             streaks.append(float(streak))
         previous_date = current_date
     return pd.Series(streaks, index=rows.index, dtype="float64")
-
-
-def _sum_min_count(series: pd.Series) -> float:
-    return float(series.sum(min_count=1))
-
-
-def _rain_day_count(series: pd.Series) -> float:
-    present = series.dropna()
-    if present.empty:
-        return math.nan
-    return float((present > 0).sum())
 
 
 def _add_rolling_anomalies(observed: pd.DataFrame) -> pd.DataFrame:
@@ -161,7 +166,7 @@ def _add_rolling_anomalies(observed: pd.DataFrame) -> pd.DataFrame:
             pd.date_range(rows["week_end"].min(), rows["week_end"].max(), freq="W-SUN")
         )
         for field in ("temperature_mean_c", "precipitation_mm"):
-            baseline = calendar[field].rolling(window=4, min_periods=1).mean()
+            baseline = calendar[field].shift(1).rolling(window=4, min_periods=4).mean()
             calendar[f"{field}_anomaly_4w"] = calendar[field] - baseline
         anomaly_columns = [
             "temperature_mean_c_anomaly_4w",
@@ -184,34 +189,85 @@ def _add_historical_anomalies(observed: pd.DataFrame) -> pd.DataFrame:
     result["precipitation_mm_anomaly_climatology"] = math.nan
     for _, rows in result.groupby("area_id", sort=False, observed=True):
         ordered = rows.sort_values("week_end", kind="stable")
-        history: dict[tuple[int, str], list[float]] = {}
+        history: dict[tuple[int, str], list[tuple[int, float]]] = {}
         for index in ordered.index:
             stamp = result.at[index, "week_end"]
-            iso_week = int(stamp.isocalendar().week)
+            iso_calendar = stamp.isocalendar()
+            iso_year = int(iso_calendar.year)
+            iso_week = int(iso_calendar.week)
             for field in ("temperature_mean_c", "precipitation_mm"):
                 value = result.at[index, field]
-                values = history.get((iso_week, field), [])
-                if values and not pd.isna(value):
-                    result.at[index, f"{field}_anomaly_climatology"] = float(value) - math.fsum(values) / len(values)
+                observations = history.get((iso_week, field), [])
+                prior_values = [item for year, item in observations if year < iso_year]
+                if prior_values and not pd.isna(value):
+                    result.at[index, f"{field}_anomaly_climatology"] = (
+                        float(value) - math.fsum(prior_values) / len(prior_values)
+                    )
                 if not pd.isna(value):
-                    values.append(float(value))
-                    history[(iso_week, field)] = values
+                    observations.append((iso_year, float(value)))
+                    history[(iso_week, field)] = observations
     return result
+
+
+def _aggregate_observed_weeks(daily: pd.DataFrame) -> pd.DataFrame:
+    rows: list[dict[str, Any]] = []
+    for (area_id, week_end), week in daily.groupby(
+        ["area_id", "week_end"], sort=True, observed=True
+    ):
+        expected_dates = set(pd.date_range(week_end - pd.Timedelta(days=6), week_end, freq="D"))
+        observed_dates = set(week["weather_date"])
+        calendar_complete = len(week) == 7 and observed_dates == expected_dates
+        output: dict[str, Any] = {
+            "area_id": area_id,
+            "week_end": week_end,
+            "weather_observed_day_count": len(week),
+            "weather_week_complete": calendar_complete,
+        }
+        aggregators = {
+            "temperature_mean_c": "mean",
+            "temperature_max_c": "max",
+            "temperature_min_c": "min",
+            "relative_humidity_pct": "mean",
+            "wind_speed_m_s": "mean",
+            "solar_radiation_kwh_m2_day": "mean",
+        }
+        for field, operation in aggregators.items():
+            if calendar_complete and week[field].notna().all():
+                output[field] = float(getattr(week[field], operation)())
+            else:
+                output[field] = math.nan
+        precipitation_complete = calendar_complete and week["precipitation_mm"].notna().all()
+        if precipitation_complete:
+            output["precipitation_mm"] = float(week["precipitation_mm"].sum())
+            output["rain_day_count"] = float((week["precipitation_mm"] > 0).sum())
+            sunday = week.loc[week["weather_date"] == week_end, "_dry_streak"]
+            output["trailing_dry_day_count"] = (
+                float(sunday.iloc[0]) if len(sunday) == 1 and not pd.isna(sunday.iloc[0]) else math.nan
+            )
+        else:
+            output["precipitation_mm"] = math.nan
+            output["rain_day_count"] = math.nan
+            output["trailing_dry_day_count"] = math.nan
+        rows.append(output)
+    return pd.DataFrame(rows)
 
 
 def build_weekly_weather(daily_weather: pd.DataFrame) -> pd.DataFrame:
     """Aggregate daily observations into observed W-SUN weeks without future leakage.
 
-    The four-week anomaly is the current value minus the mean of the current and
-    previous three calendar weeks. Missing calendar weeks remain gaps, so a long
-    gap cannot pull an old observation into the baseline. The climatology anomaly
-    compares an ISO week only with observations of that ISO week seen earlier.
+    The four-week anomaly is the current value minus the mean of the previous
+    four exact calendar weeks. All four prior values are required. Missing
+    calendar weeks remain gaps, so a long gap cannot pull an old observation
+    into the baseline. The climatology anomaly compares an ISO week only with
+    observations from earlier ISO years.
     """
 
     daily = _normalize_daily_weather(daily_weather)
     if daily.empty:
         result = pd.DataFrame(columns=_WEEKLY_COLUMNS)
         result["week_end"] = pd.to_datetime(result["week_end"])
+        result["weather_observed_day_count"] = result["weather_observed_day_count"].astype("int64")
+        result["weather_week_complete"] = result["weather_week_complete"].astype("bool")
         for column in WEEKLY_WEATHER_FEATURES:
             result[column] = result[column].astype("float64")
         return result
@@ -225,32 +281,12 @@ def build_weekly_weather(daily_weather: pd.DataFrame) -> pd.DataFrame:
     daily["week_end"] = daily["weather_date"] + pd.to_timedelta(
         6 - daily["weather_date"].dt.weekday, unit="D"
     )
-    aggregations: dict[str, Any] = {
-        "temperature_mean_c": "mean",
-        "temperature_max_c": "max",
-        "temperature_min_c": "min",
-        "precipitation_mm": _sum_min_count,
-        "relative_humidity_pct": "mean",
-        "wind_speed_m_s": "mean",
-        "solar_radiation_kwh_m2_day": "mean",
-        "_dry_streak": "last",
-    }
-    weekly = (
-        daily.groupby(["area_id", "week_end"], sort=True, observed=True)
-        .agg(aggregations)
-        .reset_index()
-        .rename(columns={"_dry_streak": "trailing_dry_day_count"})
-    )
-    rain = (
-        daily.groupby(["area_id", "week_end"], sort=True, observed=True)["precipitation_mm"]
-        .agg(_rain_day_count)
-        .rename("rain_day_count")
-        .reset_index()
-    )
-    weekly = weekly.merge(rain, on=["area_id", "week_end"], validate="one_to_one")
+    weekly = _aggregate_observed_weeks(daily)
     weekly = _add_rolling_anomalies(weekly)
     weekly = _add_historical_anomalies(weekly)
     weekly = weekly.loc[:, _WEEKLY_COLUMNS]
+    weekly["weather_observed_day_count"] = weekly["weather_observed_day_count"].astype("int64")
+    weekly["weather_week_complete"] = weekly["weather_week_complete"].astype("bool")
     for field in WEEKLY_WEATHER_FEATURES:
         weekly[field] = weekly[field].astype("float64")
     return weekly.sort_values(["area_id", "week_end"], kind="stable").reset_index(drop=True)
@@ -326,6 +362,8 @@ def _normalize_weekly_weather(weather_weekly: pd.DataFrame) -> pd.DataFrame:
     if weather_weekly.empty and not set(_WEEKLY_COLUMNS).issubset(weather_weekly.columns):
         empty = pd.DataFrame(columns=_WEEKLY_COLUMNS)
         empty["week_end"] = pd.to_datetime(empty["week_end"])
+        empty["weather_observed_day_count"] = empty["weather_observed_day_count"].astype("int64")
+        empty["weather_week_complete"] = empty["weather_week_complete"].astype("bool")
         return empty
     missing = [column for column in _WEEKLY_COLUMNS if column not in weather_weekly.columns]
     if missing:
@@ -336,6 +374,17 @@ def _normalize_weekly_weather(weather_weekly: pd.DataFrame) -> pd.DataFrame:
         result.at[index, "week_end"] = _calendar_date(result.at[index, "week_end"], "week_end", row_number)
         if result.at[index, "week_end"].weekday() != 6:
             raise ValueError(f"row {row_number} week_end must be a Sunday")
+        observed_count = result.at[index, "weather_observed_day_count"]
+        if isinstance(observed_count, bool) or not isinstance(observed_count, (int, np.integer)):
+            raise ValueError(f"row {row_number} weather_observed_day_count must be an integer")
+        if not 1 <= int(observed_count) <= 7:
+            raise ValueError(f"row {row_number} weather_observed_day_count must be in [1, 7]")
+        if not isinstance(result.at[index, "weather_week_complete"], (bool, np.bool_)):
+            raise ValueError(f"row {row_number} weather_week_complete must be boolean")
+        if bool(result.at[index, "weather_week_complete"]) and int(observed_count) != 7:
+            raise ValueError(
+                f"row {row_number} a complete weather week must contain seven observed days"
+            )
         for field in WEEKLY_WEATHER_FEATURES:
             result.at[index, field] = _optional_number(result.at[index, field], field, row_number)
     result["week_end"] = pd.to_datetime(result["week_end"])
@@ -343,6 +392,8 @@ def _normalize_weekly_weather(weather_weekly: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("duplicate area_id/week_end row in weather_weekly")
     for field in WEEKLY_WEATHER_FEATURES:
         result[field] = pd.to_numeric(result[field], errors="raise").astype("float64")
+    result["weather_observed_day_count"] = result["weather_observed_day_count"].astype("int64")
+    result["weather_week_complete"] = result["weather_week_complete"].astype("bool")
     return result
 
 
@@ -381,13 +432,19 @@ def attach_weather(
                 complete = False
                 break
             area_row = indexed_weather.loc[index_key]
+            if (
+                not bool(area_row["weather_week_complete"])
+                or int(area_row["weather_observed_day_count"]) != 7
+            ):
+                complete = False
+                break
             area_rows.append((area, area_row))
-        core_missing = complete and any(
+        feature_missing = complete and any(
             pd.isna(area_row[field])
             for _, area_row in area_rows
-            for field in _CORE_WEEKLY_WEATHER_FEATURES
+            for field in WEEKLY_WEATHER_FEATURES
         )
-        missing_flags.append(not complete or core_missing)
+        missing_flags.append(not complete or feature_missing)
         if not complete:
             for field in WEEKLY_WEATHER_FEATURES:
                 feature_values[field].append(math.nan)
@@ -402,7 +459,9 @@ def attach_weather(
                 )
 
     result = prices.copy()
-    result["production_area_id"] = production_area_ids
+    result["production_area_id"] = pd.Series(
+        production_area_ids, index=result.index, dtype="object"
+    )
     for field in WEEKLY_WEATHER_FEATURES:
         result[field] = pd.Series(feature_values[field], dtype="float64")
     result["weather_missing"] = pd.Series(missing_flags, dtype="bool")
