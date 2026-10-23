@@ -118,6 +118,25 @@ def _longest_gap_days(observed_dates: set[date], start_date: date, end_date: dat
     return longest
 
 
+def _temperature_order_is_invalid(record: WeatherRecord) -> bool:
+    minimum = record.temperature_min_c
+    mean = record.temperature_mean_c
+    maximum = record.temperature_max_c
+    return (
+        minimum is not None
+        and mean is not None
+        and minimum - TEMPERATURE_ORDER_TOLERANCE > mean
+    ) or (
+        mean is not None
+        and maximum is not None
+        and mean - TEMPERATURE_ORDER_TOLERANCE > maximum
+    ) or (
+        minimum is not None
+        and maximum is not None
+        and minimum - TEMPERATURE_ORDER_TOLERANCE > maximum
+    )
+
+
 def _area_quality(
     records: tuple[WeatherRecord, ...],
     start_date: date,
@@ -147,21 +166,7 @@ def _area_quality(
         for field, (lower, upper) in WEATHER_VALUE_BOUNDS.items()
     }
     temperature_order_violation_count = sum(
-        minimum is not None
-        and mean is not None
-        and maximum is not None
-        and (
-            minimum - TEMPERATURE_ORDER_TOLERANCE > mean
-            or mean - TEMPERATURE_ORDER_TOLERANCE > maximum
-        )
-        for record in records
-        for minimum, mean, maximum in (
-            (
-                record.temperature_min_c,
-                record.temperature_mean_c,
-                record.temperature_max_c,
-            ),
-        )
+        _temperature_order_is_invalid(record) for record in records
     )
     source_start = diagnostics.source_start if diagnostics is not None else None
     source_end = diagnostics.source_end if diagnostics is not None else None

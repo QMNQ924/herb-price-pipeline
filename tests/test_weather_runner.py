@@ -413,6 +413,69 @@ def test_temperature_order_violation_from_real_payload_fails_quality(
         assert list(csv.DictReader(stream)) == []
 
 
+@pytest.mark.parametrize(
+    ("missing_parameter", "remaining_values"),
+    [
+        ("T2M_MAX", {"T2M_MIN": 10.0, "T2M": 5.0}),
+        ("T2M_MIN", {"T2M": 10.0, "T2M_MAX": 5.0}),
+        ("T2M", {"T2M_MIN": 10.0, "T2M_MAX": 5.0}),
+    ],
+)
+def test_partial_temperature_order_violation_from_real_payload_fails_quality(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    missing_parameter: str,
+    remaining_values: dict[str, float],
+) -> None:
+    payload = _payload()
+    parameters = payload["properties"]["parameter"]
+    parameters[missing_parameter]["20260102"] = -999
+    for parameter, value in remaining_values.items():
+        parameters[parameter]["20260102"] = value
+
+    result = _run(tmp_path, monkeypatch, FakeClient(payload))
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 1
+    assert area_report["failure_stage"] == "quality"
+    assert area_report["temperature_order_violation_count"] == 1
+    with result.csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        assert list(csv.DictReader(stream)) == []
+
+
+@pytest.mark.parametrize(
+    ("missing_parameter", "remaining_values", "missing_field"),
+    [
+        ("T2M_MAX", {"T2M_MIN": 5.0, "T2M": 10.0}, "temperature_max_c"),
+        ("T2M_MIN", {"T2M": 5.0, "T2M_MAX": 10.0}, "temperature_min_c"),
+        ("T2M", {"T2M_MIN": 5.0, "T2M_MAX": 10.0}, "temperature_mean_c"),
+    ],
+)
+def test_legal_partial_temperature_order_succeeds_and_reports_missing_value(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    missing_parameter: str,
+    remaining_values: dict[str, float],
+    missing_field: str,
+) -> None:
+    payload = _payload()
+    parameters = payload["properties"]["parameter"]
+    parameters[missing_parameter]["20260102"] = -999
+    for parameter, value in remaining_values.items():
+        parameters[parameter]["20260102"] = value
+
+    result = _run(tmp_path, monkeypatch, FakeClient(payload))
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 0
+    assert area_report["temperature_order_violation_count"] == 0
+    assert area_report["missing_by_field"][missing_field] == 1
+    with result.csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 3
+    assert rows[1][missing_field] == ""
+
+
 @pytest.mark.parametrize("precipitation", [1825.0, 2000.0])
 def test_record_scale_extreme_precipitation_is_allowed_with_safety_margin(
     tmp_path: Path,
