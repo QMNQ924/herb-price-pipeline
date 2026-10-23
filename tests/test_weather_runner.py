@@ -14,6 +14,10 @@ from herb_price_pipeline.external import runner
 from herb_price_pipeline.external.models import AreaMapping, ProductionArea, WeatherRecord
 from herb_price_pipeline.external.runner import run_weather_collection
 from herb_price_pipeline.external.weather_client import WeatherFetchError, WeatherFetchResult
+from herb_price_pipeline.external.weather_parser import (
+    WeatherParseDiagnostics,
+    WeatherParseResult,
+)
 
 
 RUN_ID = "20261016T123456000003Z"
@@ -285,13 +289,35 @@ def _record(weather_date: date) -> WeatherRecord:
     )
 
 
+def _parsed_result(
+    records: tuple[WeatherRecord, ...],
+    *,
+    source_start: date | None = None,
+    source_end: date | None = None,
+    source_date_count: int | None = None,
+    outside_requested_range_count: int = 0,
+) -> WeatherParseResult:
+    dates = {record.weather_date for record in records}
+    return WeatherParseResult(
+        records,
+        WeatherParseDiagnostics(
+            source_start=source_start if source_start is not None else (min(dates) if dates else None),
+            source_end=source_end if source_end is not None else (max(dates) if dates else None),
+            source_date_count=source_date_count if source_date_count is not None else len(dates),
+            outside_requested_range_count=outside_requested_range_count,
+        ),
+    )
+
+
 def test_runner_rejects_duplicate_dates_instead_of_hiding_them_with_a_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
         runner,
-        "parse_daily_weather",
-        lambda *args: (_record(date(2026, 1, 2)), _record(date(2026, 1, 2))),
+        "parse_daily_weather_with_diagnostics",
+        lambda *args: _parsed_result(
+            (_record(date(2026, 1, 2)), _record(date(2026, 1, 2)))
+        ),
     )
 
     result = _run(tmp_path, monkeypatch, FakeClient(_payload()))
@@ -308,8 +334,14 @@ def test_runner_rejects_records_outside_the_requested_date_range(
 ) -> None:
     monkeypatch.setattr(
         runner,
-        "parse_daily_weather",
-        lambda *args: (_record(date(2025, 12, 31)), _record(date(2026, 1, 2))),
+        "parse_daily_weather_with_diagnostics",
+        lambda *args: _parsed_result(
+            (_record(date(2026, 1, 2)),),
+            source_start=date(2025, 12, 31),
+            source_end=date(2026, 1, 2),
+            source_date_count=2,
+            outside_requested_range_count=1,
+        ),
     )
 
     result = _run(tmp_path, monkeypatch, FakeClient(_payload()))
@@ -324,7 +356,11 @@ def test_runner_rejects_records_outside_the_requested_date_range(
 def test_runner_empty_success_records_report_the_entire_requested_gap(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(runner, "parse_daily_weather", lambda *args: ())
+    monkeypatch.setattr(
+        runner,
+        "parse_daily_weather_with_diagnostics",
+        lambda *args: _parsed_result(()),
+    )
 
     result = _run(tmp_path, monkeypatch, FakeClient(_payload()))
 
@@ -336,6 +372,73 @@ def test_runner_empty_success_records_report_the_entire_requested_gap(
     assert area_report["observed_days"] == 0
     assert area_report["missing_days"] == 4
     assert area_report["longest_gap_days"] == 4
+
+
+def test_real_payload_outside_requested_dates_are_reported_as_quality_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = _payload()
+    for series in payload["properties"]["parameter"].values():
+        series["20251231"] = series["20260101"]
+        series["20260105"] = series["20260103"]
+
+    result = _run(tmp_path, monkeypatch, FakeClient(payload))
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 1
+    assert area_report["failure_stage"] == "quality"
+    assert area_report["out_of_range_date_count"] == 2
+    assert area_report["observed_start"] == "2025-12-31"
+    assert area_report["observed_end"] == "2026-01-05"
+    with result.csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        assert list(csv.DictReader(stream)) == []
+
+
+def test_temperature_order_violation_from_real_payload_fails_quality(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = _payload()
+    payload["properties"]["parameter"]["T2M_MIN"]["20260102"] = 12.0
+    payload["properties"]["parameter"]["T2M"]["20260102"] = 10.0
+    payload["properties"]["parameter"]["T2M_MAX"]["20260102"] = 11.0
+
+    result = _run(tmp_path, monkeypatch, FakeClient(payload))
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 1
+    assert area_report["failure_stage"] == "quality"
+    assert area_report["temperature_order_violation_count"] == 1
+    assert result.report["temperature_order_violation_count"] == 1
+    with result.csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        assert list(csv.DictReader(stream)) == []
+
+
+@pytest.mark.parametrize("precipitation", [1825.0, 2000.0])
+def test_record_scale_extreme_precipitation_is_allowed_with_safety_margin(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    precipitation: float,
+) -> None:
+    payload = _payload()
+    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = precipitation
+
+    result = _run(tmp_path, monkeypatch, FakeClient(payload))
+
+    assert result.exit_code == 0
+    assert result.report["out_of_range_total"] == 0
+
+
+def test_precipitation_above_safety_margin_fails_quality(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = _payload()
+    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 2000.01
+
+    result = _run(tmp_path, monkeypatch, FakeClient(payload))
+
+    area_report = result.report["areas"][0]
+    assert result.exit_code == 1
+    assert area_report["out_of_range_by_field"]["precipitation_mm"] == 1
 
 
 class BuggyClient:

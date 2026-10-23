@@ -1,6 +1,7 @@
 """Parse validated daily NASA POWER parameter series."""
 
 import math
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
@@ -20,6 +21,20 @@ FIELD_BY_PARAMETER = {
 
 class WeatherParseError(ValueError):
     """NASA POWER payload structure or values are invalid."""
+
+
+@dataclass(frozen=True)
+class WeatherParseDiagnostics:
+    source_start: date | None
+    source_end: date | None
+    source_date_count: int
+    outside_requested_range_count: int
+
+
+@dataclass(frozen=True)
+class WeatherParseResult:
+    records: tuple[WeatherRecord, ...]
+    diagnostics: WeatherParseDiagnostics
 
 
 def _parse_date_key(value: Any) -> date:
@@ -48,12 +63,12 @@ def _parse_value(parameter: str, date_key: str, value: Any) -> float | None:
     return result
 
 
-def parse_daily_weather(
+def parse_daily_weather_with_diagnostics(
     payload: dict[str, Any],
     area_id: str,
     start_date: date,
     end_date: date,
-) -> tuple[WeatherRecord, ...]:
+) -> WeatherParseResult:
     if type(start_date) is not date or type(end_date) is not date:
         raise TypeError("start_date and end_date must be dates")
     if start_date > end_date:
@@ -102,4 +117,26 @@ def parse_daily_weather(
                     **values_by_date[date_key],
                 )
             )
-    return tuple(records)
+    source_dates = tuple(sorted(parsed_dates.values()))
+    diagnostics = WeatherParseDiagnostics(
+        source_start=source_dates[0] if source_dates else None,
+        source_end=source_dates[-1] if source_dates else None,
+        source_date_count=len(source_dates),
+        outside_requested_range_count=sum(
+            not start_date <= weather_date <= end_date for weather_date in source_dates
+        ),
+    )
+    return WeatherParseResult(tuple(records), diagnostics)
+
+
+def parse_daily_weather(
+    payload: dict[str, Any],
+    area_id: str,
+    start_date: date,
+    end_date: date,
+) -> tuple[WeatherRecord, ...]:
+    """Return only requested records for backward compatibility."""
+
+    return parse_daily_weather_with_diagnostics(
+        payload, area_id, start_date, end_date
+    ).records

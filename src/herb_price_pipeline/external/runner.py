@@ -22,7 +22,11 @@ from .storage import (
     write_weather_report,
 )
 from .weather_client import NasaPowerClient, WeatherFetchError, WeatherRateLimitExceeded
-from .weather_parser import WeatherParseError, parse_daily_weather
+from .weather_parser import (
+    WeatherParseDiagnostics,
+    WeatherParseError,
+    parse_daily_weather_with_diagnostics,
+)
 
 
 WEATHER_VALUE_FIELDS = (
@@ -37,15 +41,21 @@ WEATHER_VALUE_FIELDS = (
 
 # These deliberately broad physical/sanity bounds flag only clearly unusable
 # daily values while preserving plausible extremes for all configured regions.
+# NASA POWER's agriculture-community daily precipitation unit is mm/day:
+# https://power.larc.nasa.gov/docs/tutorials/parameters/
+# WMO records 1,825 mm in 24 hours at Foc-Foc, La Reunion, so 2,000 mm/day
+# retains a safety margin above the official record:
+# https://wmo.int/asu-map?book=21486&map=Rain_081&original_nid=21824
 WEATHER_VALUE_BOUNDS = {
     "temperature_mean_c": (-100.0, 70.0),
     "temperature_max_c": (-100.0, 70.0),
     "temperature_min_c": (-100.0, 70.0),
-    "precipitation_mm": (0.0, 500.0),
+    "precipitation_mm": (0.0, 2000.0),
     "relative_humidity_pct": (0.0, 100.0),
     "wind_speed_m_s": (0.0, 100.0),
     "solar_radiation_kwh_m2_day": (0.0, 15.0),
 }
+TEMPERATURE_ORDER_TOLERANCE = 1e-9
 
 
 @dataclass(frozen=True)
@@ -112,6 +122,7 @@ def _area_quality(
     records: tuple[WeatherRecord, ...],
     start_date: date,
     end_date: date,
+    diagnostics: WeatherParseDiagnostics | None = None,
 ) -> dict[str, Any]:
     expected_days = (end_date - start_date).days + 1
     all_dates = [record.weather_date for record in records]
@@ -135,22 +146,56 @@ def _area_quality(
         )
         for field, (lower, upper) in WEATHER_VALUE_BOUNDS.items()
     }
+    temperature_order_violation_count = sum(
+        minimum is not None
+        and mean is not None
+        and maximum is not None
+        and (
+            minimum - TEMPERATURE_ORDER_TOLERANCE > mean
+            or mean - TEMPERATURE_ORDER_TOLERANCE > maximum
+        )
+        for record in records
+        for minimum, mean, maximum in (
+            (
+                record.temperature_min_c,
+                record.temperature_mean_c,
+                record.temperature_max_c,
+            ),
+        )
+    )
+    source_start = diagnostics.source_start if diagnostics is not None else None
+    source_end = diagnostics.source_end if diagnostics is not None else None
+    source_date_count = diagnostics.source_date_count if diagnostics is not None else None
+    outside_requested_range_count = (
+        diagnostics.outside_requested_range_count if diagnostics is not None else None
+    )
     return {
         "requested_start": start_date.isoformat(),
         "requested_end": end_date.isoformat(),
-        "observed_start": min(observed_dates).isoformat() if observed_dates else None,
-        "observed_end": max(observed_dates).isoformat() if observed_dates else None,
+        "observed_start": (
+            source_start.isoformat()
+            if source_start is not None
+            else (min(observed_dates).isoformat() if observed_dates else None)
+        ),
+        "observed_end": (
+            source_end.isoformat()
+            if source_end is not None
+            else (max(observed_dates).isoformat() if observed_dates else None)
+        ),
         "expected_days": expected_days,
-        "observed_days": len(observed_dates),
+        "observed_days": source_date_count if source_date_count is not None else len(observed_dates),
         "duplicate_date_count": sum(count - 1 for count in date_counts.values()),
-        "out_of_range_date_count": sum(
-            not start_date <= weather_date <= end_date for weather_date in all_dates
+        "out_of_range_date_count": (
+            outside_requested_range_count
+            if outside_requested_range_count is not None
+            else sum(not start_date <= weather_date <= end_date for weather_date in all_dates)
         ),
         "missing_days": missing_days,
         "longest_gap_days": _longest_gap_days(in_range_dates, start_date, end_date),
         "missing_by_field": missing_by_field,
         "out_of_range_by_field": out_of_range_by_field,
         "out_of_range_total": sum(out_of_range_by_field.values()),
+        "temperature_order_violation_count": temperature_order_violation_count,
     }
 
 
@@ -212,6 +257,9 @@ def _aggregate_quality(
             for field in WEATHER_VALUE_FIELDS
         },
         "out_of_range_total": sum(entry["out_of_range_total"] for entry in area_entries),
+        "temperature_order_violation_count": sum(
+            entry["temperature_order_violation_count"] for entry in area_entries
+        ),
         "raw_saved": {entry["area_id"]: entry["raw_saved"] for entry in area_entries},
         "raw_path": {entry["area_id"]: entry["raw_path"] for entry in area_entries},
         "raw_sha256": {entry["area_id"]: entry["raw_sha256"] for entry in area_entries},
@@ -303,7 +351,9 @@ def run_weather_collection(
             continue
 
         try:
-            records = parse_daily_weather(fetched.payload, area.area_id, start_date, end_date)
+            parsed = parse_daily_weather_with_diagnostics(
+                fetched.payload, area.area_id, start_date, end_date
+            )
         except WeatherParseError as exc:
             area_entries.append(
                 _failed_entry(
@@ -317,11 +367,13 @@ def run_weather_collection(
             )
             continue
 
-        quality = _area_quality(records, start_date, end_date)
+        records = parsed.records
+        quality = _area_quality(records, start_date, end_date, parsed.diagnostics)
         quality_failed = (
             quality["duplicate_date_count"] > 0
             or quality["out_of_range_date_count"] > 0
             or quality["out_of_range_total"] > 0
+            or quality["temperature_order_violation_count"] > 0
         )
         if quality_failed:
             area_entries.append(

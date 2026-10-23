@@ -9,6 +9,7 @@ from herb_price_pipeline.external.weather_parser import (
     FIELD_BY_PARAMETER,
     WeatherParseError,
     parse_daily_weather,
+    parse_daily_weather_with_diagnostics,
 )
 
 
@@ -138,3 +139,46 @@ def test_parser_does_not_mutate_payload() -> None:
     original = copy.deepcopy(payload)
     parse_daily_weather(payload, "area-1", date(2026, 1, 1), date(2026, 1, 3))
     assert payload == original
+
+
+def test_diagnostics_preserve_source_range_before_compatibility_filtering() -> None:
+    payload = _payload()
+    for series in _parameters(payload).values():
+        series["20251231"] = series["20260101"]
+        series["20260104"] = series["20260103"]
+
+    parsed = parse_daily_weather_with_diagnostics(
+        payload,
+        "area-1",
+        date(2026, 1, 1),
+        date(2026, 1, 3),
+    )
+
+    assert tuple(record.weather_date for record in parsed.records) == (
+        date(2026, 1, 1),
+        date(2026, 1, 2),
+        date(2026, 1, 3),
+    )
+    assert parsed.diagnostics.source_start == date(2025, 12, 31)
+    assert parsed.diagnostics.source_end == date(2026, 1, 4)
+    assert parsed.diagnostics.source_date_count == 5
+    assert parsed.diagnostics.outside_requested_range_count == 2
+    assert parse_daily_weather(
+        payload, "area-1", date(2026, 1, 1), date(2026, 1, 3)
+    ) == parsed.records
+
+
+def test_empty_payload_date_set_has_empty_structured_diagnostics() -> None:
+    payload = _payload()
+    for series in _parameters(payload).values():
+        series.clear()
+
+    parsed = parse_daily_weather_with_diagnostics(
+        payload, "area-1", date(2026, 1, 1), date(2026, 1, 3)
+    )
+
+    assert parsed.records == ()
+    assert parsed.diagnostics.source_start is None
+    assert parsed.diagnostics.source_end is None
+    assert parsed.diagnostics.source_date_count == 0
+    assert parsed.diagnostics.outside_requested_range_count == 0
