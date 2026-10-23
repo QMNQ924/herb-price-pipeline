@@ -53,10 +53,11 @@ def _write_run(
     rows: list[dict[str, str]],
     *,
     fieldnames: list[str] | None = None,
+    encoding: str = "utf-8-sig",
 ) -> Path:
     path = data_root / "processed" / run_id / "prices.csv"
     path.parent.mkdir(parents=True)
-    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+    with path.open("w", encoding=encoding, newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fieldnames or CSV_FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
@@ -89,6 +90,50 @@ def test_read_price_runs_reads_only_explicit_bom_batches_and_concatenates(tmp_pa
     assert result["quote_date"].tolist() == [pd.Timestamp("2024-01-14"), pd.Timestamp("2024-01-07")]
     assert result["price"].tolist() == [11.0, 10.5]
     assert list(result.columns) == CSV_FIELDS
+
+
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-8"])
+def test_read_price_runs_accepts_csv_with_or_without_utf8_bom(
+    tmp_path: Path, encoding: str
+) -> None:
+    _write_run(tmp_path, RUN_A, [_row()], encoding=encoding)
+
+    result = read_price_runs(tmp_path, [RUN_A])
+
+    assert result.loc[0, "series_id"] == "series-a"
+
+
+@pytest.mark.parametrize(
+    "malformed_row",
+    [
+        '"unterminated',
+        '"zyctd"illegal,series-a,党参,亳州,甘肃,统,2024-01-07,10,,unknown,2026-01-01T00:00:00+00:00,data/raw/example.json,'
+        + "a" * 64,
+    ],
+)
+def test_read_price_runs_rejects_malformed_csv_quoting_without_echoing_content(
+    tmp_path: Path, malformed_row: str
+) -> None:
+    path = tmp_path / "processed" / RUN_A / "prices.csv"
+    path.parent.mkdir(parents=True)
+    sentinel = "sensitive-body-value"
+    path.write_text(
+        ",".join(CSV_FIELDS) + "\n" + malformed_row + sentinel,
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="valid CSV") as captured:
+        read_price_runs(tmp_path, [RUN_A])
+    assert sentinel not in str(captured.value)
+
+
+def test_read_price_runs_rejects_whitespace_only_physical_lines(tmp_path: Path) -> None:
+    path = _write_run(tmp_path, RUN_A, [_row()], encoding="utf-8")
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text(f"{lines[0]}\n  \t  \n{lines[1]}\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="blank physical line"):
+        read_price_runs(tmp_path, [RUN_A])
 
 
 def test_read_price_runs_rejects_empty_selection() -> None:
@@ -134,6 +179,30 @@ def test_read_price_runs_rejects_non_iso_or_invalid_dates(
 
 @pytest.mark.parametrize("price", ["NaN", "Infinity", "-Infinity", "not-a-number", "0", "-1"])
 def test_read_price_runs_rejects_non_finite_or_non_positive_prices(
+    tmp_path: Path, price: str
+) -> None:
+    _write_run(tmp_path, RUN_A, [_row(price=price)])
+
+    with pytest.raises(ValueError, match="price"):
+        read_price_runs(tmp_path, [RUN_A])
+
+
+@pytest.mark.parametrize(
+    ("price", "expected"),
+    [("1e3", 1000.0), ("10.5000", 10.5)],
+)
+def test_read_price_runs_accepts_exact_scientific_notation_and_trailing_zeroes(
+    tmp_path: Path, price: str, expected: float
+) -> None:
+    _write_run(tmp_path, RUN_A, [_row(price=price)])
+
+    result = read_price_runs(tmp_path, [RUN_A])
+
+    assert result.loc[0, "price"] == expected
+
+
+@pytest.mark.parametrize("price", ["1e-324", "10000000000000001"])
+def test_read_price_runs_rejects_float_underflow_or_precision_collapse(
     tmp_path: Path, price: str
 ) -> None:
     _write_run(tmp_path, RUN_A, [_row(price=price)])
@@ -285,6 +354,34 @@ def test_long_gap_does_not_create_rows_or_leak_into_lags_targets_or_rolling() ->
     assert late["price_rolling_std_4w"] == 0.0
 
 
+def test_long_gap_resets_weeks_since_change_even_when_observed_prices_match() -> None:
+    daily = _frame(
+        [
+            {**_row(quote_date="2024-01-07", price="10"), "price": 10.0},
+            {**_row(quote_date="2025-08-17", price="10"), "price": 10.0},
+            {**_row(quote_date="2025-08-24", price="10"), "price": 10.0},
+        ]
+    )
+
+    weekly = build_weekly_price_features(daily)
+
+    assert _feature_row(weekly, "series-a", "2025-08-17")["weeks_since_last_price_change"] == 0
+    assert _feature_row(weekly, "series-a", "2025-08-24")["weeks_since_last_price_change"] == 1
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_build_weekly_price_features_rejects_non_finite_aggregate_output() -> None:
+    daily = _frame(
+        [
+            {**_row(quote_date="2024-01-01", price="1e308"), "price": 1e308},
+            {**_row(quote_date="2024-01-02", price="9e307"), "price": 9e307},
+        ]
+    )
+
+    with pytest.raises(ValueError, match="finite"):
+        build_weekly_price_features(daily)
+
+
 def test_build_weekly_price_features_drops_all_missing_price_weeks() -> None:
     daily = _frame(
         [
@@ -296,6 +393,38 @@ def test_build_weekly_price_features_drops_all_missing_price_weeks() -> None:
     weekly = build_weekly_price_features(daily)
 
     assert weekly["week_end"].tolist() == [pd.Timestamp("2024-01-14")]
+
+
+def test_build_weekly_price_features_returns_a_typed_empty_frame() -> None:
+    daily = _frame(
+        [{**_row(quote_date="2024-01-07", price=""), "price": np.nan}]
+    )
+
+    weekly = build_weekly_price_features(daily)
+
+    identity_columns = ["series_id", "herb", "market", "origin", "specification"]
+    numeric_columns = [
+        column for column in weekly.columns if column not in [*identity_columns, "week_end"]
+    ]
+    assert weekly.empty
+    assert all(weekly[column].dtype == object for column in identity_columns)
+    assert weekly["week_end"].dtype == np.dtype("datetime64[ns]")
+    assert weekly["week_end"].dt.year.empty
+    assert all(weekly[column].dtype == np.dtype("float64") for column in numeric_columns)
+
+
+def test_build_weekly_price_features_accepts_a_non_unique_input_index() -> None:
+    daily = _frame(
+        [
+            {**_row(quote_date="2024-01-07", price="10"), "price": 10.0},
+            {**_row(quote_date="2024-01-14", price="11"), "price": 11.0},
+        ]
+    )
+    daily.index = [7, 7]
+
+    weekly = build_weekly_price_features(daily)
+
+    assert weekly["price_close"].tolist() == [10.0, 11.0]
 
 
 def test_build_weekly_price_features_rejects_duplicates_and_identity_changes() -> None:

@@ -3,11 +3,12 @@ from __future__ import annotations
 import csv
 import math
 import unicodedata
-from collections.abc import Sequence
+import warnings
+from collections.abc import Iterator, Sequence
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import pandas as pd
 
@@ -36,6 +37,9 @@ _OUTPUT_COLUMNS = [
     "weeks_since_last_price_change",
     "target_price_1w",
     "target_price_4w",
+]
+_NUMERIC_OUTPUT_COLUMNS = [
+    column for column in _OUTPUT_COLUMNS if column not in [*_IDENTITY_FIELDS, "week_end"]
 ]
 
 
@@ -90,8 +94,17 @@ def _parse_price(value: Any, row_number: int, *, allow_missing: bool) -> float:
         as_float = float(parsed)
     except (InvalidOperation, ValueError, OverflowError) as exc:
         raise ValueError(f"row {row_number} price is invalid: {value!r}") from exc
-    if not parsed.is_finite() or not math.isfinite(as_float) or parsed <= 0:
+    if (
+        not parsed.is_finite()
+        or not math.isfinite(as_float)
+        or parsed <= 0
+        or as_float <= 0
+    ):
         raise ValueError(f"row {row_number} price must be finite and positive: {value!r}")
+    if Decimal(str(as_float)) != parsed.normalize():
+        raise ValueError(
+            f"row {row_number} price cannot be represented as float without precision loss"
+        )
     return as_float
 
 
@@ -102,12 +115,21 @@ def _validate_identity_consistency(frame: pd.DataFrame) -> None:
                 raise ValueError(f"identity changed within series {series_id!r}: {field}")
 
 
+def _nonblank_physical_lines(stream: TextIO, run_id: str) -> Iterator[str]:
+    for physical_line_number, line in enumerate(stream, start=1):
+        if not line.strip():
+            raise ValueError(
+                f"price run {run_id} contains a blank physical line at line {physical_line_number}"
+            )
+        yield line
+
+
 def _normalize_prices(frame: pd.DataFrame, *, allow_missing_prices: bool) -> pd.DataFrame:
     missing = [field for field in _REQUIRED_FEATURE_FIELDS if field not in frame.columns]
     if missing:
         raise ValueError(f"price data is missing required columns: {missing}")
 
-    normalized = frame.copy()
+    normalized = frame.copy().reset_index(drop=True)
     for row_number, index in enumerate(normalized.index, start=2):
         for field in _IDENTITY_FIELDS:
             normalized.at[index, field] = _required_identity(
@@ -153,7 +175,10 @@ def read_price_runs(data_root: Path, run_ids: Sequence[str]) -> pd.DataFrame:
             raise FileNotFoundError(f"price run {run_id} is missing: {path}")
         try:
             with path.open("r", encoding="utf-8-sig", newline="") as stream:
-                reader = csv.DictReader(stream)
+                reader = csv.DictReader(
+                    _nonblank_physical_lines(stream, run_id),
+                    strict=True,
+                )
                 if reader.fieldnames != CSV_FIELDS:
                     raise ValueError(
                         f"price run {run_id} has invalid columns; expected exact CSV_FIELDS order"
@@ -175,7 +200,11 @@ def _weeks_since_change(series: pd.Series) -> pd.Series:
     result = pd.Series(index=series.index, dtype="float64")
     previous_price: float | None = None
     latest_change: pd.Timestamp | None = None
-    for week_end, value in series.dropna().items():
+    for week_end, value in series.items():
+        if pd.isna(value):
+            previous_price = None
+            latest_change = None
+            continue
         current_price = float(value)
         if previous_price is None or current_price != previous_price:
             latest_change = pd.Timestamp(week_end)
@@ -184,6 +213,28 @@ def _weeks_since_change(series: pd.Series) -> pd.Series:
         result.at[week_end] = (pd.Timestamp(week_end) - latest_change).days // 7
         previous_price = current_price
     return result
+
+
+def _empty_weekly_features() -> pd.DataFrame:
+    columns: dict[str, pd.Series] = {
+        field: pd.Series(dtype="object") for field in _IDENTITY_FIELDS
+    }
+    columns["week_end"] = pd.Series(dtype="datetime64[ns]")
+    columns.update(
+        {
+            field: pd.Series(dtype="float64")
+            for field in _NUMERIC_OUTPUT_COLUMNS
+        }
+    )
+    return pd.DataFrame(columns).loc[:, _OUTPUT_COLUMNS]
+
+
+def _assert_finite_features(frame: pd.DataFrame) -> None:
+    for field in _NUMERIC_OUTPUT_COLUMNS:
+        values = frame[field]
+        invalid = values.notna() & ~values.map(math.isfinite)
+        if invalid.any():
+            raise ValueError(f"derived feature {field} must be finite or missing")
 
 
 def _derive_one_series(series_weekly: pd.DataFrame) -> pd.DataFrame:
@@ -220,7 +271,7 @@ def build_weekly_price_features(frame: pd.DataFrame) -> pd.DataFrame:
     normalized = _normalize_prices(frame, allow_missing_prices=True)
     daily = normalized.loc[normalized["price"].notna()].copy()
     if daily.empty:
-        return pd.DataFrame(columns=_OUTPUT_COLUMNS)
+        return _empty_weekly_features()
     daily = daily.sort_values(["series_id", "quote_date"], kind="stable")
     grouped = daily.groupby(
         [
@@ -234,18 +285,25 @@ def build_weekly_price_features(frame: pd.DataFrame) -> pd.DataFrame:
         sort=True,
         observed=True,
     )
-    weekly = grouped["price"].agg(
-        price_close="last",
-        price_mean="mean",
-        price_min="min",
-        price_max="max",
-    ).reset_index()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        weekly = grouped["price"].agg(
+            price_close="last",
+            price_mean="mean",
+            price_min="min",
+            price_max="max",
+        ).reset_index()
     weekly = weekly.rename(columns={"quote_date": "week_end"})
 
-    derived = [
-        _derive_one_series(series_weekly)
-        for _, series_weekly in weekly.groupby("series_id", sort=True, observed=True)
-    ]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        derived = [
+            _derive_one_series(series_weekly)
+            for _, series_weekly in weekly.groupby("series_id", sort=True, observed=True)
+        ]
     result = pd.concat(derived, ignore_index=True)
     result = result.loc[:, _OUTPUT_COLUMNS]
+    for field in _NUMERIC_OUTPUT_COLUMNS:
+        result[field] = result[field].astype("float64")
+    _assert_finite_features(result)
     return result.sort_values(["series_id", "week_end"], kind="stable").reset_index(drop=True)
