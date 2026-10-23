@@ -412,8 +412,13 @@ def test_policy_requires_known_and_effective_dates_and_separates_context() -> No
 
     first, second, third = (result.iloc[index] for index in range(3))
     assert first["active_policy_count"] == 0
+    assert not first["active_policy_count_missing"]
     assert first["context_policy_count"] == 1
+    assert not first["context_policy_count_missing"]
     assert first["context_policy_has_explicit_subsidy"]
+    assert not first["context_policy_has_explicit_subsidy_missing"]
+    assert first["context_policy_insurance_support"]
+    assert not first["context_policy_insurance_support_missing"]
     assert pd.isna(first["policy_subsidy_yuan_per_mu_max"])
     assert pd.isna(first["policy_insurance_support"])
     assert second["active_policy_count"] == 1
@@ -439,6 +444,78 @@ def test_policy_expiry_and_unknown_values_remain_null() -> None:
     assert result.loc[0, "policy_subsidy_yuan_per_mu_missing"]
     assert pd.isna(result.loc[0, "policy_insurance_support"])
     assert result.loc[1, "active_policy_count"] == 0
+    assert not result.loc[1, "active_policy_count_missing"]
+
+
+def test_policy_counts_distinguish_unknown_evidence_from_known_inactive_evidence() -> None:
+    prices = _prices("2024-03-03", "2024-03-10", "2024-03-17")
+    future_direct = _policy(
+        "future-direct",
+        known_from=date(2024, 3, 15),
+        effective_start=date(2024, 3, 20),
+        subsidy="100",
+        insurance=True,
+    )
+    future_context = _policy(
+        "future-context",
+        applicability="context_only",
+        known_from=date(2024, 3, 8),
+        effective_start=date(2024, 3, 20),
+        subsidy="500",
+        insurance=True,
+    )
+
+    empty = attach_slow_variables(prices.iloc[[0]], [], [], [])
+    assert pd.isna(empty.loc[0, "active_policy_count"])
+    assert empty.loc[0, "active_policy_count_missing"]
+    assert pd.isna(empty.loc[0, "context_policy_count"])
+    assert empty.loc[0, "context_policy_count_missing"]
+    assert pd.isna(empty.loc[0, "context_policy_has_explicit_subsidy"])
+    assert empty.loc[0, "context_policy_has_explicit_subsidy_missing"]
+    assert pd.isna(empty.loc[0, "context_policy_insurance_support"])
+    assert empty.loc[0, "context_policy_insurance_support_missing"]
+
+    result = attach_slow_variables(prices, [], [future_direct, future_context], [])
+    before_all_known, context_known, both_known = (result.iloc[index] for index in range(3))
+    assert pd.isna(before_all_known["active_policy_count"])
+    assert before_all_known["active_policy_count_missing"]
+    assert pd.isna(before_all_known["context_policy_count"])
+    assert before_all_known["context_policy_count_missing"]
+
+    assert pd.isna(context_known["active_policy_count"])
+    assert context_known["active_policy_count_missing"]
+    assert context_known["context_policy_count"] == 0
+    assert not context_known["context_policy_count_missing"]
+    assert not context_known["context_policy_has_explicit_subsidy"]
+    assert not context_known["context_policy_has_explicit_subsidy_missing"]
+    assert pd.isna(context_known["context_policy_insurance_support"])
+    assert context_known["context_policy_insurance_support_missing"]
+
+    assert both_known["active_policy_count"] == 0
+    assert not both_known["active_policy_count_missing"]
+    assert both_known["context_policy_count"] == 0
+    assert not both_known["context_policy_count_missing"]
+
+
+def test_known_expired_context_policy_has_zero_count_and_unknown_active_flags() -> None:
+    prices = _prices("2024-03-17")
+    expired = _policy(
+        "expired-context",
+        applicability="context_only",
+        effective_start=date(2024, 3, 1),
+        effective_end=date(2024, 3, 10),
+        subsidy="500",
+        insurance=False,
+    )
+
+    result = attach_slow_variables(prices, [], [expired], [])
+
+    assert result.loc[0, "context_policy_count"] == 0
+    assert not result.loc[0, "context_policy_count_missing"]
+    assert not result.loc[0, "context_policy_has_explicit_subsidy"]
+    assert not result.loc[0, "context_policy_has_explicit_subsidy_missing"]
+    assert pd.isna(result.loc[0, "context_policy_insurance_support"])
+    assert result.loc[0, "context_policy_insurance_support_missing"]
 
 
 def test_supply_availability_week_asof_sum_units_staleness_and_source_level() -> None:

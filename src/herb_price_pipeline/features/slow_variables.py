@@ -212,6 +212,19 @@ def _active_policies(
     ]
 
 
+def _known_policy_evidence(
+    records: Sequence[PolicyEvent], herb: str, origin: str, week_end: date, applicability: str
+) -> list[PolicyEvent]:
+    return [
+        record
+        for record in records
+        if record.herb == herb
+        and record.origin == origin
+        and record.applicability == applicability
+        and record.known_from <= week_end
+    ]
+
+
 def _insurance_aggregate(records: Sequence[PolicyEvent]) -> bool | None:
     values = [record.insurance_support for record in records if record.insurance_support is not None]
     if not values:
@@ -220,8 +233,8 @@ def _insurance_aggregate(records: Sequence[PolicyEvent]) -> bool | None:
 
 
 def _attach_policies(result: pd.DataFrame, records: Sequence[PolicyEvent]) -> None:
-    result["active_policy_count"] = pd.Series(0, index=result.index, dtype="int64")
-    result["active_policy_count_missing"] = pd.Series(False, index=result.index, dtype="bool")
+    result["active_policy_count"] = pd.Series(math.nan, index=result.index, dtype="float64")
+    result["active_policy_count_missing"] = pd.Series(True, index=result.index, dtype="bool")
     result["policy_subsidy_yuan_per_mu_max"] = pd.Series(math.nan, index=result.index, dtype="float64")
     result["policy_subsidy_yuan_per_mu_sum"] = pd.Series(math.nan, index=result.index, dtype="float64")
     result["policy_subsidy_yuan_per_mu_missing"] = pd.Series(True, index=result.index, dtype="bool")
@@ -233,18 +246,32 @@ def _attach_policies(result: pd.DataFrame, records: Sequence[PolicyEvent]) -> No
     result["policy_weeks_since_latest_effective_start_missing"] = pd.Series(
         True, index=result.index, dtype="bool"
     )
-    result["context_policy_count"] = pd.Series(0, index=result.index, dtype="int64")
-    result["context_policy_count_missing"] = pd.Series(False, index=result.index, dtype="bool")
+    result["context_policy_count"] = pd.Series(math.nan, index=result.index, dtype="float64")
+    result["context_policy_count_missing"] = pd.Series(True, index=result.index, dtype="bool")
     result["context_policy_has_explicit_subsidy"] = pd.Series(
-        False, index=result.index, dtype="bool"
+        [None] * len(result), dtype="object"
+    )
+    result["context_policy_has_explicit_subsidy_missing"] = pd.Series(
+        True, index=result.index, dtype="bool"
     )
     result["context_policy_insurance_support"] = pd.Series([None] * len(result), dtype="object")
+    result["context_policy_insurance_support_missing"] = pd.Series(
+        True, index=result.index, dtype="bool"
+    )
 
     for index, row in result.iterrows():
         week_end = row["week_end"].date()
+        known_direct = _known_policy_evidence(
+            records, row["herb"], row["origin"], week_end, "origin_level"
+        )
+        known_context = _known_policy_evidence(
+            records, row["herb"], row["origin"], week_end, "context_only"
+        )
         direct = _active_policies(records, row["herb"], row["origin"], week_end, "origin_level")
         context = _active_policies(records, row["herb"], row["origin"], week_end, "context_only")
-        result.at[index, "active_policy_count"] = len(direct)
+        if known_direct:
+            result.at[index, "active_policy_count"] = float(len(direct))
+            result.at[index, "active_policy_count_missing"] = False
         subsidies = [
             _decimal_to_float(record.subsidy_yuan_per_mu, "subsidy_yuan_per_mu", record.record_id)
             for record in direct
@@ -265,11 +292,17 @@ def _attach_policies(result: pd.DataFrame, records: Sequence[PolicyEvent]) -> No
             ).days // 7
             result.at[index, "policy_weeks_since_latest_effective_start_missing"] = False
 
-        result.at[index, "context_policy_count"] = len(context)
-        result.at[index, "context_policy_has_explicit_subsidy"] = any(
-            record.subsidy_yuan_per_mu is not None for record in context
-        )
-        result.at[index, "context_policy_insurance_support"] = _insurance_aggregate(context)
+        if known_context:
+            result.at[index, "context_policy_count"] = float(len(context))
+            result.at[index, "context_policy_count_missing"] = False
+            result.at[index, "context_policy_has_explicit_subsidy"] = any(
+                record.subsidy_yuan_per_mu is not None for record in context
+            )
+            result.at[index, "context_policy_has_explicit_subsidy_missing"] = False
+            context_insurance = _insurance_aggregate(context)
+            if context_insurance is not None:
+                result.at[index, "context_policy_insurance_support"] = context_insurance
+                result.at[index, "context_policy_insurance_support_missing"] = False
 
 
 def _slug(value: str) -> str:
