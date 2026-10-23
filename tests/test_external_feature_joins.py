@@ -372,6 +372,25 @@ def test_dry_streak_stays_unknown_after_missing_until_rain_resets_it() -> None:
     assert pd.isna(sunday_week.loc[0, "trailing_dry_day_count"])
 
 
+def test_initial_dry_streak_is_unknown_until_rain_then_continues_across_weeks() -> None:
+    all_dry = build_weekly_weather(
+        pd.DataFrame(_weather_week("a", "2024-01-07", precipitation_mm=0))
+    )
+    dry_row = all_dry.iloc[0]
+    assert dry_row[list(WEATHER_VALUES)].notna().all()
+    assert dry_row["rain_day_count"] == 0
+    assert pd.isna(dry_row["trailing_dry_day_count"])
+    attached = attach_weather(_prices("2024-01-07"), _mapping(_area("a")), all_dry)
+    assert attached.loc[0, "weather_missing"]
+
+    first = _weather_week("b", "2024-01-07", precipitation_mm=0)
+    first[3]["precipitation_mm"] = 1  # Thursday resets the unknown state.
+    second = _weather_week("b", "2024-01-14", precipitation_mm=0)
+    continued = build_weekly_weather(pd.DataFrame([*first, *second]))
+    assert continued.loc[0, "trailing_dry_day_count"] == 3
+    assert continued.loc[1, "trailing_dry_day_count"] == 10
+
+
 def test_four_week_anomaly_uses_four_prior_exact_calendar_weeks() -> None:
     rows: list[dict[str, object]] = []
     for week_end, temperature, precipitation in (

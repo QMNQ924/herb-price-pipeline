@@ -137,7 +137,7 @@ def _normalize_daily_weather(daily_weather: pd.DataFrame) -> pd.DataFrame:
 def _daily_dry_streak(rows: pd.DataFrame) -> pd.Series:
     streaks: list[float] = []
     previous_date: pd.Timestamp | None = None
-    streak: int | None = 0
+    streak: int | None = None
     for row in rows.itertuples(index=False):
         current_date = row.weather_date
         precipitation = row.precipitation_mm
