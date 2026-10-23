@@ -6,9 +6,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 from .client import ZyctdClient
-from .external.runner import run_weather_collection
+from .external.runner import WeatherRunResult, run_weather_collection
 from .external.weather_client import NasaPowerClient
-from .runner import run_collection
+from .runner import RunResult, run_collection
 
 
 def _iso_date(value: str) -> date:
@@ -52,11 +52,28 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _print_price_summary(result: RunResult) -> None:
+    print(result.run_id)
+    for entry in result.report["series"]:
+        print(f"{entry['series_id']} {entry['status']}")
+    print(result.csv_path)
+    print(result.report_path)
+
+
+def _print_weather_summary(result: WeatherRunResult) -> None:
+    print(result.run_id)
+    for entry in result.report["areas"]:
+        print(f"{entry['area_id']} {entry['status']}")
+    print(result.csv_path)
+    print(result.report_path)
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.command == "collect":
         with ZyctdClient() as client:
-            result = run_collection(
+            price_result = run_collection(
                 args.config,
                 args.data_root,
                 args.start_year,
@@ -64,28 +81,22 @@ def main(argv: list[str] | None = None) -> int:
                 args.series_id,
                 client,
             )
-        entries = result.report["series"]
-        id_field = "series_id"
-    elif args.command == "external-weather":
+        _print_price_summary(price_result)
+        return price_result.exit_code
+    if args.command == "external-weather":
+        if args.start_date > args.end_date:
+            parser.error("start-date must not be after end-date")
         with NasaPowerClient() as client:
-            result = run_weather_collection(
+            weather_result = run_weather_collection(
                 args.areas_config,
                 args.data_root,
                 args.start_date,
                 args.end_date,
                 client,
             )
-        entries = result.report["areas"]
-        id_field = "area_id"
-    else:
-        raise AssertionError(f"unhandled command: {args.command}")
-
-    print(result.run_id)
-    for entry in entries:
-        print(f"{entry[id_field]} {entry['status']}")
-    print(result.csv_path)
-    print(result.report_path)
-    return result.exit_code
+        _print_weather_summary(weather_result)
+        return weather_result.exit_code
+    raise AssertionError(f"unhandled command: {args.command}")
 
 
 if __name__ == "__main__":

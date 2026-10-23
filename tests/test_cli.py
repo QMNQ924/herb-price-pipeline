@@ -231,3 +231,128 @@ def test_weather_main_dispatches_prints_safe_summary_and_closes_client(
         str(Path("out/daily_weather.csv")),
         str(Path("out/quality.json")),
     ]
+
+
+def test_weather_main_rejects_descending_date_range_before_side_effects(
+    monkeypatch, capsys
+) -> None:
+    calls = []
+
+    def create_client():
+        calls.append("client")
+        pytest.fail("invalid date range must not create NasaPowerClient")
+
+    def fake_run(*_):
+        calls.append("runner")
+        pytest.fail("invalid date range must not call run_weather_collection")
+
+    monkeypatch.setattr(cli, "NasaPowerClient", create_client)
+    monkeypatch.setattr(cli, "run_weather_collection", fake_run)
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(
+            [
+                "external-weather",
+                "collect",
+                "--start-date",
+                "2026-10-16",
+                "--end-date",
+                "2026-10-15",
+            ]
+        )
+
+    captured = capsys.readouterr()
+    assert exc_info.value.code == 2
+    assert calls == []
+    assert captured.out == ""
+    assert "start-date must not be after end-date" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_weather_main_closes_client_and_propagates_runner_exception(
+    monkeypatch, capsys
+) -> None:
+    events = []
+    failure = RuntimeError("runner failed")
+
+    class OwnedWeatherClient:
+        def __enter__(self):
+            events.append("enter")
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            events.append(("exit", exc_type, exc_value, traceback))
+
+    def fake_run(*args):
+        events.append(("run", args[-1]))
+        raise failure
+
+    monkeypatch.setattr(cli, "NasaPowerClient", OwnedWeatherClient)
+    monkeypatch.setattr(cli, "run_weather_collection", fake_run)
+
+    with pytest.raises(RuntimeError) as exc_info:
+        cli.main(
+            [
+                "external-weather",
+                "collect",
+                "--start-date",
+                "2026-10-14",
+                "--end-date",
+                "2026-10-15",
+            ]
+        )
+
+    assert exc_info.value is failure
+    assert events[0] == "enter"
+    assert events[1][0] == "run"
+    assert isinstance(events[1][1], OwnedWeatherClient)
+    assert events[2][0:3] == ("exit", RuntimeError, failure)
+    assert capsys.readouterr().out == ""
+
+
+def test_weather_main_propagates_client_close_exception_without_summary(
+    monkeypatch, capsys
+) -> None:
+    events = []
+    close_failure = RuntimeError("close failed")
+
+    class FailingCloseClient:
+        def __enter__(self):
+            events.append("enter")
+            return self
+
+        def __exit__(self, *_):
+            events.append("exit")
+            raise close_failure
+
+    def fake_run(*args):
+        events.append(("run", args[-1]))
+        return SimpleNamespace(
+            run_id="20261023T123456123456Z",
+            exit_code=0,
+            csv_path=Path("out/daily_weather.csv"),
+            report_path=Path("out/quality.json"),
+            report={"areas": []},
+        )
+
+    monkeypatch.setattr(cli, "NasaPowerClient", FailingCloseClient)
+    monkeypatch.setattr(cli, "run_weather_collection", fake_run)
+
+    with pytest.raises(RuntimeError) as exc_info:
+        cli.main(
+            [
+                "external-weather",
+                "collect",
+                "--start-date",
+                "2026-10-14",
+                "--end-date",
+                "2026-10-15",
+            ]
+        )
+
+    assert exc_info.value is close_failure
+    assert events[0] == "enter"
+    assert events[1][0] == "run"
+    assert isinstance(events[1][1], FailingCloseClient)
+    assert events[2] == "exit"
+    assert capsys.readouterr().out == ""
