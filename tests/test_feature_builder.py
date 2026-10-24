@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
@@ -107,8 +108,8 @@ def test_features_package_exports_builder_and_quality_api() -> None:
     assert features.assert_no_future_information is assert_no_future_information
 
 
-def _relative_to_project(path: Path) -> str:
-    return path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+def _relative_to_project(path: Path, project_root: Path = PROJECT_ROOT) -> str:
+    return Path(os.path.relpath(path.resolve(), project_root.resolve())).as_posix()
 
 
 def _sha256(path: Path) -> str:
@@ -142,14 +143,23 @@ def _write_fixture(
         "2026-12-27",
     ),
     second_series_dates: tuple[str, ...] = (),
+    project_root: Path = PROJECT_ROOT,
 ) -> FixturePaths:
     data_root = tmp_path / "data"
     output_root = tmp_path / "features"
     config_root = tmp_path / "config"
-    raw_root = tmp_path / "evidence"
-    raw_root.mkdir(parents=True)
-    price_raw = raw_root / "price.json"
-    weather_raw = raw_root / "weather.json"
+    price_raw = data_root / "raw" / "2026-10-20" / PRICE_RUN / "dangshen-gansu-test.json"
+    weather_raw = (
+        data_root
+        / "external"
+        / "raw"
+        / "weather"
+        / "2026-10-20"
+        / WEATHER_RUN
+        / "gansu-weiyuan.json"
+    )
+    price_raw.parent.mkdir(parents=True)
+    weather_raw.parent.mkdir(parents=True)
     price_raw.write_bytes(b'{"kind":"price"}\n')
     weather_raw.write_bytes(b'{"kind":"weather"}\n')
     price_raw_sha = _sha256(price_raw)
@@ -170,7 +180,7 @@ def _write_fixture(
                 "unit": "元",
                 "unit_status": "verified",
                 "fetched_at": "2026-10-20T01:02:03+00:00",
-                "raw_path": _relative_to_project(price_raw),
+                "raw_path": _relative_to_project(price_raw, project_root),
                 "raw_sha256": price_raw_sha,
             }
         )
@@ -208,7 +218,7 @@ def _write_fixture(
                     "wind_speed_m_s": "2",
                     "solar_radiation_kwh_m2_day": "4",
                     "fetched_at": "2026-10-20T01:02:03+00:00",
-                    "raw_path": _relative_to_project(weather_raw),
+                    "raw_path": _relative_to_project(weather_raw, project_root),
                     "raw_sha256": weather_raw_sha,
                 }
             )
@@ -577,7 +587,7 @@ def test_builder_rejects_raw_path_traversal(tmp_path: Path, source: str) -> None
     rows[0]["raw_path"] = "../outside.json"
     _write_csv(path, fields, rows)
 
-    with pytest.raises(ValueError, match="raw_path.*project root"):
+    with pytest.raises(ValueError, match="raw_path.*selected .* raw root"):
         _build(paths)
 
 
@@ -696,6 +706,58 @@ def test_portable_input_path_is_a_real_project_relative_reference(
 
     assert portable.startswith("../")
     assert (project_root / portable).resolve() == source.resolve()
+
+
+def test_builder_accepts_same_drive_external_data_root_raw_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from herb_price_pipeline.features import builder
+
+    project_root = tmp_path / "checkout"
+    project_root.mkdir()
+    paths = _write_fixture(tmp_path, project_root=project_root)
+    monkeypatch.setattr(builder, "PROJECT_ROOT", project_root)
+
+    result = _build(paths)
+
+    assert result.csv_path.is_file()
+    for artifact in result.manifest["raw_artifacts"]["artifacts"]:
+        assert artifact["path"].startswith("../")
+        assert (project_root / artifact["path"]).resolve().is_file()
+
+
+@pytest.mark.parametrize("source", ["price", "weather"])
+def test_builder_rejects_raw_artifact_outside_selected_data_raw_root(
+    tmp_path: Path, source: str
+) -> None:
+    paths = _write_fixture(tmp_path)
+    unrelated_raw = tmp_path / "unrelated-evidence" / f"{source}.json"
+    unrelated_raw.parent.mkdir(parents=True)
+    unrelated_raw.write_bytes(b'{"not":"selected-data-root"}\n')
+    if source == "price":
+        input_csv = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
+        fields = CSV_FIELDS
+    else:
+        input_csv = (
+            paths.data_root
+            / "external"
+            / "processed"
+            / "weather"
+            / WEATHER_RUN
+            / "daily_weather.csv"
+        )
+        fields = WEATHER_FIELDS
+    with input_csv.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        row["raw_path"] = _relative_to_project(unrelated_raw)
+        row["raw_sha256"] = _sha256(unrelated_raw)
+    _write_csv(input_csv, fields, rows)
+
+    with pytest.raises(ValueError, match="raw_path.*selected .* raw root"):
+        _build(paths)
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
 
 
 def test_cross_drive_manifest_path_failure_cleans_reserved_output(

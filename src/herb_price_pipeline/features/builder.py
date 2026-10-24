@@ -251,7 +251,13 @@ def _validate_price_metadata(frame: pd.DataFrame) -> None:
         _parse_aware_datetime(row.fetched_at, f"price row {row_number} fetched_at")
 
 
-def _resolve_raw_path(raw_path: str, row_label: str) -> Path:
+def _resolve_raw_path(
+    raw_path: str,
+    row_label: str,
+    *,
+    allowed_raw_root: Path,
+    source_kind: str,
+) -> Path:
     if (
         not isinstance(raw_path, str)
         or not raw_path
@@ -264,42 +270,59 @@ def _resolve_raw_path(raw_path: str, row_label: str) -> Path:
     relative = Path(raw_path)
     if windows_path.is_absolute() or windows_path.drive or relative.is_absolute():
         raise ValueError(f"{row_label} raw_path must be relative to the project root")
-    if any(part in {"", ".", ".."} for part in relative.parts):
-        raise ValueError(f"{row_label} raw_path must remain within the project root")
     project_root = PROJECT_ROOT.resolve()
     resolved = (project_root / relative).resolve()
+    allowed_root = Path(allowed_raw_root).resolve()
     try:
-        resolved.relative_to(project_root)
+        resolved.relative_to(allowed_root)
     except ValueError as exc:
-        raise ValueError(f"{row_label} raw_path must remain within the project root") from exc
+        raise ValueError(
+            f"{row_label} raw_path must remain within the selected {source_kind} raw root"
+        ) from exc
     if not resolved.is_file():
         raise FileNotFoundError(f"{row_label} raw artifact is missing: {raw_path}")
     return resolved
 
 
-def _validate_raw_artifacts(evidence_frames: Iterable[pd.DataFrame]) -> list[dict[str, str]]:
-    claims: dict[Path, tuple[str, str]] = {}
-    for frame_index, frame in enumerate(evidence_frames, start=1):
+def _validate_raw_artifacts(
+    evidence_sources: Iterable[tuple[str, pd.DataFrame, Path]],
+) -> list[dict[str, str]]:
+    claims: dict[Path, tuple[str, str, str]] = {}
+    for frame_index, (source_kind, frame, allowed_raw_root) in enumerate(
+        evidence_sources, start=1
+    ):
         for row_number, row in enumerate(frame.itertuples(index=False), start=2):
-            label = f"input {frame_index} row {row_number}"
+            label = f"{source_kind} input {frame_index} row {row_number}"
             raw_path = row.raw_path
             expected = row.raw_sha256
             if not isinstance(expected, str) or not _SHA256_PATTERN.fullmatch(expected):
                 raise ValueError(f"{label} raw_sha256 must be 64 lowercase hexadecimal characters")
-            resolved = _resolve_raw_path(raw_path, label)
+            resolved = _resolve_raw_path(
+                raw_path,
+                label,
+                allowed_raw_root=allowed_raw_root,
+                source_kind=source_kind,
+            )
             previous = claims.get(resolved)
             if previous is not None and previous[0] != expected:
                 raise ValueError(f"raw_path {raw_path!r} has conflicting SHA-256 values")
-            claims[resolved] = (expected, raw_path)
+            claims[resolved] = (expected, raw_path, source_kind)
 
     artifacts: list[dict[str, str]] = []
-    for resolved, (expected, declared_path) in sorted(
+    for resolved, (expected, declared_path, source_kind) in sorted(
         claims.items(), key=lambda item: item[1][1]
     ):
         actual = _sha256_file(resolved)
         if actual != expected:
             raise ValueError(f"raw artifact SHA-256 mismatch: {declared_path}")
-        artifacts.append({"path": declared_path, "sha256": actual})
+        artifacts.append(
+            {
+                "source": source_kind,
+                "path": declared_path,
+                "path_base": "project_root",
+                "sha256": actual,
+            }
+        )
     return artifacts
 
 
@@ -550,8 +573,12 @@ def build_weekly_feature_batch(
         weather_daily, weather_evidence = _read_weather_run(data_root, weather_run_id)
         raw_artifacts = _validate_raw_artifacts(
             (
-                price_daily.loc[:, ["raw_path", "raw_sha256"]],
-                weather_evidence,
+                (
+                    "price",
+                    price_daily.loc[:, ["raw_path", "raw_sha256"]],
+                    data_root / "raw",
+                ),
+                ("weather", weather_evidence, data_root / "external" / "raw"),
             )
         )
 
