@@ -1,0 +1,412 @@
+{
+  "checked_at": "2026-10-25T20:12:33.4022121+08:00",
+  "source": "https://www.zyctd.com/",
+  "evidence_retention": "原始响应和质量报告保存在本地被 Git 忽略的 data/probes/；Git 提交保留每个单系列探测的路径、run_id、SHA-256 与响应摘要作为审计锚点。",
+  "markets": [
+    "安国药市",
+    "亳州药市",
+    "荷花池药市",
+    "玉林药市"
+  ],
+  "herbs": {
+    "丹参": {
+      "config": "config/herbs/danshen.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=126、areaId=130699、mId=11306990001260100、mbsId=12601，业务 code=0，TodayPriceInfo 精确返回丹参/安国药市/统个 山东/MBID 126/MID 11306990001260100，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-danshen-anguo-shandong-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-danshen-anguo-shandong-tongge",
+              "run_id": "20261023T175932707272Z",
+              "quality_report": "data/probes/danshen/representative/reports/20261023T175932707272Z/quality.json",
+              "raw_path": "data/probes/danshen/representative/raw/2026-10-23/20261023T175932707272Z/zyctd-danshen-anguo-shandong-tongge.json",
+              "quality_sha256": "ff36673b15cfc645224116cc44f912d80b117281db42a40185328b1c61f986de",
+              "raw_sha256": "258b2d66e4deff8aceb2032351ca2a6487663cf2b741fd9319d04a236d18d2df",
+              "identity": {
+                "MName": "丹参",
+                "MArea": "安国药市",
+                "MSpec": "统个 山东",
+                "MBID": 126,
+                "MID": 11306990001260100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=126、areaId=341699、mId=13416990001260100、mbsId=12601，业务 code=0，TodayPriceInfo 精确返回丹参/亳州药市/统个 山东/MBID 126/MID 13416990001260100，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-danshen-bozhou-shandong-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-danshen-bozhou-shandong-tongge",
+              "run_id": "20261024T075302699332Z",
+              "quality_report": "data/probes/three-herb-single-series/reports/20261024T075302699332Z/quality.json",
+              "raw_path": "data/probes/three-herb-single-series/raw/2026-10-24/20261024T075302699332Z/zyctd-danshen-bozhou-shandong-tongge.json",
+              "quality_sha256": "8876d46a3dba293fb1f7f6bdf2a871fb6dc8221b1a3830243b78e602ef2fd04e",
+              "raw_sha256": "db661c4a27bd27d4001e8794977f0a2afe51aa14b98190b3a16b8b8e0d210526",
+              "identity": {
+                "MName": "丹参",
+                "MArea": "亳州药市",
+                "MSpec": "统个 山东",
+                "MBID": 126,
+                "MID": 13416990001260100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=126、areaId=510199、mId=15101990001260200、mbsId=12602，业务 code=0，TodayPriceInfo 精确返回丹参/荷花池药市/统个 较广/MBID 126/MID 15101990001260200，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-danshen-hehuachi-jiaoguang-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-danshen-hehuachi-jiaoguang-tongge",
+              "run_id": "20261024T075306762212Z",
+              "quality_report": "data/probes/three-herb-single-series/reports/20261024T075306762212Z/quality.json",
+              "raw_path": "data/probes/three-herb-single-series/raw/2026-10-24/20261024T075306762212Z/zyctd-danshen-hehuachi-jiaoguang-tongge.json",
+              "quality_sha256": "443734044f28bd9b838415058a0067a15e4855a6f9b22dd74af0100f23aefba0",
+              "raw_sha256": "9c822893c126cf4dc7cf1a9618970d80b2862f1f21205a98088a61c2e9f72555",
+              "identity": {
+                "MName": "丹参",
+                "MArea": "荷花池药市",
+                "MSpec": "统个 较广",
+                "MBID": 126,
+                "MID": 15101990001260200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=126、areaId=450999、mId=14509990001260100、mbsId=12601，业务 code=0，TodayPriceInfo 精确返回丹参/玉林药市/统个 山东/MBID 126/MID 14509990001260100，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-danshen-yulin-shandong-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-danshen-yulin-shandong-tongge",
+              "run_id": "20261024T075310846968Z",
+              "quality_report": "data/probes/three-herb-single-series/reports/20261024T075310846968Z/quality.json",
+              "raw_path": "data/probes/three-herb-single-series/raw/2026-10-24/20261024T075310846968Z/zyctd-danshen-yulin-shandong-tongge.json",
+              "quality_sha256": "f5bf2343e03e5ef823e728997f8ef78a13a37d0a18585dd74c3ec842221255d3",
+              "raw_sha256": "15d1ab0c5dceeffb090713465aa7231d1bcb97208be01310db9b6944f5c6559b",
+              "identity": {
+                "MName": "丹参",
+                "MArea": "玉林药市",
+                "MSpec": "统个 山东",
+                "MBID": 126,
+                "MID": 14509990001260100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        }
+      }
+    },
+    "麦冬": {
+      "config": "config/herbs/maidong.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=396、areaId=130699、mId=11306990003960100、mbsId=39601，业务 code=0，TodayPriceInfo 精确返回麦冬/安国药市/统 四川/MBID 396/MID 11306990003960100，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-maidong-anguo-sichuan-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-maidong-anguo-sichuan-tong",
+              "run_id": "20261023T180004156378Z",
+              "quality_report": "data/probes/maidong/representative/reports/20261023T180004156378Z/quality.json",
+              "raw_path": "data/probes/maidong/representative/raw/2026-10-23/20261023T180004156378Z/zyctd-maidong-anguo-sichuan-tong.json",
+              "quality_sha256": "cc108f78bf31457e16cabb1e6ce19a62fc5966e05858f0f3099f116f246d1d05",
+              "raw_sha256": "d86ae79cf1599640bbcbd65e407325f0d229f744b701fad5c234804149e06024",
+              "identity": {
+                "MName": "麦冬",
+                "MArea": "安国药市",
+                "MSpec": "统 四川",
+                "MBID": 396,
+                "MID": 11306990003960100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=396、areaId=341699、mId=13416990003960100、mbsId=39601，业务 code=0，TodayPriceInfo 精确返回麦冬/亳州药市/统 四川/MBID 396/MID 13416990003960100，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-maidong-bozhou-sichuan-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-maidong-bozhou-sichuan-tong",
+              "run_id": "20261024T075314884711Z",
+              "quality_report": "data/probes/three-herb-single-series/reports/20261024T075314884711Z/quality.json",
+              "raw_path": "data/probes/three-herb-single-series/raw/2026-10-24/20261024T075314884711Z/zyctd-maidong-bozhou-sichuan-tong.json",
+              "quality_sha256": "bf71a37759dbd1150007de7f960d042f414f94fd62befc1d666673627903b1d6",
+              "raw_sha256": "d14546ebfd5aaffb6422334c45082c5bdab4937ea32d4efba7282c6655ac77bf",
+              "identity": {
+                "MName": "麦冬",
+                "MArea": "亳州药市",
+                "MSpec": "统 四川",
+                "MBID": 396,
+                "MID": 13416990003960100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=396、areaId=510199、mId=15101990003960100、mbsId=39601，业务 code=0，TodayPriceInfo 精确返回麦冬/荷花池药市/统 四川/MBID 396/MID 15101990003960100，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-maidong-hehuachi-sichuan-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-maidong-hehuachi-sichuan-tong",
+              "run_id": "20261024T075318956273Z",
+              "quality_report": "data/probes/three-herb-single-series/reports/20261024T075318956273Z/quality.json",
+              "raw_path": "data/probes/three-herb-single-series/raw/2026-10-24/20261024T075318956273Z/zyctd-maidong-hehuachi-sichuan-tong.json",
+              "quality_sha256": "ec012beda4dc525ea66ad36facb8b9ecaf745da83765472013bfbe0101dbcecd",
+              "raw_sha256": "a40d61995163e0a5f36c52c8a71f75939289585b56084d771e9fe0a99b8178a7",
+              "identity": {
+                "MName": "麦冬",
+                "MArea": "荷花池药市",
+                "MSpec": "统 四川",
+                "MBID": 396,
+                "MID": 15101990003960100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=396、areaId=450999、mId=14509990003960100、mbsId=39601，业务 code=0，TodayPriceInfo 精确返回麦冬/玉林药市/统 四川/MBID 396/MID 14509990003960100，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-maidong-yulin-sichuan-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-maidong-yulin-sichuan-tong",
+              "run_id": "20261024T075322930275Z",
+              "quality_report": "data/probes/three-herb-single-series/reports/20261024T075322930275Z/quality.json",
+              "raw_path": "data/probes/three-herb-single-series/raw/2026-10-24/20261024T075322930275Z/zyctd-maidong-yulin-sichuan-tong.json",
+              "quality_sha256": "a8273cc171aff12d55037acac0768139709fb10fbf98ea85a09aafa7e723cef3",
+              "raw_sha256": "ccf0c9a9bedd106c67cb893f313806edd4cf5f4b01c14fdc069aeb5dc18b660c",
+              "identity": {
+                "MName": "麦冬",
+                "MArea": "玉林药市",
+                "MSpec": "统 四川",
+                "MBID": 396,
+                "MID": 14509990003960100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        }
+      }
+    },
+    "川芎": {
+      "config": "config/herbs/chuanxiong.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；公开候选 mbsId=10202 取代已证伪的空身份 10201，请求 tcmId=102、areaId=130699、mId=11306990001020200，业务 code=0，TodayPriceInfo 精确返回川芎/安国药市/炕统个 四川/MBID 102/MID 11306990001020200，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-chuanxiong-anguo-sichuan-kangtongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-chuanxiong-anguo-sichuan-kangtongge",
+              "run_id": "20261024T074409602511Z",
+              "quality_report": "data/probes/chuanxiong/representative/reports/20261024T074409602511Z/quality.json",
+              "raw_path": "data/probes/chuanxiong/representative/raw/2026-10-24/20261024T074409602511Z/zyctd-chuanxiong-anguo-sichuan-kangtongge.json",
+              "quality_sha256": "e6790e594ad64f1494916e0e41fd7b1696d5b7e4b6baf9bbb49cb5bafcd14073",
+              "raw_sha256": "29897d8143238379ba06fd66e06221856bca63a5ea6765937ea72740e96898dc",
+              "identity": {
+                "MName": "川芎",
+                "MArea": "安国药市",
+                "MSpec": "炕统个 四川",
+                "MBID": 102,
+                "MID": 11306990001020200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=102、areaId=341699、mId=13416990001020200、mbsId=10202，业务 code=0，TodayPriceInfo 精确返回川芎/亳州药市/炕统个 四川/MBID 102/MID 13416990001020200，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-chuanxiong-bozhou-sichuan-kangtongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-chuanxiong-bozhou-sichuan-kangtongge",
+              "run_id": "20261024T075326925370Z",
+              "quality_report": "data/probes/three-herb-single-series/reports/20261024T075326925370Z/quality.json",
+              "raw_path": "data/probes/three-herb-single-series/raw/2026-10-24/20261024T075326925370Z/zyctd-chuanxiong-bozhou-sichuan-kangtongge.json",
+              "quality_sha256": "9cf7fd1a6f0ba3f30b61f55d6f7e220df51bbe95b27bce03aa7318085ef2ff84",
+              "raw_sha256": "7415e5e54f28d4fc247d84118e7c481cf5e1677885bc4388ea218bf54d9858d7",
+              "identity": {
+                "MName": "川芎",
+                "MArea": "亳州药市",
+                "MSpec": "炕统个 四川",
+                "MBID": 102,
+                "MID": 13416990001020200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=102、areaId=510199、mId=15101990001020200、mbsId=10202，业务 code=0，TodayPriceInfo 精确返回川芎/荷花池药市/炕统个 四川/MBID 102/MID 15101990001020200，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-chuanxiong-hehuachi-sichuan-kangtongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-chuanxiong-hehuachi-sichuan-kangtongge",
+              "run_id": "20261024T075331084570Z",
+              "quality_report": "data/probes/three-herb-single-series/reports/20261024T075331084570Z/quality.json",
+              "raw_path": "data/probes/three-herb-single-series/raw/2026-10-24/20261024T075331084570Z/zyctd-chuanxiong-hehuachi-sichuan-kangtongge.json",
+              "quality_sha256": "aac85faa90c36c0973439f8dd64db4e009b9601a5971d834adefe472adc0c64e",
+              "raw_sha256": "954b3008dcbf912e023018087af5b944ad87ca4bef68d37bcf4122b1a058c393",
+              "identity": {
+                "MName": "川芎",
+                "MArea": "荷花池药市",
+                "MSpec": "炕统个 四川",
+                "MBID": 102,
+                "MID": 15101990001020200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-24 无 Cookie、Token 或登录态调用公开 getSpecPrice；请求 tcmId=102、areaId=450999、mId=14509990001020200、mbsId=10202，业务 code=0，TodayPriceInfo 精确返回川芎/玉林药市/炕统个 四川/MBID 102/MID 14509990001020200，2026 年 297 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-chuanxiong-yulin-sichuan-kangtongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-chuanxiong-yulin-sichuan-kangtongge",
+              "run_id": "20261024T075335042715Z",
+              "quality_report": "data/probes/three-herb-single-series/reports/20261024T075335042715Z/quality.json",
+              "raw_path": "data/probes/three-herb-single-series/raw/2026-10-24/20261024T075335042715Z/zyctd-chuanxiong-yulin-sichuan-kangtongge.json",
+              "quality_sha256": "7a25e99da42289b760a75630f0212f44a45a3aa75f1aaa3f14c6b08b2d36ca6c",
+              "raw_sha256": "74d6d9b038bb749583a321c3b37c31af2df9ae04603f76c28e110a5d416b8b4b",
+              "identity": {
+                "MName": "川芎",
+                "MArea": "玉林药市",
+                "MSpec": "炕统个 四川",
+                "MBID": 102,
+                "MID": 14509990001020200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "record_count": 297
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
