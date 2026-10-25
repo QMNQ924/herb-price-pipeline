@@ -4,11 +4,13 @@ import csv
 import hashlib
 import json
 import os
+import platform
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -185,12 +187,23 @@ def _write_fixture(
             }
         )
     for index, quote_date in enumerate(second_series_dates):
+        second_price_raw = (
+            data_root
+            / "raw"
+            / "2026-10-20"
+            / PRICE_RUN
+            / "dangshen-gansu-second.json"
+        )
+        second_price_raw.parent.mkdir(parents=True, exist_ok=True)
+        second_price_raw.write_bytes(b'{"kind":"price-second"}\n')
         price_rows.append(
             {
                 **price_rows[0],
                 "series_id": "dangshen-gansu-second",
                 "quote_date": quote_date,
                 "price": str(20 + index),
+                "raw_path": _relative_to_project(second_price_raw, project_root),
+                "raw_sha256": _sha256(second_price_raw),
             }
         )
     _write_csv(
@@ -468,6 +481,11 @@ def test_build_weekly_feature_batch_is_deterministic_auditable_and_split_safe(
     }
     assert first.manifest["code_version"]["package"] == "herb-price-pipeline"
     assert first.manifest["code_version"]["version"] == "0.1.0"
+    assert first.manifest["code_version"]["runtime"] == {
+        "python": platform.python_version(),
+        "pandas": pd.__version__,
+        "numpy": np.__version__,
+    }
     source_hash = first.manifest["code_version"]["source_tree_sha256"]
     assert len(source_hash) == 64 and set(source_hash) <= set("0123456789abcdef")
     from herb_price_pipeline.features import builder
@@ -517,7 +535,7 @@ def test_build_weekly_feature_batch_is_deterministic_auditable_and_split_safe(
     assert first.quality["min_week_end"] == "2024-12-22"
     assert first.quality["max_week_end"] == "2026-12-27"
     assert first.quality["weather_coverage"]["available_rows"] == 6
-    assert first.quality["target_availability"]["target_price_1w"]["available"] == 3
+    assert first.quality["target_availability"]["target_price_1w"]["available"] == 1
     assert first.quality["series_last_price_dates"] == {
         "dangshen-gansu-test": "2026-12-27"
     }
@@ -529,6 +547,82 @@ def test_build_weekly_feature_batch_is_deterministic_auditable_and_split_safe(
     }
     assert set(first.quality["missing_rates"]) == set(frame.columns)
     assert all(path.read_bytes() == content for path, content in input_snapshots.items())
+
+
+@pytest.mark.parametrize(
+    ("transition", "price_dates", "expected_cross_split_sources"),
+    [
+        (
+            "train-to-validation",
+            (
+                "2024-12-01",
+                "2024-12-08",
+                "2024-12-22",
+                "2024-12-29",
+                "2025-01-05",
+            ),
+            {"target_price_1w": "2024-12-29", "target_price_4w": "2024-12-08"},
+        ),
+        (
+            "validation-to-test",
+            (
+                "2025-11-30",
+                "2025-12-07",
+                "2025-12-21",
+                "2025-12-28",
+                "2026-01-04",
+            ),
+            {"target_price_1w": "2025-12-28", "target_price_4w": "2025-12-07"},
+        ),
+    ],
+)
+def test_builder_masks_targets_that_cross_split_boundaries(
+    tmp_path: Path,
+    transition: str,
+    price_dates: tuple[str, ...],
+    expected_cross_split_sources: dict[str, str],
+) -> None:
+    paths = _write_fixture(tmp_path, price_dates=price_dates)
+
+    result = _build(paths)
+    frame = pd.read_csv(result.csv_path, encoding="utf-8-sig")
+
+    for target, source_week in expected_cross_split_sources.items():
+        value = frame.loc[frame["week_end"] == source_week, target].iloc[0]
+        assert pd.isna(value), f"{transition} leaked through {target}"
+    for target in ("target_price_1w", "target_price_4w"):
+        assert result.quality["target_availability"][target]["available"] == int(
+            frame[target].notna().sum()
+        )
+        for split in ("train", "validation", "test"):
+            subset = frame.loc[frame["split"] == split, target]
+            assert result.quality["target_availability"][target]["by_split"][split] == {
+                "available": int(subset.notna().sum()),
+                "missing": int(subset.isna().sum()),
+            }
+
+
+def test_assert_no_future_information_requires_split_and_rejects_cross_split_target(
+    tmp_path: Path,
+) -> None:
+    paths = _write_fixture(
+        tmp_path,
+        price_dates=("2024-12-22", "2024-12-29", "2025-01-05"),
+    )
+    frame = pd.read_csv(_build(paths).csv_path, encoding="utf-8-sig")
+
+    with pytest.raises(ValueError, match="leakage-check columns.*split"):
+        assert_no_future_information(frame.drop(columns="split"))
+
+    cross_split = frame.copy()
+    future_price = cross_split.loc[
+        cross_split["week_end"] == "2025-01-05", "price_close"
+    ].iloc[0]
+    cross_split.loc[
+        cross_split["week_end"] == "2024-12-29", "target_price_1w"
+    ] = future_price
+    with pytest.raises(ValueError, match="target_price_1w.*same split"):
+        assert_no_future_information(cross_split)
 
 
 def test_builder_rejects_missing_input_run_and_leaves_no_batch(tmp_path: Path) -> None:
@@ -548,6 +642,97 @@ def test_builder_rejects_missing_input_run_and_leaves_no_batch(tmp_path: Path) -
         )
 
     assert not (paths.output_root / OUTPUT_RUN_A).exists()
+
+
+@pytest.mark.parametrize(
+    "role",
+    [
+        "price_csv",
+        "weather_csv",
+        "production_areas",
+        "production_statistics",
+        "policy_events",
+        "supply_signals",
+    ],
+)
+def test_builder_uses_one_private_snapshot_for_each_mutating_input(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    role: str,
+) -> None:
+    paths = _write_fixture(tmp_path)
+    clean = _build(paths, OUTPUT_RUN_B)
+    from herb_price_pipeline.features import builder
+
+    role_paths = {
+        "price_csv": paths.data_root / "processed" / PRICE_RUN / "prices.csv",
+        "weather_csv": (
+            paths.data_root
+            / "external"
+            / "processed"
+            / "weather"
+            / WEATHER_RUN
+            / "daily_weather.csv"
+        ),
+        "production_areas": paths.areas_path,
+        "production_statistics": paths.production_path,
+        "policy_events": paths.policy_path,
+        "supply_signals": paths.supply_path,
+    }
+    source = role_paths[role]
+    snapshotted_bytes = source.read_bytes()
+    original_input_record = builder._input_record
+    mutated = False
+
+    def mutate_after_snapshot(*args: object, **kwargs: object) -> object:
+        nonlocal mutated
+        record = original_input_record(*args, **kwargs)
+        selected_role = args[0] if args else kwargs["role"]
+        selected_path = Path(args[1] if len(args) > 1 else kwargs["path"])
+        if selected_role == role and not mutated:
+            selected_path.write_bytes(b"invalid source bytes written after snapshot\n")
+            mutated = True
+        return record
+
+    monkeypatch.setattr(builder, "_input_record", mutate_after_snapshot)
+
+    raced = _build(paths, OUTPUT_RUN_A)
+
+    assert mutated
+    assert raced.csv_path.read_bytes() == clean.csv_path.read_bytes()
+    manifest_input = next(item for item in raced.manifest["inputs"] if item["role"] == role)
+    assert manifest_input["sha256"] == hashlib.sha256(snapshotted_bytes).hexdigest()
+    assert set(path.name for path in raced.csv_path.parent.iterdir()) == {
+        "weekly_features.csv",
+        "manifest.json",
+        "quality.json",
+    }
+
+
+def test_builder_cleans_private_snapshots_and_reservation_after_snapshot_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths = _write_fixture(tmp_path)
+    from herb_price_pipeline.features import builder
+
+    original_input_record = builder._input_record
+
+    def fail_after_first_snapshot(*args: object, **kwargs: object) -> object:
+        record = original_input_record(*args, **kwargs)
+        selected_role = args[0] if args else kwargs["role"]
+        if selected_role == "weather_csv":
+            raise RuntimeError("injected snapshot failure")
+        return record
+
+    monkeypatch.setattr(builder, "_input_record", fail_after_first_snapshot)
+
+    with pytest.raises(RuntimeError, match="injected snapshot failure"):
+        _build(paths)
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
+    assert not list(paths.output_root.glob(f".{OUTPUT_RUN_A}*"))
+    assert not (paths.output_root / ".runs").exists()
 
 
 def test_builder_rejects_mismatched_raw_hash_and_cleans_temporary_state(tmp_path: Path) -> None:
@@ -589,6 +774,72 @@ def test_builder_rejects_raw_path_traversal(tmp_path: Path, source: str) -> None
 
     with pytest.raises(ValueError, match="raw_path.*selected .* raw root"):
         _build(paths)
+
+
+@pytest.mark.parametrize(
+    ("source", "wrong_component"),
+    [
+        ("price", "run"),
+        ("price", "date"),
+        ("price", "series"),
+        ("weather", "run"),
+        ("weather", "date"),
+        ("weather", "area"),
+    ],
+)
+def test_builder_binds_raw_evidence_to_selected_run_date_and_identity(
+    tmp_path: Path,
+    source: str,
+    wrong_component: str,
+) -> None:
+    paths = _write_fixture(tmp_path)
+    if source == "price":
+        input_csv = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
+        fields = CSV_FIELDS
+        run_id = "20261020T010203999991Z" if wrong_component == "run" else PRICE_RUN
+        run_date = "2026-10-19" if wrong_component == "date" else "2026-10-20"
+        identity = "different-series" if wrong_component == "series" else "dangshen-gansu-test"
+        wrong_raw = paths.data_root / "raw" / run_date / run_id / f"{identity}.json"
+    else:
+        input_csv = (
+            paths.data_root
+            / "external"
+            / "processed"
+            / "weather"
+            / WEATHER_RUN
+            / "daily_weather.csv"
+        )
+        fields = WEATHER_FIELDS
+        run_id = "20261020T010203999992Z" if wrong_component == "run" else WEATHER_RUN
+        run_date = "2026-10-19" if wrong_component == "date" else "2026-10-20"
+        identity = "different-area" if wrong_component == "area" else "gansu-weiyuan"
+        wrong_raw = (
+            paths.data_root
+            / "external"
+            / "raw"
+            / "weather"
+            / run_date
+            / run_id
+            / f"{identity}.json"
+        )
+    wrong_raw.parent.mkdir(parents=True, exist_ok=True)
+    wrong_raw.write_bytes(b'{"valid":"but belongs to the wrong identity"}\n')
+    with input_csv.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        row["raw_path"] = _relative_to_project(wrong_raw)
+        row["raw_sha256"] = _sha256(wrong_raw)
+    _write_csv(input_csv, fields, rows)
+
+    with pytest.raises(
+        ValueError,
+        match=rf"raw_path.*selected {source} run/date/.* identity",
+    ):
+        _build(paths)
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
+    assert not list(paths.output_root.glob(f".{OUTPUT_RUN_A}*"))
+    assert not (paths.output_root / ".runs").exists()
 
 
 def test_builder_rejects_conflicting_hash_claims_for_the_same_raw_path(tmp_path: Path) -> None:
@@ -848,3 +1099,21 @@ def test_code_version_prefers_the_checked_out_pyproject_over_installed_metadata(
     monkeypatch.setattr(builder.importlib.metadata, "version", lambda _: "9.9.9")
 
     assert builder._package_version() == "0.1.0"
+
+
+def test_builder_rejects_source_tree_changes_during_build_and_cleans_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths = _write_fixture(tmp_path)
+    from herb_price_pipeline.features import builder
+
+    hashes = iter(("1" * 64, "2" * 64))
+    monkeypatch.setattr(builder, "_source_tree_sha256", lambda: next(hashes))
+
+    with pytest.raises(ValueError, match="source tree changed during feature build"):
+        _build(paths)
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
+    assert not list(paths.output_root.glob(f".{OUTPUT_RUN_A}*"))
+    assert not (paths.output_root / ".runs").exists()

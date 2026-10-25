@@ -76,6 +76,7 @@ def assert_no_future_information(frame: pd.DataFrame) -> None:
     required = {
         "series_id",
         "week_end",
+        "split",
         "price_close",
         *(f"price_lag_{lag}w" for lag in PRICE_LAGS),
         *_TARGET_COLUMNS,
@@ -93,6 +94,11 @@ def assert_no_future_information(frame: pd.DataFrame) -> None:
         week_end = _calendar_date(getattr(row, "week_end"), "week_end", row_number)
         if week_end.weekday() != 6:
             raise ValueError(f"row {row_number} week_end must be a Sunday")
+        split = getattr(row, "split")
+        if split not in {"train", "validation", "test"}:
+            raise ValueError(
+                f"row {row_number} split must be train, validation, or test"
+            )
         normalized_dates.append(week_end)
     normalized["_validated_week_end"] = normalized_dates
     if normalized.duplicated(["series_id", "_validated_week_end"], keep=False).any():
@@ -135,8 +141,17 @@ def assert_no_future_information(frame: pd.DataFrame) -> None:
                     )
             for field, horizon in _TARGET_HORIZONS.items():
                 future = by_date.get(current + pd.Timedelta(weeks=horizon))
-                expected = None if future is None else future["price_close"]
+                same_split = future is not None and future["split"] == row["split"]
+                if future is not None and same_split:
+                    expected = future["price_close"]
+                else:
+                    expected = None
                 if not _same_optional_number(row[field], expected, field, row_number):
+                    if future is not None and not same_split:
+                        raise ValueError(
+                            f"row {row_number} {field} must be missing unless its exact "
+                            f"future week is in the same split for series {series_id!r}"
+                        )
                     raise ValueError(
                         f"row {row_number} {field} violates exact calendar target for series {series_id!r}"
                     )

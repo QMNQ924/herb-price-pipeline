@@ -197,22 +197,18 @@ def _normalize_prices(frame: pd.DataFrame, *, allow_missing_prices: bool) -> pd.
     return normalized
 
 
-def read_price_runs(data_root: Path, run_ids: Sequence[str]) -> pd.DataFrame:
-    """Read only explicitly selected official price batches.
+def read_price_files(sources: Sequence[tuple[str, Path]]) -> pd.DataFrame:
+    """Read immutable snapshots of explicitly identified official price batches."""
 
-    The collector's exact CSV contract is required so a schema drift cannot be
-    silently interpreted as training data.
-    """
-
-    if isinstance(run_ids, (str, bytes)) or not run_ids:
-        raise ValueError("run_ids must be a non-empty sequence")
+    if not sources:
+        raise ValueError("sources must be a non-empty sequence")
+    run_ids = [run_id for run_id, _ in sources]
     if len(set(run_ids)) != len(run_ids):
-        raise ValueError("run_ids contains a duplicate run_id")
-
+        raise ValueError("sources contains a duplicate run_id")
     rows: list[dict[str, str]] = []
-    for run_id in run_ids:
+    for run_id, path in sources:
         _validate_run_id(run_id)
-        path = Path(data_root) / "processed" / run_id / "prices.csv"
+        path = Path(path)
         if not path.is_file():
             raise FileNotFoundError(f"price run {run_id} is missing: {path}")
         try:
@@ -236,6 +232,25 @@ def read_price_runs(data_root: Path, run_ids: Sequence[str]) -> pd.DataFrame:
         raise ValueError("selected price runs contain no data rows")
     normalized = _normalize_prices(pd.DataFrame(rows, columns=CSV_FIELDS), allow_missing_prices=False)
     return normalized.loc[:, CSV_FIELDS]
+
+
+def read_price_runs(data_root: Path, run_ids: Sequence[str]) -> pd.DataFrame:
+    """Read only explicitly selected official price batches.
+
+    The collector's exact CSV contract is required so a schema drift cannot be
+    silently interpreted as training data.
+    """
+
+    if isinstance(run_ids, (str, bytes)) or not run_ids:
+        raise ValueError("run_ids must be a non-empty sequence")
+    if len(set(run_ids)) != len(run_ids):
+        raise ValueError("run_ids contains a duplicate run_id")
+    return read_price_files(
+        [
+            (run_id, Path(data_root) / "processed" / run_id / "prices.csv")
+            for run_id in run_ids
+        ]
+    )
 
 
 def _weeks_since_change(series: pd.Series) -> pd.Series:

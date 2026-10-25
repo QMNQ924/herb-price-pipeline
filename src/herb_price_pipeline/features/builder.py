@@ -7,6 +7,7 @@ import io
 import json
 import math
 import os
+import platform
 import re
 import shutil
 import tomllib
@@ -33,7 +34,7 @@ from herb_price_pipeline.external.storage import WEATHER_FIELDS, _validate_area_
 from herb_price_pipeline.features.prices import (
     _OUTPUT_COLUMNS as PRICE_OUTPUT_COLUMNS,
     build_weekly_price_features,
-    read_price_runs,
+    read_price_files,
 )
 from herb_price_pipeline.features.quality import (
     assert_no_future_information,
@@ -206,9 +207,9 @@ def _parse_aware_datetime(value: str, label: str) -> datetime:
     return result
 
 
-def _read_weather_run(data_root: Path, run_id: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+def _read_weather_file(path: Path, run_id: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     _validate_run_id(run_id)
-    path = data_root / "external" / "processed" / "weather" / run_id / "daily_weather.csv"
+    path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"weather run {run_id} is missing: {path}")
     label = f"weather run {run_id}"
@@ -234,6 +235,7 @@ def _read_weather_run(data_root: Path, run_id: str) -> tuple[pd.DataFrame, pd.Da
                 normalized.append(parsed)
                 evidence.append(
                     {
+                        "area_id": area_id,
                         "raw_path": row["raw_path"],
                         "raw_sha256": row["raw_sha256"],
                     }
@@ -243,7 +245,14 @@ def _read_weather_run(data_root: Path, run_id: str) -> tuple[pd.DataFrame, pd.Da
     if not normalized:
         raise ValueError(f"{label} contains no data rows")
     daily = pd.DataFrame(normalized, columns=("area_id", "weather_date", *DAILY_WEATHER_FIELDS))
-    return daily, pd.DataFrame(evidence, columns=("raw_path", "raw_sha256"))
+    return daily, pd.DataFrame(
+        evidence, columns=("area_id", "raw_path", "raw_sha256")
+    )
+
+
+def _read_weather_run(data_root: Path, run_id: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    path = data_root / "external" / "processed" / "weather" / run_id / "daily_weather.csv"
+    return _read_weather_file(path, run_id)
 
 
 def _validate_price_metadata(frame: pd.DataFrame) -> None:
@@ -256,6 +265,7 @@ def _resolve_raw_path(
     row_label: str,
     *,
     allowed_raw_root: Path,
+    expected_path: Path,
     source_kind: str,
 ) -> Path:
     if (
@@ -279,28 +289,82 @@ def _resolve_raw_path(
         raise ValueError(
             f"{row_label} raw_path must remain within the selected {source_kind} raw root"
         ) from exc
+    if resolved != expected_path.resolve():
+        identity = "series" if source_kind == "price" else "area"
+        raise ValueError(
+            f"{row_label} raw_path does not match selected {source_kind} "
+            f"run/date/{identity} identity"
+        )
     if not resolved.is_file():
         raise FileNotFoundError(f"{row_label} raw artifact is missing: {raw_path}")
     return resolved
 
 
 def _validate_raw_artifacts(
-    evidence_sources: Iterable[tuple[str, pd.DataFrame, Path]],
+    data_root: Path,
+    price_evidence: Iterable[tuple[str, pd.DataFrame]],
+    weather_run_id: str,
+    weather_evidence: pd.DataFrame,
 ) -> list[dict[str, str]]:
     claims: dict[Path, tuple[str, str, str]] = {}
-    for frame_index, (source_kind, frame, allowed_raw_root) in enumerate(
-        evidence_sources, start=1
-    ):
+    evidence_sources: list[tuple[str, str, pd.DataFrame, str, Path]] = [
+        (
+            "price",
+            run_id,
+            frame,
+            "series_id",
+            data_root / "raw",
+        )
+        for run_id, frame in price_evidence
+    ]
+    evidence_sources.append(
+        (
+            "weather",
+            weather_run_id,
+            weather_evidence,
+            "area_id",
+            data_root / "external" / "raw" / "weather",
+        )
+    )
+    for frame_index, (
+        source_kind,
+        selected_run_id,
+        frame,
+        identity_column,
+        allowed_raw_root,
+    ) in enumerate(evidence_sources, start=1):
+        _validate_run_id(selected_run_id)
+        run_date = datetime.strptime(selected_run_id[:8], "%Y%m%d").date().isoformat()
         for row_number, row in enumerate(frame.itertuples(index=False), start=2):
             label = f"{source_kind} input {frame_index} row {row_number}"
             raw_path = row.raw_path
             expected = row.raw_sha256
             if not isinstance(expected, str) or not _SHA256_PATTERN.fullmatch(expected):
                 raise ValueError(f"{label} raw_sha256 must be 64 lowercase hexadecimal characters")
+            identity = getattr(row, identity_column)
+            if source_kind == "price":
+                expected_path = (
+                    data_root
+                    / "raw"
+                    / run_date
+                    / selected_run_id
+                    / f"{identity}.json"
+                )
+            else:
+                expected_path = (
+                    data_root
+                    / "external"
+                    / "raw"
+                    / "weather"
+                    / run_date
+                    / selected_run_id
+                    / f"{identity}.json"
+                )
             resolved = _resolve_raw_path(
                 raw_path,
                 label,
                 allowed_raw_root=allowed_raw_root,
+                expected_path=expected_path,
                 source_kind=source_kind,
             )
             previous = claims.get(resolved)
@@ -337,16 +401,26 @@ def _portable_input_path(path: Path) -> str:
     return Path(relative).as_posix()
 
 
-def _input_record(role: str, path: Path, *, run_id: str | None = None) -> dict[str, str]:
+def _input_record(
+    role: str,
+    path: Path,
+    *,
+    snapshot_path: Path,
+    run_id: str | None = None,
+) -> dict[str, str]:
     if not path.is_file():
         label = f"price run {run_id}" if role == "price_csv" else f"{role} input"
         raise FileNotFoundError(f"{label} is missing: {path}")
-    sha256 = _sha256_file(path)
+    try:
+        source_bytes = path.read_bytes()
+    except OSError as exc:
+        raise OSError(f"could not snapshot {role} input: {path}") from exc
+    _atomic_write(snapshot_path, source_bytes)
     result = {
         "role": role,
         "path": _portable_input_path(path),
         "path_base": "project_root",
-        "sha256": sha256,
+        "sha256": hashlib.sha256(source_bytes).hexdigest(),
     }
     if run_id is not None:
         result["run_id"] = run_id
@@ -368,6 +442,26 @@ def _split_for_week(value: Any, row_number: int) -> str:
     raise ValueError(
         f"row {row_number} week_end {week_end.isoformat()} is outside the supported split range"
     )
+
+
+def _split_for_date(value: date) -> str | None:
+    if value <= _TRAIN_END:
+        return "train"
+    if _VALIDATION_START <= value <= _VALIDATION_END:
+        return "validation"
+    if _TEST_START <= value <= _TEST_END:
+        return "test"
+    return None
+
+
+def _mask_cross_split_targets(frame: pd.DataFrame) -> None:
+    for column, horizon in (("target_price_1w", 1), ("target_price_4w", 4)):
+        target_splits = frame["week_end"].map(
+            lambda value: _split_for_date(
+                (pd.Timestamp(value) + pd.Timedelta(weeks=horizon)).date()
+            )
+        )
+        frame.loc[target_splits != frame["split"], column] = np.nan
 
 
 def _audit_columns(columns: Sequence[str]) -> list[str]:
@@ -539,11 +633,24 @@ def build_weekly_feature_batch(
     if run_id is not None:
         _validate_run_id(run_id)
 
+    initial_source_tree_sha256 = _source_tree_sha256()
+    code_version = {
+        "package": "herb-price-pipeline",
+        "version": _package_version(),
+        "source_tree_sha256": initial_source_tree_sha256,
+        "runtime": {
+            "python": platform.python_version(),
+            "pandas": pd.__version__,
+            "numpy": np.__version__,
+        },
+    }
+
     reserved_run_id, reservation = _reserve_output_run(output_root, run_id)
     final_directory = output_root / reserved_run_id
-    temporary_directory = output_root / f".{reserved_run_id}.tmp-{uuid.uuid4().hex}"
+    temporary_directory = output_root / f".{reserved_run_id}.tmp-{uuid.uuid4().hex[:8]}"
     try:
         temporary_directory.mkdir()
+        snapshot_root = temporary_directory / "i"
         price_paths = [
             data_root / "processed" / price_run_id / "prices.csv"
             for price_run_id in price_run_ids
@@ -556,36 +663,91 @@ def build_weekly_feature_batch(
             / weather_run_id
             / "daily_weather.csv"
         )
-        inputs = [
-            *(
-                _input_record("price_csv", path, run_id=selected_run)
-                for path, selected_run in zip(price_paths, price_run_ids, strict=True)
-            ),
-            _input_record("weather_csv", weather_path, run_id=weather_run_id),
-            _input_record("production_areas", areas_path),
-            _input_record("production_statistics", production_stats_path),
-            _input_record("policy_events", policy_events_path),
-            _input_record("supply_signals", supply_signals_path),
+        snapshot_price_paths = [
+            snapshot_root / f"p{index}"
+            for index, _ in enumerate(price_run_ids)
         ]
+        snapshot_weather_path = snapshot_root / "w"
+        snapshot_areas_path = snapshot_root / "a"
+        snapshot_production_path = snapshot_root / "r"
+        snapshot_policy_path = snapshot_root / "e"
+        snapshot_supply_path = snapshot_root / "s"
 
-        price_daily = read_price_runs(data_root, price_run_ids)
-        _validate_price_metadata(price_daily)
-        weather_daily, weather_evidence = _read_weather_run(data_root, weather_run_id)
-        raw_artifacts = _validate_raw_artifacts(
+        inputs: list[dict[str, str]] = []
+        for path, snapshot_path, selected_run in zip(
+            price_paths,
+            snapshot_price_paths,
+            price_run_ids,
+            strict=True,
+        ):
+            inputs.append(
+                _input_record(
+                    "price_csv",
+                    path,
+                    snapshot_path=snapshot_path,
+                    run_id=selected_run,
+                )
+            )
+        inputs.extend(
             (
-                (
-                    "price",
-                    price_daily.loc[:, ["raw_path", "raw_sha256"]],
-                    data_root / "raw",
+                _input_record(
+                    "weather_csv",
+                    weather_path,
+                    snapshot_path=snapshot_weather_path,
+                    run_id=weather_run_id,
                 ),
-                ("weather", weather_evidence, data_root / "external" / "raw"),
+                _input_record(
+                    "production_areas",
+                    areas_path,
+                    snapshot_path=snapshot_areas_path,
+                ),
+                _input_record(
+                    "production_statistics",
+                    production_stats_path,
+                    snapshot_path=snapshot_production_path,
+                ),
+                _input_record(
+                    "policy_events",
+                    policy_events_path,
+                    snapshot_path=snapshot_policy_path,
+                ),
+                _input_record(
+                    "supply_signals",
+                    supply_signals_path,
+                    snapshot_path=snapshot_supply_path,
+                ),
             )
         )
 
-        mappings = load_production_areas(areas_path)
-        production_statistics = load_production_statistics(production_stats_path)
-        policy_events = load_policy_events(policy_events_path)
-        supply_signals = load_supply_signals(supply_signals_path)
+        snapshot_price_sources = list(
+            zip(price_run_ids, snapshot_price_paths, strict=True)
+        )
+        price_evidence = [
+            (
+                selected_run_id,
+                read_price_files(((selected_run_id, snapshot_path),)).loc[
+                    :, ["series_id", "raw_path", "raw_sha256"]
+                ],
+            )
+            for selected_run_id, snapshot_path in snapshot_price_sources
+        ]
+        price_daily = read_price_files(snapshot_price_sources)
+        _validate_price_metadata(price_daily)
+        weather_daily, weather_evidence = _read_weather_file(
+            snapshot_weather_path, weather_run_id
+        )
+        raw_artifacts = _validate_raw_artifacts(
+            data_root,
+            price_evidence,
+            weather_run_id,
+            weather_evidence,
+        )
+
+        mappings = load_production_areas(snapshot_areas_path)
+        production_statistics = load_production_statistics(snapshot_production_path)
+        policy_events = load_policy_events(snapshot_policy_path)
+        supply_signals = load_supply_signals(snapshot_supply_path)
+        shutil.rmtree(snapshot_root)
 
         price_weekly = build_weekly_price_features(price_daily)
         weather_weekly = build_weekly_weather(weather_daily)
@@ -608,6 +770,7 @@ def build_weekly_feature_batch(
             _split_for_week(value, row_number)
             for row_number, value in enumerate(assembled["week_end"], start=2)
         ]
+        _mask_cross_split_targets(assembled)
 
         output_columns, feature_columns, audit_columns = _stable_output_columns(assembled)
         assembled = assembled.loc[:, output_columns].sort_values(
@@ -652,11 +815,7 @@ def build_weekly_feature_batch(
             "schema_version": 1,
             "run_id": reserved_run_id,
             "built_at": datetime.now(timezone.utc).isoformat(),
-            "code_version": {
-                "package": "herb-price-pipeline",
-                "version": _package_version(),
-                "source_tree_sha256": _source_tree_sha256(),
-            },
+            "code_version": code_version,
             "week_definition": "W-SUN",
             "data_range": {
                 "start": assembled["week_end"].min().date().isoformat(),
@@ -693,6 +852,8 @@ def build_weekly_feature_batch(
             "output_sha256": output_sha256,
         }
         _atomic_write(temporary_directory / "quality.json", _json_bytes(quality))
+        if _source_tree_sha256() != initial_source_tree_sha256:
+            raise ValueError("source tree changed during feature build")
         _atomic_write(temporary_directory / "manifest.json", _json_bytes(manifest))
 
         if final_directory.exists():
