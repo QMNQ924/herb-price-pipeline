@@ -68,7 +68,16 @@ def _payload(*, missing_temperature: bool = False) -> dict[str, Any]:
         parameters[name] = {weather_date: value for weather_date in dates}
     if missing_temperature:
         parameters.pop("T2M")
-    return {"properties": {"parameter": parameters}}
+    metadata = {
+        "T2M": {"units": "C"},
+        "T2M_MAX": {"units": "C"},
+        "T2M_MIN": {"units": "C"},
+        "PRECTOTCORR": {"units": "mm/day"},
+        "RH2M": {"units": "%"},
+        "WS2M": {"units": "m/s"},
+        "ALLSKY_SFC_SW_DWN": {"units": "MJ/m^2/day"},
+    }
+    return {"parameters": metadata, "properties": {"parameter": parameters}}
 
 
 class FakeClient:
@@ -476,8 +485,8 @@ def test_legal_partial_temperature_order_succeeds_and_reports_missing_value(
     assert rows[1][missing_field] == ""
 
 
-@pytest.mark.parametrize("precipitation", [1825.0, 2000.0])
-def test_record_scale_extreme_precipitation_is_allowed_with_safety_margin(
+@pytest.mark.parametrize("precipitation", [2000.0, 12000.0])
+def test_provider_range_extreme_precipitation_is_allowed(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     precipitation: float,
@@ -491,11 +500,11 @@ def test_record_scale_extreme_precipitation_is_allowed_with_safety_margin(
     assert result.report["out_of_range_total"] == 0
 
 
-def test_precipitation_above_safety_margin_fails_quality(
+def test_precipitation_above_provider_range_fails_quality(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     payload = _payload()
-    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 2000.01
+    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 12000.01
 
     result = _run(tmp_path, monkeypatch, FakeClient(payload))
 

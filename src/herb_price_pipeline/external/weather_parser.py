@@ -18,6 +18,21 @@ FIELD_BY_PARAMETER = {
     "ALLSKY_SFC_SW_DWN": "solar_radiation_kwh_m2_day",
 }
 
+SOURCE_UNITS_BY_PARAMETER = {
+    "T2M": "C",
+    "T2M_MAX": "C",
+    "T2M_MIN": "C",
+    "PRECTOTCORR": "mm/day",
+    "RH2M": "%",
+    "WS2M": "m/s",
+    "ALLSKY_SFC_SW_DWN": "MJ/m^2/day",
+}
+
+SOURCE_TO_CANONICAL_FACTOR = {
+    **{parameter: 1.0 for parameter in FIELD_BY_PARAMETER},
+    "ALLSKY_SFC_SW_DWN": 1.0 / 3.6,
+}
+
 
 class WeatherParseError(ValueError):
     """NASA POWER payload structure or values are invalid."""
@@ -60,7 +75,24 @@ def _parse_value(parameter: str, date_key: str, value: Any) -> float | None:
         raise WeatherParseError(f"{parameter}.{date_key} must be a finite number")
     if result == -999.0:
         return None
-    return result
+    return result * SOURCE_TO_CANONICAL_FACTOR[parameter]
+
+
+def _validate_source_units(payload: dict[str, Any]) -> None:
+    metadata = payload.get("parameters")
+    if not isinstance(metadata, dict):
+        raise WeatherParseError("parameters metadata must be an object")
+    missing = tuple(parameter for parameter in FIELD_BY_PARAMETER if parameter not in metadata)
+    if missing:
+        raise WeatherParseError(f"missing parameter metadata: {', '.join(missing)}")
+    for parameter, expected_unit in SOURCE_UNITS_BY_PARAMETER.items():
+        entry = metadata[parameter]
+        if not isinstance(entry, dict):
+            raise WeatherParseError(f"{parameter} parameter metadata must be an object")
+        if entry.get("units") != expected_unit:
+            raise WeatherParseError(
+                f"{parameter} units must be {expected_unit!r}"
+            )
 
 
 def parse_daily_weather_with_diagnostics(
@@ -75,6 +107,7 @@ def parse_daily_weather_with_diagnostics(
         raise ValueError("start_date must not be after end_date")
     if not isinstance(payload, dict):
         raise WeatherParseError("payload root must be an object")
+    _validate_source_units(payload)
     properties = payload.get("properties")
     if not isinstance(properties, dict):
         raise WeatherParseError("properties must be an object")

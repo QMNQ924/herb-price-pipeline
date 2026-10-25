@@ -11,16 +11,15 @@ WEATHER_VALUE_FIELDS = (
     "solar_radiation_kwh_m2_day",
 )
 
-# Deliberately broad physical/sanity bounds shared by collection and feature
-# generation. NASA POWER precipitation is mm/day:
-# https://power.larc.nasa.gov/docs/tutorials/parameters/
-# The 2,000 mm upper bound retains a margin above the WMO 24-hour record:
-# https://wmo.int/asu-map?book=21486&map=Rain_081&original_nid=21824
+# Deliberately broad provider/sanity bounds shared by collection and feature
+# generation. The NASA POWER Manager API publishes PRECTOTCORR in mm/day with
+# a source range of 0..12,000 for the AG daily product:
+# https://power.larc.nasa.gov/api/system/manager/parameters
 WEATHER_VALUE_BOUNDS = {
     "temperature_mean_c": (-100.0, 70.0),
     "temperature_max_c": (-100.0, 70.0),
     "temperature_min_c": (-100.0, 70.0),
-    "precipitation_mm": (0.0, 2000.0),
+    "precipitation_mm": (0.0, 12000.0),
     "relative_humidity_pct": (0.0, 100.0),
     "wind_speed_m_s": (0.0, 100.0),
     "solar_radiation_kwh_m2_day": (0.0, 15.0),

@@ -45,7 +45,7 @@ def test_parse_daily_weather_maps_fields_sentinel_area_and_order() -> None:
     assert records[0].precipitation_mm == 0.0
     assert records[0].relative_humidity_pct == 45.0
     assert records[0].wind_speed_m_s == 2.1
-    assert records[0].solar_radiation_kwh_m2_day == 3.5
+    assert records[0].solar_radiation_kwh_m2_day == pytest.approx(3.5 / 3.6)
     assert records[1].temperature_mean_c is None
     assert sum(
         value is None
@@ -93,6 +93,22 @@ def test_parse_daily_weather_rejects_missing_required_parameter() -> None:
     payload = _payload()
     _parameters(payload).pop("RH2M")
     with pytest.raises(WeatherParseError, match="RH2M"):
+        parse_daily_weather(payload, "area-1", date(2026, 1, 1), date(2026, 1, 3))
+
+
+def test_parse_daily_weather_rejects_missing_parameter_metadata() -> None:
+    payload = _payload()
+    payload.pop("parameters")
+
+    with pytest.raises(WeatherParseError, match="parameters.*metadata"):
+        parse_daily_weather(payload, "area-1", date(2026, 1, 1), date(2026, 1, 3))
+
+
+def test_parse_daily_weather_rejects_unexpected_source_units() -> None:
+    payload = _payload()
+    payload["parameters"]["ALLSKY_SFC_SW_DWN"]["units"] = "kWh/m^2/day"
+
+    with pytest.raises(WeatherParseError, match="ALLSKY_SFC_SW_DWN.*units"):
         parse_daily_weather(payload, "area-1", date(2026, 1, 1), date(2026, 1, 3))
 
 
