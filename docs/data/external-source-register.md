@@ -9,6 +9,14 @@
 - `PolicyEvent.applicability=origin_level` 才能进入价格产地的直接政策聚合。
 - `PolicyEvent.applicability=context_only` 只能形成独立的区域背景计数或标志，不得进入补贴金额聚合，也不得把和政县每亩奖补扩展为整个甘肃产地的有效补贴。
 
+## NASA POWER 单位换算与跨时间尺度校核
+
+- 日度天气使用 NASA POWER `community=AG`、`time-standard=LST` 的 point API。响应中的 `ALLSKY_SFC_SW_DWN` 单位是 `MJ/m^2/day`，进入 `solar_radiation_kwh_m2_day` 前除以 3.6。
+- `PRECTOTCORR` 响应元数据写作 `mm/day`，但 POWER 日产品由 24 个小时值取均值；小时值先换算到 `mm/day`，因此要除以 24 才得到该日累计降水毫米数。代码把换算后的数写入 `precipitation_mm`，再执行独立的物理合理性检查。
+- 2026-10-26 使用金寨代表点（请求坐标 `31.68162, 115.87818`）做跨时间尺度复核：2020 年日接口原值均值为 `140.485901639344`，除以 24 为 `5.853579234973`；同坐标同年份的 NASA POWER 月接口年度值为 `5.85 mm/day`，绝对差 `0.003579234973`，与接口两位小数精度一致。
+- 复核月接口：https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=PRECTOTCORR&community=AG&longitude=115.87818&latitude=31.68162&start=2020&end=2020&format=JSON
+- 时间聚合依据：https://power.larc.nasa.gov/docs/methodology/data/processing/
+
 ## 坐标来源与复现边界
 
 药材公开来源只证明为何选择代表县，不证明 JSON 中使用的经纬度。坐标链接独立记录实际输入点位；2026-10-16 人工核对为县行政中心 proxy，非田块。坐标系固定为 `WGS84`。OSM 为开放地理参考而非政府权威，其用途是让输入点可复核；NASA POWER 对这些固定经纬度点的请求可复现。
