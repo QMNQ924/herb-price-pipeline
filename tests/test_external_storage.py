@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from herb_price_pipeline import storage as base_storage
-from herb_price_pipeline.external import storage
 from herb_price_pipeline.external.models import WeatherRecord
 from herb_price_pipeline.external.storage import (
     WEATHER_FIELDS,

@@ -19,3 +19,4 @@ data/external/processed/
 data/external/reports/
 data/external/.runs/
 data/features/
+.codex-tmp/

@@ -28,7 +28,6 @@ from .weather_parser import (
     parse_daily_weather_with_diagnostics,
 )
 from .weather_quality import (
-    TEMPERATURE_ORDER_TOLERANCE,
     WEATHER_VALUE_BOUNDS,
     WEATHER_VALUE_FIELDS,
     temperature_order_is_invalid,
