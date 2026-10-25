@@ -842,6 +842,42 @@ def test_builder_binds_raw_evidence_to_selected_run_date_and_identity(
     assert not (paths.output_root / ".runs").exists()
 
 
+@pytest.mark.parametrize("source", ["price", "weather"])
+def test_builder_rejects_noncanonical_raw_path_alias(
+    tmp_path: Path,
+    source: str,
+) -> None:
+    paths = _write_fixture(tmp_path)
+    if source == "price":
+        input_csv = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
+        fields = CSV_FIELDS
+    else:
+        input_csv = (
+            paths.data_root
+            / "external"
+            / "processed"
+            / "weather"
+            / WEATHER_RUN
+            / "daily_weather.csv"
+        )
+        fields = WEATHER_FIELDS
+    with input_csv.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    canonical = Path(rows[0]["raw_path"])
+    alias_directory = (PROJECT_ROOT / canonical.parent / "alias").resolve()
+    alias_directory.mkdir()
+    for row in rows:
+        row["raw_path"] = (canonical.parent / "alias" / ".." / canonical.name).as_posix()
+    _write_csv(input_csv, fields, rows)
+
+    with pytest.raises(ValueError, match="raw_path.*canonical"):
+        _build(paths)
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
+    assert not list(paths.output_root.glob(f".{OUTPUT_RUN_A}*"))
+    assert not (paths.output_root / ".runs").exists()
+
+
 def test_builder_rejects_conflicting_hash_claims_for_the_same_raw_path(tmp_path: Path) -> None:
     paths = _write_fixture(tmp_path)
     path = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
@@ -1109,9 +1145,28 @@ def test_builder_rejects_source_tree_changes_during_build_and_cleans_output(
     from herb_price_pipeline.features import builder
 
     hashes = iter(("1" * 64, "2" * 64))
+    monkeypatch.setattr(builder, "_IMPORTED_SOURCE_TREE_SHA256", "1" * 64)
     monkeypatch.setattr(builder, "_source_tree_sha256", lambda: next(hashes))
 
     with pytest.raises(ValueError, match="source tree changed during feature build"):
+        _build(paths)
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
+    assert not list(paths.output_root.glob(f".{OUTPUT_RUN_A}*"))
+    assert not (paths.output_root / ".runs").exists()
+
+
+def test_builder_rejects_source_tree_changed_since_package_import(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths = _write_fixture(tmp_path)
+    from herb_price_pipeline.features import builder
+
+    monkeypatch.setattr(builder, "_IMPORTED_SOURCE_TREE_SHA256", "1" * 64)
+    monkeypatch.setattr(builder, "_source_tree_sha256", lambda: "2" * 64)
+
+    with pytest.raises(ValueError, match="source tree changed since package import"):
         _build(paths)
 
     assert not (paths.output_root / OUTPUT_RUN_A).exists()

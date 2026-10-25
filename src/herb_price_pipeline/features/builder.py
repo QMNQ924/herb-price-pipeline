@@ -24,6 +24,10 @@ from typing import Any, TextIO
 import numpy as np
 import pandas as pd
 
+from herb_price_pipeline import (
+    IMPORTED_SOURCE_TREE_SHA256 as _IMPORTED_SOURCE_TREE_SHA256,
+)
+from herb_price_pipeline.code_identity import source_tree_sha256
 from herb_price_pipeline.external.config import (
     load_policy_events,
     load_production_areas,
@@ -95,20 +99,7 @@ def _sha256_file(path: Path) -> str:
 
 
 def _source_tree_sha256() -> str:
-    digest = hashlib.sha256()
-    paths = sorted(
-        _PACKAGE_ROOT.rglob("*.py"),
-        key=lambda path: path.relative_to(_PACKAGE_ROOT).as_posix(),
-    )
-    if not paths:
-        raise ValueError("package source tree contains no Python files")
-    for path in paths:
-        relative = path.relative_to(_PACKAGE_ROOT).as_posix().encode("utf-8")
-        digest.update(len(relative).to_bytes(8, "big"))
-        digest.update(relative)
-        content_hash = hashlib.sha256(path.read_bytes()).digest()
-        digest.update(content_hash)
-    return digest.hexdigest()
+    return source_tree_sha256(_PACKAGE_ROOT)
 
 
 def _package_version() -> str:
@@ -267,7 +258,7 @@ def _resolve_raw_path(
     allowed_raw_root: Path,
     expected_path: Path,
     source_kind: str,
-) -> Path:
+) -> tuple[Path, str]:
     if (
         not isinstance(raw_path, str)
         or not raw_path
@@ -295,9 +286,15 @@ def _resolve_raw_path(
             f"{row_label} raw_path does not match selected {source_kind} "
             f"run/date/{identity} identity"
         )
+    canonical_path = _portable_input_path(expected_path)
+    if os.path.normcase(raw_path) != os.path.normcase(canonical_path):
+        raise ValueError(
+            f"{row_label} raw_path must equal the canonical selected {source_kind} "
+            "run/date/identity path"
+        )
     if not resolved.is_file():
         raise FileNotFoundError(f"{row_label} raw artifact is missing: {raw_path}")
-    return resolved
+    return resolved, canonical_path
 
 
 def _validate_raw_artifacts(
@@ -360,7 +357,7 @@ def _validate_raw_artifacts(
                     / selected_run_id
                     / f"{identity}.json"
                 )
-            resolved = _resolve_raw_path(
+            resolved, canonical_path = _resolve_raw_path(
                 raw_path,
                 label,
                 allowed_raw_root=allowed_raw_root,
@@ -370,7 +367,7 @@ def _validate_raw_artifacts(
             previous = claims.get(resolved)
             if previous is not None and previous[0] != expected:
                 raise ValueError(f"raw_path {raw_path!r} has conflicting SHA-256 values")
-            claims[resolved] = (expected, raw_path, source_kind)
+            claims[resolved] = (expected, canonical_path, source_kind)
 
     artifacts: list[dict[str, str]] = []
     for resolved, (expected, declared_path, source_kind) in sorted(
@@ -634,6 +631,8 @@ def build_weekly_feature_batch(
         _validate_run_id(run_id)
 
     initial_source_tree_sha256 = _source_tree_sha256()
+    if initial_source_tree_sha256 != _IMPORTED_SOURCE_TREE_SHA256:
+        raise ValueError("source tree changed since package import")
     code_version = {
         "package": "herb-price-pipeline",
         "version": _package_version(),
