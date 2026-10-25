@@ -30,6 +30,11 @@ SOURCE_UNITS_BY_PARAMETER = {
 
 SOURCE_TO_CANONICAL_FACTOR = {
     **{parameter: 1.0 for parameter in FIELD_BY_PARAMETER},
+    # POWER daily values are means of 24 hourly values. PRECTOTCORR is
+    # converted to mm/day before that mean, so divide by 24 to recover the
+    # day's accumulated millimetres. This is cross-checked against POWER's
+    # monthly endpoint, whose monthly/annual mean equals daily mean / 24.
+    "PRECTOTCORR": 1.0 / 24.0,
     "ALLSKY_SFC_SW_DWN": 1.0 / 3.6,
 }
 

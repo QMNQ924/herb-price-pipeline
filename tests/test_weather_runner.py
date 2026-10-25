@@ -485,26 +485,27 @@ def test_legal_partial_temperature_order_succeeds_and_reports_missing_value(
     assert rows[1][missing_field] == ""
 
 
-@pytest.mark.parametrize("precipitation", [2000.0, 12000.0])
-def test_provider_range_extreme_precipitation_is_allowed(
+def test_nasa_daily_precipitation_rate_is_normalized_to_daily_accumulation(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    precipitation: float,
 ) -> None:
     payload = _payload()
-    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = precipitation
+    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 12000.0
 
     result = _run(tmp_path, monkeypatch, FakeClient(payload))
 
     assert result.exit_code == 0
     assert result.report["out_of_range_total"] == 0
+    with result.csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert float(rows[1]["precipitation_mm"]) == pytest.approx(500.0)
 
 
-def test_precipitation_above_provider_range_fails_quality(
+def test_precipitation_above_safety_margin_fails_quality(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     payload = _payload()
-    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 12000.01
+    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 2000.01 * 24.0
 
     result = _run(tmp_path, monkeypatch, FakeClient(payload))
 
