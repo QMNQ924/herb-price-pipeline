@@ -5,7 +5,10 @@ import hashlib
 import json
 import os
 import platform
+import shutil
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -89,6 +92,24 @@ SUPPLY_HEADERS = (
     "source_title",
     "source_url",
 )
+
+
+@pytest.fixture
+def tmp_path() -> Iterator[Path]:
+    """Keep raw-evidence fixtures on the project drive on Windows.
+
+    Production raw references are deliberately project-root relative and cannot
+    cross drive letters.  Pytest's global temporary root can live on C: while
+    the checkout lives on D:, so this module needs a same-drive sandbox.
+    """
+
+    root = PROJECT_ROOT / ".codex-tmp" / "feature-builder-tests"
+    root.mkdir(parents=True, exist_ok=True)
+    path = Path(tempfile.mkdtemp(prefix="case-", dir=root))
+    try:
+        yield path
+    finally:
+        shutil.rmtree(path)
 
 
 @dataclass(frozen=True)
