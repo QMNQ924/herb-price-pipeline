@@ -71,8 +71,8 @@ $weatherRunId = "<weather_run_id>"
 ```text
 data/
 ├─ external/
-│  ├─ raw/<采集日期>/<weather_run_id>/<production_area_id>.json
-│  ├─ processed/<weather_run_id>/daily_weather.csv
+│  ├─ raw/weather/<采集日期>/<weather_run_id>/<production_area_id>.json
+│  ├─ processed/weather/<weather_run_id>/daily_weather.csv
 │  ├─ reports/<weather_run_id>/quality.json
 │  └─ .runs/<weather_run_id>/
 └─ features/<feature_run_id>/

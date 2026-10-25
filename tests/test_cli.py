@@ -1,4 +1,7 @@
 import argparse
+import os
+import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -6,6 +9,12 @@ from types import SimpleNamespace
 import pytest
 
 from herb_price_pipeline import cli
+
+
+ROOT = Path(__file__).parents[1]
+WEATHER_RUN_ID = "20261016T120000000000Z"
+PRICE_RUN_ID_ONE = "20261014T104104891034Z"
+PRICE_RUN_ID_TWO = "20261015T072242518032Z"
 
 
 def test_collect_argument_defaults_and_overrides() -> None:
@@ -84,16 +93,16 @@ def test_feature_build_argument_defaults_and_overrides() -> None:
             "features",
             "build-weekly",
             "--weather-run",
-            "weather-run",
+            WEATHER_RUN_ID,
             "--price-runs",
-            "price-one,price-two",
+            f"{PRICE_RUN_ID_ONE},{PRICE_RUN_ID_TWO}",
         ]
     )
 
     assert defaults.command == "features"
     assert defaults.features_command == "build-weekly"
-    assert defaults.weather_run == "weather-run"
-    assert defaults.price_runs == ("price-one", "price-two")
+    assert defaults.weather_run == WEATHER_RUN_ID
+    assert defaults.price_runs == (PRICE_RUN_ID_ONE, PRICE_RUN_ID_TWO)
     assert defaults.data_root == Path("data")
     assert defaults.output_root == Path("data/features")
     assert defaults.areas_config == Path("config/external/production_areas.json")
@@ -108,9 +117,9 @@ def test_feature_build_argument_defaults_and_overrides() -> None:
             "features",
             "build-weekly",
             "--weather-run",
-            "custom-weather",
+            "20261017T010203Z",
             "--price-runs",
-            "custom-price",
+            "20261017T010203000004Z",
             "--data-root",
             "custom-data",
             "--output-root",
@@ -135,8 +144,8 @@ def test_feature_build_argument_defaults_and_overrides() -> None:
         custom.policy_events,
         custom.supply_signals,
     ) == (
-        "custom-weather",
-        ("custom-price",),
+        "20261017T010203Z",
+        ("20261017T010203000004Z",),
         Path("custom-data"),
         Path("custom-output"),
         Path("custom-areas.json"),
@@ -157,8 +166,8 @@ def test_features_requires_nested_command(capsys) -> None:
 @pytest.mark.parametrize(
     ("arguments", "missing_option"),
     [
-        (["--price-runs", "price-one"], "--weather-run"),
-        (["--weather-run", "weather-run"], "--price-runs"),
+        (["--price-runs", PRICE_RUN_ID_ONE], "--weather-run"),
+        (["--weather-run", WEATHER_RUN_ID], "--price-runs"),
     ],
 )
 def test_feature_build_requires_run_arguments(
@@ -176,17 +185,20 @@ def test_feature_build_requires_run_arguments(
     [
         ("", "price-runs must contain at least one run ID"),
         (",", "price-runs entries must not be empty"),
-        ("price-one,", "price-runs entries must not be empty"),
-        (",price-one", "price-runs entries must not be empty"),
+        (f"{PRICE_RUN_ID_ONE},", "price-runs entries must not be empty"),
+        (f",{PRICE_RUN_ID_ONE}", "price-runs entries must not be empty"),
         (
-            "price-one, price-two",
+            f"{PRICE_RUN_ID_ONE}, {PRICE_RUN_ID_TWO}",
             "price-runs entries must not have leading or trailing whitespace",
         ),
         (
-            " price-one",
+            f" {PRICE_RUN_ID_ONE}",
             "price-runs entries must not have leading or trailing whitespace",
         ),
-        ("price-one,price-one", "price-runs entries must be unique"),
+        (
+            f"{PRICE_RUN_ID_ONE},{PRICE_RUN_ID_ONE}",
+            "price-runs entries must be unique",
+        ),
     ],
 )
 def test_feature_build_rejects_invalid_price_run_lists(
@@ -198,7 +210,7 @@ def test_feature_build_rejects_invalid_price_run_lists(
                 "features",
                 "build-weekly",
                 "--weather-run",
-                "weather-run",
+                WEATHER_RUN_ID,
                 "--price-runs",
                 value,
             ]
@@ -208,6 +220,88 @@ def test_feature_build_rejects_invalid_price_run_lists(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert message in captured.err
+
+
+@pytest.mark.parametrize(
+    ("option", "value", "message"),
+    [
+        (
+            "--weather-run",
+            "bad",
+            "run_id must match YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSSffffffZ",
+        ),
+        (
+            "--weather-run",
+            "20260230T120000000000Z",
+            "run_id must contain a valid calendar timestamp",
+        ),
+        (
+            "--weather-run",
+            "../20261016T120000000000Z",
+            "run_id must match YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSSffffffZ",
+        ),
+        (
+            "--weather-run",
+            "20261016T120000000000Z\n",
+            "run_id must match YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSSffffffZ",
+        ),
+        (
+            "--price-runs",
+            "bad",
+            "run_id must match YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSSffffffZ",
+        ),
+        (
+            "--price-runs",
+            "20261301T120000000000Z",
+            "run_id must contain a valid calendar timestamp",
+        ),
+        (
+            "--price-runs",
+            "20261016T120000000000Z/child",
+            "run_id must match YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSSffffffZ",
+        ),
+        (
+            "--price-runs",
+            "20261016T120000000000Z\x00",
+            "run_id must match YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSSffffffZ",
+        ),
+    ],
+)
+def test_feature_build_rejects_unsafe_run_ids_before_side_effects(
+    option: str, value: str, message: str, monkeypatch, capsys
+) -> None:
+    def fail_builder(**_):
+        pytest.fail("invalid run IDs must not call the feature builder")
+
+    monkeypatch.setattr(cli, "_build_weekly_feature_batch", fail_builder)
+    arguments = [
+        "features",
+        "build-weekly",
+        "--weather-run",
+        WEATHER_RUN_ID,
+        "--price-runs",
+        PRICE_RUN_ID_ONE,
+    ]
+    arguments[arguments.index(option) + 1] = value
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(arguments)
+
+    assert exc_info.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert message in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_run_id_adapter_uses_stable_argparse_error() -> None:
+    with pytest.raises(
+        argparse.ArgumentTypeError,
+        match=(
+            "^run_id must contain a valid calendar timestamp$"
+        ),
+    ):
+        cli._run_id("20260230T120000000000Z")
 
 
 def test_feature_build_main_dispatches_and_prints_artifact_paths(
@@ -223,7 +317,7 @@ def test_feature_build_main_dispatches_and_prints_artifact_paths(
             quality_path=Path("data/features/run/quality.json"),
         )
 
-    monkeypatch.setattr(cli, "build_weekly_feature_batch", fake_build)
+    monkeypatch.setattr(cli, "_build_weekly_feature_batch", fake_build)
     monkeypatch.setattr(
         cli,
         "NasaPowerClient",
@@ -240,9 +334,9 @@ def test_feature_build_main_dispatches_and_prints_artifact_paths(
             "features",
             "build-weekly",
             "--weather-run",
-            "weather-run",
+            WEATHER_RUN_ID,
             "--price-runs",
-            "price-one,price-two",
+            f"{PRICE_RUN_ID_ONE},{PRICE_RUN_ID_TWO}",
             "--data-root",
             "custom-data",
             "--output-root",
@@ -262,8 +356,8 @@ def test_feature_build_main_dispatches_and_prints_artifact_paths(
     assert calls == [
         {
             "data_root": Path("custom-data"),
-            "weather_run_id": "weather-run",
-            "price_run_ids": ("price-one", "price-two"),
+            "weather_run_id": WEATHER_RUN_ID,
+            "price_run_ids": (PRICE_RUN_ID_ONE, PRICE_RUN_ID_TWO),
             "areas_path": Path("custom-areas.json"),
             "production_stats_path": Path("custom-production.csv"),
             "policy_events_path": Path("custom-policies.csv"),
@@ -283,9 +377,8 @@ def test_feature_build_invalid_price_runs_stop_before_builder_side_effects(
 ) -> None:
     monkeypatch.setattr(
         cli,
-        "build_weekly_feature_batch",
+        "_build_weekly_feature_batch",
         lambda **_: pytest.fail("invalid arguments must not call the builder"),
-        raising=False,
     )
 
     with pytest.raises(SystemExit) as exc_info:
@@ -294,9 +387,9 @@ def test_feature_build_invalid_price_runs_stop_before_builder_side_effects(
                 "features",
                 "build-weekly",
                 "--weather-run",
-                "weather-run",
+                WEATHER_RUN_ID,
                 "--price-runs",
-                "price-one,price-one",
+                f"{PRICE_RUN_ID_ONE},{PRICE_RUN_ID_ONE}",
             ]
         )
 
@@ -304,6 +397,85 @@ def test_feature_build_invalid_price_runs_stop_before_builder_side_effects(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "price-runs entries must be unique" in captured.err
+
+
+def test_cli_import_and_existing_commands_do_not_load_feature_stack() -> None:
+    script = """
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+from herb_price_pipeline import cli
+
+for module_name in ("herb_price_pipeline.features.builder", "pandas"):
+    assert module_name not in sys.modules, module_name
+
+class Client:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return None
+
+cli.ZyctdClient = Client
+cli.NasaPowerClient = Client
+cli.run_collection = lambda *_: SimpleNamespace(
+    run_id="20261016T120000000000Z",
+    exit_code=0,
+    csv_path=Path("prices.csv"),
+    report_path=Path("price-quality.json"),
+    report={"series": []},
+)
+cli.run_weather_collection = lambda *_: SimpleNamespace(
+    run_id="20261016T120000000000Z",
+    exit_code=0,
+    csv_path=Path("daily_weather.csv"),
+    report_path=Path("weather-quality.json"),
+    report={"areas": []},
+)
+
+assert cli.main(["collect"]) == 0
+for module_name in ("herb_price_pipeline.features.builder", "pandas"):
+    assert module_name not in sys.modules, module_name
+
+assert cli.main([
+    "external-weather",
+    "collect",
+    "--start-date",
+    "2026-10-14",
+    "--end-date",
+    "2026-10-15",
+]) == 0
+for module_name in ("herb_price_pipeline.features.builder", "pandas"):
+    assert module_name not in sys.modules, module_name
+"""
+    environment = os.environ.copy()
+    environment["PYTHONPATH"] = os.pathsep.join(
+        [str(ROOT / "src"), environment.get("PYTHONPATH", "")]
+    )
+
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+
+
+def test_readme_documents_actual_weather_artifact_layout() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert (
+        "raw/weather/<采集日期>/<weather_run_id>/<production_area_id>.json"
+        in readme
+    )
+    assert "processed/weather/<weather_run_id>/daily_weather.csv" in readme
+    assert "raw/<采集日期>/<weather_run_id>/<production_area_id>.json" not in readme
+    assert "processed/<weather_run_id>/daily_weather.csv" not in readme
 
 
 @pytest.mark.parametrize(

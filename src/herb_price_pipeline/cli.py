@@ -1,15 +1,21 @@
 """Command line entry point for batch collection."""
 
+from __future__ import annotations
+
 import argparse
 import re
 from datetime import date, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .client import ZyctdClient
 from .external.runner import WeatherRunResult, run_weather_collection
 from .external.weather_client import NasaPowerClient
-from .features.builder import FeatureBuildResult, build_weekly_feature_batch
 from .runner import RunResult, run_collection
+from .storage import _validate_run_id
+
+if TYPE_CHECKING:
+    from .features.builder import FeatureBuildResult
 
 
 def _iso_date(value: str) -> date:
@@ -19,6 +25,14 @@ def _iso_date(value: str) -> date:
         return date.fromisoformat(value)
     except ValueError:
         raise argparse.ArgumentTypeError("date must use YYYY-MM-DD") from None
+
+
+def _run_id(value: str) -> str:
+    try:
+        _validate_run_id(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+    return value
 
 
 def _price_run_ids(value: str) -> tuple[str, ...]:
@@ -33,9 +47,10 @@ def _price_run_ids(value: str) -> tuple[str, ...]:
         raise argparse.ArgumentTypeError(
             "price-runs entries must not have leading or trailing whitespace"
         )
-    if len(set(run_ids)) != len(run_ids):
+    validated_run_ids = tuple(_run_id(run_id) for run_id in run_ids)
+    if len(set(validated_run_ids)) != len(validated_run_ids):
         raise argparse.ArgumentTypeError("price-runs entries must be unique")
-    return tuple(run_ids)
+    return validated_run_ids
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -77,7 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
     build_weekly = feature_commands.add_parser(
         "build-weekly", help="build the weekly feature dataset"
     )
-    build_weekly.add_argument("--weather-run", required=True)
+    build_weekly.add_argument("--weather-run", type=_run_id, required=True)
     build_weekly.add_argument("--price-runs", type=_price_run_ids, required=True)
     build_weekly.add_argument("--data-root", type=Path, default=Path("data"))
     build_weekly.add_argument(
@@ -122,6 +137,31 @@ def _print_weather_summary(result: WeatherRunResult) -> None:
     print(result.report_path)
 
 
+def _build_weekly_feature_batch(
+    *,
+    data_root: Path,
+    weather_run_id: str,
+    price_run_ids: tuple[str, ...],
+    areas_path: Path,
+    production_stats_path: Path,
+    policy_events_path: Path,
+    supply_signals_path: Path,
+    output_root: Path,
+) -> FeatureBuildResult:
+    from .features.builder import build_weekly_feature_batch
+
+    return build_weekly_feature_batch(
+        data_root=data_root,
+        weather_run_id=weather_run_id,
+        price_run_ids=price_run_ids,
+        areas_path=areas_path,
+        production_stats_path=production_stats_path,
+        policy_events_path=policy_events_path,
+        supply_signals_path=supply_signals_path,
+        output_root=output_root,
+    )
+
+
 def _print_feature_summary(result: FeatureBuildResult) -> None:
     print(result.csv_path)
     print(result.manifest_path)
@@ -157,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         _print_weather_summary(weather_result)
         return weather_result.exit_code
     if args.command == "features":
-        feature_result = build_weekly_feature_batch(
+        feature_result = _build_weekly_feature_batch(
             data_root=args.data_root,
             weather_run_id=args.weather_run,
             price_run_ids=args.price_runs,
