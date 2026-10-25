@@ -8,6 +8,7 @@ from pathlib import Path
 from .client import ZyctdClient
 from .external.runner import WeatherRunResult, run_weather_collection
 from .external.weather_client import NasaPowerClient
+from .features.builder import FeatureBuildResult, build_weekly_feature_batch
 from .runner import RunResult, run_collection
 
 
@@ -18,6 +19,23 @@ def _iso_date(value: str) -> date:
         return date.fromisoformat(value)
     except ValueError:
         raise argparse.ArgumentTypeError("date must use YYYY-MM-DD") from None
+
+
+def _price_run_ids(value: str) -> tuple[str, ...]:
+    if value == "":
+        raise argparse.ArgumentTypeError(
+            "price-runs must contain at least one run ID"
+        )
+    run_ids = value.split(",")
+    if any(run_id == "" for run_id in run_ids):
+        raise argparse.ArgumentTypeError("price-runs entries must not be empty")
+    if any(run_id != run_id.strip() for run_id in run_ids):
+        raise argparse.ArgumentTypeError(
+            "price-runs entries must not have leading or trailing whitespace"
+        )
+    if len(set(run_ids)) != len(run_ids):
+        raise argparse.ArgumentTypeError("price-runs entries must be unique")
+    return tuple(run_ids)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,6 +67,42 @@ def build_parser() -> argparse.ArgumentParser:
     )
     weather_collect.add_argument("--start-date", type=_iso_date, required=True)
     weather_collect.add_argument("--end-date", type=_iso_date, required=True)
+
+    features = commands.add_parser(
+        "features", help="build model-ready external feature datasets"
+    )
+    feature_commands = features.add_subparsers(
+        dest="features_command", required=True
+    )
+    build_weekly = feature_commands.add_parser(
+        "build-weekly", help="build the weekly feature dataset"
+    )
+    build_weekly.add_argument("--weather-run", required=True)
+    build_weekly.add_argument("--price-runs", type=_price_run_ids, required=True)
+    build_weekly.add_argument("--data-root", type=Path, default=Path("data"))
+    build_weekly.add_argument(
+        "--output-root", type=Path, default=Path("data/features")
+    )
+    build_weekly.add_argument(
+        "--areas-config",
+        type=Path,
+        default=Path("config/external/production_areas.json"),
+    )
+    build_weekly.add_argument(
+        "--production-stats",
+        type=Path,
+        default=Path("config/external/production_statistics.csv"),
+    )
+    build_weekly.add_argument(
+        "--policy-events",
+        type=Path,
+        default=Path("config/external/policy_events.csv"),
+    )
+    build_weekly.add_argument(
+        "--supply-signals",
+        type=Path,
+        default=Path("config/external/supply_signals.csv"),
+    )
     return parser
 
 
@@ -66,6 +120,12 @@ def _print_weather_summary(result: WeatherRunResult) -> None:
         print(f"{entry['area_id']} {entry['status']}")
     print(result.csv_path)
     print(result.report_path)
+
+
+def _print_feature_summary(result: FeatureBuildResult) -> None:
+    print(result.csv_path)
+    print(result.manifest_path)
+    print(result.quality_path)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -96,6 +156,19 @@ def main(argv: list[str] | None = None) -> int:
             )
         _print_weather_summary(weather_result)
         return weather_result.exit_code
+    if args.command == "features":
+        feature_result = build_weekly_feature_batch(
+            data_root=args.data_root,
+            weather_run_id=args.weather_run,
+            price_run_ids=args.price_runs,
+            areas_path=args.areas_config,
+            production_stats_path=args.production_stats,
+            policy_events_path=args.policy_events,
+            supply_signals_path=args.supply_signals,
+            output_root=args.output_root,
+        )
+        _print_feature_summary(feature_result)
+        return 0
     raise AssertionError(f"unhandled command: {args.command}")
 
 

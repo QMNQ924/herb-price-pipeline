@@ -14,3 +14,8 @@ data/.runs/
 data/processed/
 data/reports/
 data/probes/
+data/external/raw/
+data/external/processed/
+data/external/reports/
+data/external/.runs/
+data/features/

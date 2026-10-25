@@ -37,6 +37,56 @@ python -m venv .venv
 .venv\Scripts\python -m pytest -v
 ```
 
+`pandas` 已列入项目的运行依赖，上述 `pip install -e ".[dev]"` 会一并安装，无需再单独安装。
+
+## 外生变量与周频训练数据
+
+外生变量管线把正式价格批次、NASA POWER 日度天气、人工校核的生产统计与政策记录，以及严格筛选的供需信号对齐为周频数据。先采集已解析产区从 2020-01-01 到价格数据截止日的天气；以下 PowerShell 命令使用 2026-10-15 作为当前正式价格数据截止日：
+
+```powershell
+.venv\Scripts\herb-price external-weather collect `
+  --areas-config config/external/production_areas.json `
+  --data-root data/external `
+  --start-date 2020-01-01 `
+  --end-date 2026-10-15
+```
+
+命令先输出天气 `run_id`，再输出各产区状态、`daily_weather.csv` 和质量报告路径。把该 `run_id` 填入下一段的 `$weatherRunId`，再使用六个已验证的正式价格批次构建训练表：
+
+```powershell
+$weatherRunId = "<weather_run_id>"
+.venv\Scripts\herb-price features build-weekly `
+  --weather-run $weatherRunId `
+  --price-runs 20261014T104104891034Z,20261015T072242518032Z,20261015T072412829149Z,20261015T072446923258Z,20261015T072522098903Z,20261015T072605547209Z `
+  --data-root data `
+  --output-root data/features `
+  --areas-config config/external/production_areas.json `
+  --production-stats config/external/production_statistics.csv `
+  --policy-events config/external/policy_events.csv `
+  --supply-signals config/external/supply_signals.csv
+```
+
+`--weather-run` 和 `--price-runs` 都是必填项。`--price-runs` 是不含空项、重复项或首尾空白的逗号分隔批次列表。构建成功后依次打印训练 CSV、manifest 和质量报告路径。生成目录如下；天气和特征产物均已在 `.gitignore` 中排除，人工校核配置和来源登记仍由 Git 跟踪：
+
+```text
+data/
+├─ external/
+│  ├─ raw/<采集日期>/<weather_run_id>/<production_area_id>.json
+│  ├─ processed/<weather_run_id>/daily_weather.csv
+│  ├─ reports/<weather_run_id>/quality.json
+│  └─ .runs/<weather_run_id>/
+└─ features/<feature_run_id>/
+   ├─ weekly_features.csv
+   ├─ manifest.json
+   └─ quality.json
+```
+
+训练表采用 `W-SUN`：每周以星期日结束，周价格取该周最后一个有效日度价格。时间切分固定为：训练集截至 2024-12-29；验证集为 2025-01-05 至 2025-12-28；测试集为 2026-01-04 至 2026-12-27。若 1 周或 4 周预测目标跨越切分边界，该目标会留空，防止训练行读取下一切分的数据。
+
+生产统计、政策和供需记录只有在 `known_from <= week_end` 时才可见，避免把事后发布的信息泄漏到历史预测时点。无法可靠定位的产区保留 `unresolved` 状态，天气列和相应缺失标记如实反映未知；当前甘草“较广”以及白术安徽、河北产地不会被伪造坐标或天气。县级坐标只是可复现的代表点，不等同于田块，也不代表自动获得了产量权重。县级统计只进入独立上下文列，不覆盖省级产地统计。
+
+供需数据是有来源、有日期和明确数量口径的稀疏事件，并非连续周度全覆盖；缺少记录表示未知，不应解释成零供给或零需求。`manifest.json` 用于复核输入、哈希、特征列和切分，`quality.json` 用于检查映射、缺失率、目标可用性、来源覆盖和泄漏断言。生成这份数据集只证明训练输入能够被审计和复现，不证明多变量 LSTM 一定准确；后续仍需与最近值、移动平均等简单基线进行滚动时间验证，并做外生变量消融实验。
+
 以下命令使用已激活虚拟环境中的 `python`；如果没有激活，把命令开头的 `python` 换成 `.venv\Scripts\python`。采集配置中的全部序列（2020 至 2026 年，包含起止年份）：
 
 ```powershell

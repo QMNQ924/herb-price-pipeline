@@ -78,6 +78,234 @@ def test_external_weather_requires_nested_command() -> None:
     assert exc_info.value.code == 2
 
 
+def test_feature_build_argument_defaults_and_overrides() -> None:
+    defaults = cli.build_parser().parse_args(
+        [
+            "features",
+            "build-weekly",
+            "--weather-run",
+            "weather-run",
+            "--price-runs",
+            "price-one,price-two",
+        ]
+    )
+
+    assert defaults.command == "features"
+    assert defaults.features_command == "build-weekly"
+    assert defaults.weather_run == "weather-run"
+    assert defaults.price_runs == ("price-one", "price-two")
+    assert defaults.data_root == Path("data")
+    assert defaults.output_root == Path("data/features")
+    assert defaults.areas_config == Path("config/external/production_areas.json")
+    assert defaults.production_stats == Path(
+        "config/external/production_statistics.csv"
+    )
+    assert defaults.policy_events == Path("config/external/policy_events.csv")
+    assert defaults.supply_signals == Path("config/external/supply_signals.csv")
+
+    custom = cli.build_parser().parse_args(
+        [
+            "features",
+            "build-weekly",
+            "--weather-run",
+            "custom-weather",
+            "--price-runs",
+            "custom-price",
+            "--data-root",
+            "custom-data",
+            "--output-root",
+            "custom-output",
+            "--areas-config",
+            "custom-areas.json",
+            "--production-stats",
+            "custom-production.csv",
+            "--policy-events",
+            "custom-policies.csv",
+            "--supply-signals",
+            "custom-supply.csv",
+        ]
+    )
+    assert (
+        custom.weather_run,
+        custom.price_runs,
+        custom.data_root,
+        custom.output_root,
+        custom.areas_config,
+        custom.production_stats,
+        custom.policy_events,
+        custom.supply_signals,
+    ) == (
+        "custom-weather",
+        ("custom-price",),
+        Path("custom-data"),
+        Path("custom-output"),
+        Path("custom-areas.json"),
+        Path("custom-production.csv"),
+        Path("custom-policies.csv"),
+        Path("custom-supply.csv"),
+    )
+
+
+def test_features_requires_nested_command(capsys) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        cli.build_parser().parse_args(["features"])
+
+    assert exc_info.value.code == 2
+    assert "{build-weekly}" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("arguments", "missing_option"),
+    [
+        (["--price-runs", "price-one"], "--weather-run"),
+        (["--weather-run", "weather-run"], "--price-runs"),
+    ],
+)
+def test_feature_build_requires_run_arguments(
+    arguments: list[str], missing_option: str, capsys
+) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        cli.build_parser().parse_args(["features", "build-weekly", *arguments])
+
+    assert exc_info.value.code == 2
+    assert missing_option in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("", "price-runs must contain at least one run ID"),
+        (",", "price-runs entries must not be empty"),
+        ("price-one,", "price-runs entries must not be empty"),
+        (",price-one", "price-runs entries must not be empty"),
+        (
+            "price-one, price-two",
+            "price-runs entries must not have leading or trailing whitespace",
+        ),
+        (
+            " price-one",
+            "price-runs entries must not have leading or trailing whitespace",
+        ),
+        ("price-one,price-one", "price-runs entries must be unique"),
+    ],
+)
+def test_feature_build_rejects_invalid_price_run_lists(
+    value: str, message: str, capsys
+) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        cli.build_parser().parse_args(
+            [
+                "features",
+                "build-weekly",
+                "--weather-run",
+                "weather-run",
+                "--price-runs",
+                value,
+            ]
+        )
+
+    assert exc_info.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert message in captured.err
+
+
+def test_feature_build_main_dispatches_and_prints_artifact_paths(
+    monkeypatch, capsys
+) -> None:
+    calls = []
+
+    def fake_build(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(
+            csv_path=Path("data/features/run/weekly_features.csv"),
+            manifest_path=Path("data/features/run/manifest.json"),
+            quality_path=Path("data/features/run/quality.json"),
+        )
+
+    monkeypatch.setattr(cli, "build_weekly_feature_batch", fake_build)
+    monkeypatch.setattr(
+        cli,
+        "NasaPowerClient",
+        lambda: pytest.fail("feature build must not create NasaPowerClient"),
+    )
+    monkeypatch.setattr(
+        cli,
+        "ZyctdClient",
+        lambda: pytest.fail("feature build must not create ZyctdClient"),
+    )
+
+    exit_code = cli.main(
+        [
+            "features",
+            "build-weekly",
+            "--weather-run",
+            "weather-run",
+            "--price-runs",
+            "price-one,price-two",
+            "--data-root",
+            "custom-data",
+            "--output-root",
+            "custom-output",
+            "--areas-config",
+            "custom-areas.json",
+            "--production-stats",
+            "custom-production.csv",
+            "--policy-events",
+            "custom-policies.csv",
+            "--supply-signals",
+            "custom-supply.csv",
+        ]
+    )
+
+    assert exit_code == 0
+    assert calls == [
+        {
+            "data_root": Path("custom-data"),
+            "weather_run_id": "weather-run",
+            "price_run_ids": ("price-one", "price-two"),
+            "areas_path": Path("custom-areas.json"),
+            "production_stats_path": Path("custom-production.csv"),
+            "policy_events_path": Path("custom-policies.csv"),
+            "supply_signals_path": Path("custom-supply.csv"),
+            "output_root": Path("custom-output"),
+        }
+    ]
+    assert capsys.readouterr().out.splitlines() == [
+        str(Path("data/features/run/weekly_features.csv")),
+        str(Path("data/features/run/manifest.json")),
+        str(Path("data/features/run/quality.json")),
+    ]
+
+
+def test_feature_build_invalid_price_runs_stop_before_builder_side_effects(
+    monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(
+        cli,
+        "build_weekly_feature_batch",
+        lambda **_: pytest.fail("invalid arguments must not call the builder"),
+        raising=False,
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(
+            [
+                "features",
+                "build-weekly",
+                "--weather-run",
+                "weather-run",
+                "--price-runs",
+                "price-one,price-one",
+            ]
+        )
+
+    assert exc_info.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "price-runs entries must be unique" in captured.err
+
+
 @pytest.mark.parametrize(
     "value",
     [
