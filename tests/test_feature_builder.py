@@ -878,6 +878,26 @@ def test_builder_rejects_noncanonical_raw_path_alias(
     assert not (paths.output_root / ".runs").exists()
 
 
+def test_builder_rejects_noncanonical_raw_path_case_variant(tmp_path: Path) -> None:
+    paths = _write_fixture(tmp_path)
+    input_csv = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
+    with input_csv.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    canonical = rows[0]["raw_path"]
+    varied = canonical.replace("dangshen-gansu-test.json", "DANGSHEN-GANSU-TEST.JSON")
+    assert varied != canonical
+    for row in rows:
+        row["raw_path"] = varied
+    _write_csv(input_csv, CSV_FIELDS, rows)
+
+    with pytest.raises(ValueError, match="raw_path.*canonical"):
+        _build(paths)
+
+    assert not (paths.output_root / OUTPUT_RUN_A).exists()
+    assert not list(paths.output_root.glob(f".{OUTPUT_RUN_A}*"))
+    assert not (paths.output_root / ".runs").exists()
+
+
 def test_builder_rejects_conflicting_hash_claims_for_the_same_raw_path(tmp_path: Path) -> None:
     paths = _write_fixture(tmp_path)
     path = paths.data_root / "processed" / PRICE_RUN / "prices.csv"

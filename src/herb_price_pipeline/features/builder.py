@@ -287,7 +287,7 @@ def _resolve_raw_path(
             f"run/date/{identity} identity"
         )
     canonical_path = _portable_input_path(expected_path)
-    if os.path.normcase(raw_path) != os.path.normcase(canonical_path):
+    if raw_path != canonical_path:
         raise ValueError(
             f"{row_label} raw_path must equal the canonical selected {source_kind} "
             "run/date/identity path"
