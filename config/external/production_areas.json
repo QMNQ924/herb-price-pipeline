@@ -1,0 +1,193 @@
+{
+  "mappings": [
+    {
+      "herb": "党参",
+      "origin": "甘肃",
+      "status": "resolved",
+      "reason": null,
+      "areas": [
+        {
+          "area_id": "gansu-weiyuan",
+          "province": "甘肃省",
+          "city": "定西市",
+          "county": "渭源县",
+          "region_code": "CN-GS-DX-WY",
+          "latitude": 35.13649,
+          "longitude": 104.21536,
+          "coordinate_system": "WGS84",
+          "coordinate_source_url": "https://www.openstreetmap.org/?mlat=35.13649&mlon=104.21536#map=10/35.13649/104.21536",
+          "coordinate_retrieved_at": "2026-10-16",
+          "weight": 1.0,
+          "mapping_precision": "county_proxy",
+          "mapping_basis": "公开资料将渭源县列为党参优势产区；以渭源县行政中心坐标作为县域级代表点（proxy），非精确种植田块坐标。",
+          "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html"
+        }
+      ]
+    },
+    {
+      "herb": "黄芪",
+      "origin": "甘肃",
+      "status": "resolved",
+      "reason": null,
+      "areas": [
+        {
+          "area_id": "gansu-longxi",
+          "province": "甘肃省",
+          "city": "定西市",
+          "county": "陇西县",
+          "region_code": "CN-GS-DX-LX",
+          "latitude": 35.00391,
+          "longitude": 104.63446,
+          "coordinate_system": "WGS84",
+          "coordinate_source_url": "https://www.openstreetmap.org/?mlat=35.00391&mlon=104.63446#map=10/35.00391/104.63446",
+          "coordinate_retrieved_at": "2026-10-16",
+          "weight": 1.0,
+          "mapping_precision": "county_proxy",
+          "mapping_basis": "公开资料将陇西县列为黄芪优势产区；以陇西县行政中心坐标作为县域级代表点（proxy），非精确种植田块坐标。",
+          "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html"
+        }
+      ]
+    },
+    {
+      "herb": "当归",
+      "origin": "甘肃",
+      "status": "resolved",
+      "reason": null,
+      "areas": [
+        {
+          "area_id": "gansu-minxian",
+          "province": "甘肃省",
+          "city": "定西市",
+          "county": "岷县",
+          "region_code": "CN-GS-DX-MX",
+          "latitude": 34.43811,
+          "longitude": 104.03688,
+          "coordinate_system": "WGS84",
+          "coordinate_source_url": "https://www.openstreetmap.org/?mlat=34.43811&mlon=104.03688#map=10/34.43811/104.03688",
+          "coordinate_retrieved_at": "2026-10-16",
+          "weight": 1.0,
+          "mapping_precision": "county_proxy",
+          "mapping_basis": "公开资料将岷县列为当归优势产区；以岷县行政中心坐标作为县域级代表点（proxy），非精确种植田块坐标。",
+          "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html"
+        }
+      ]
+    },
+    {
+      "herb": "甘草",
+      "origin": "甘肃",
+      "status": "resolved",
+      "reason": null,
+      "areas": [
+        {
+          "area_id": "gansu-jinta",
+          "province": "甘肃省",
+          "city": "酒泉市",
+          "county": "金塔县",
+          "region_code": "CN-GS-JQ-JT",
+          "latitude": 39.98304,
+          "longitude": 98.90210,
+          "coordinate_system": "WGS84",
+          "coordinate_source_url": "https://www.openstreetmap.org/?mlat=39.98304&mlon=98.90210#map=10/39.98304/98.90210",
+          "coordinate_retrieved_at": "2026-10-16",
+          "weight": 1.0,
+          "mapping_precision": "county_proxy",
+          "mapping_basis": "公开资料将金塔县列为甘草种植产区；以金塔县行政中心坐标作为县域级代表点（proxy），非精确种植田块坐标。",
+          "source_url": "https://www.gsngd.gov.cn/article/wmverno4LoqJXL4d/xzwDAVWwrKog4Ov2.html"
+        }
+      ]
+    },
+    {
+      "herb": "甘草",
+      "origin": "新疆",
+      "status": "resolved",
+      "reason": null,
+      "areas": [
+        {
+          "area_id": "xinjiang-habahe",
+          "province": "新疆维吾尔自治区",
+          "city": "阿勒泰地区",
+          "county": "哈巴河县",
+          "region_code": "CN-XJ-ALT-HBH",
+          "latitude": 48.06046,
+          "longitude": 86.41920,
+          "coordinate_system": "WGS84",
+          "coordinate_source_url": "https://www.openstreetmap.org/?mlat=48.06046&mlon=86.41920#map=10/48.06046/86.41920",
+          "coordinate_retrieved_at": "2026-10-16",
+          "weight": 1.0,
+          "mapping_precision": "county_proxy",
+          "mapping_basis": "公开资料记录哈巴河县建设甘草育苗基地；以哈巴河县行政中心坐标作为县域级代表点（proxy），非精确种植田块坐标。",
+          "source_url": "https://wjw.xinjiang.gov.cn/hfpc/zhgl8/202208/3dbfc887a0ca48abad4136e107474c14.shtml"
+        }
+      ]
+    },
+    {
+      "herb": "甘草",
+      "origin": "较广",
+      "status": "unresolved",
+      "reason": "较广为非地理标签，无法据此确定生产县域。",
+      "areas": []
+    },
+    {
+      "herb": "白术",
+      "origin": "安徽",
+      "status": "unresolved",
+      "reason": "现有公开证据无法证明当前价格规格对应安徽省内的具体生产县域。",
+      "areas": []
+    },
+    {
+      "herb": "白术",
+      "origin": "河北",
+      "status": "unresolved",
+      "reason": "现有公开证据无法证明当前价格规格对应河北省内的具体生产县域。",
+      "areas": []
+    },
+    {
+      "herb": "茯苓",
+      "origin": "安徽",
+      "status": "resolved",
+      "reason": null,
+      "areas": [
+        {
+          "area_id": "anhui-jinzhai",
+          "province": "安徽省",
+          "city": "六安市",
+          "county": "金寨县",
+          "region_code": "CN-AH-LA-JZ",
+          "latitude": 31.68162,
+          "longitude": 115.87818,
+          "coordinate_system": "WGS84",
+          "coordinate_source_url": "https://www.openstreetmap.org/?mlat=31.68162&mlon=115.87818#map=10/31.68162/115.87818",
+          "coordinate_retrieved_at": "2026-10-16",
+          "weight": 1.0,
+          "mapping_precision": "county_proxy",
+          "mapping_basis": "农业农村部资料将金寨县列为茯苓主产区；以金寨县行政中心坐标作为县域级代表点（proxy），非精确种植田块坐标。",
+          "source_url": "https://jhs.moa.gov.cn/cyfp/202404/t20240428_6454506.htm"
+        }
+      ]
+    },
+    {
+      "herb": "茯苓",
+      "origin": "云南",
+      "status": "resolved",
+      "reason": null,
+      "areas": [
+        {
+          "area_id": "yunnan-shuangbai",
+          "province": "云南省",
+          "city": "楚雄彝族自治州",
+          "county": "双柏县",
+          "region_code": "CN-YN-CX-SB",
+          "latitude": 24.68882,
+          "longitude": 101.64205,
+          "coordinate_system": "WGS84",
+          "coordinate_source_url": "https://www.openstreetmap.org/?mlat=24.68882&mlon=101.64205#map=10/24.68882/101.64205",
+          "coordinate_retrieved_at": "2026-10-16",
+          "weight": 1.0,
+          "mapping_precision": "county_proxy",
+          "mapping_basis": "双柏县政府资料将双柏县列为云茯苓主产区；以双柏县行政中心坐标作为县域级代表点（proxy），非精确种植田块坐标。",
+          "source_url": "https://www.cxshb.gov.cn/info/1041/48292.htm"
+        }
+      ]
+    }
+  ]
+}

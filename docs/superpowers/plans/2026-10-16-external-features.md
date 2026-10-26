@@ -60,8 +60,12 @@ def test_resolved_mapping_requires_valid_coordinates_and_source(tmp_path: Path) 
     path.write_text(json.dumps({"mappings": [
         {"herb": "当归", "origin": "甘肃", "status": "resolved", "areas": [{
             "area_id": "gansu-minxian", "province": "甘肃省", "city": "定西市",
-            "county": "岷县", "latitude": 95.0, "longitude": 104.04,
-            "weight": 1.0, "mapping_precision": "county",
+            "county": "岷县", "region_code": "CN-GS-DX-MX",
+            "latitude": 95.0, "longitude": 104.04,
+            "coordinate_system": "WGS84",
+            "coordinate_source_url": "https://www.openstreetmap.org/?mlat=34.43811&mlon=104.03688#map=10/34.43811/104.03688",
+            "coordinate_retrieved_at": "2026-10-16",
+            "weight": 1.0, "mapping_precision": "county_proxy",
             "mapping_basis": "岷县当归主产区", "source_url": "https://www.gansu.gov.cn/"
         }]}
     ]}, ensure_ascii=False), encoding="utf-8")
@@ -87,8 +91,12 @@ class ProductionArea:
     province: str
     city: str
     county: str
+    region_code: str
     latitude: float
     longitude: float
+    coordinate_system: str
+    coordinate_source_url: str
+    coordinate_retrieved_at: date
     weight: float
     mapping_precision: str
     mapping_basis: str
@@ -117,13 +125,13 @@ class WeatherRecord:
     solar_radiation_kwh_m2_day: float | None
 ```
 
-Define `ProductionStatistic`, `PolicyEvent`, and `SupplySignal` with the exact columns introduced in Task 2. Monetary and quantity fields use `Decimal`; dates use `date`.
+Define `ProductionStatistic`, `PolicyEvent`, and `SupplySignal` with the exact columns introduced in Task 2. `ProductionStatistic.feature_scope` is either `origin_level` or `representative_county_context`; `PolicyEvent.applicability` is either `origin_level` or `context_only`. Monetary and quantity fields use `Decimal`; dates use `date`.
 
 - [ ] **Step 4: Implement strict loaders**
 
-`load_production_areas(path)` returns `dict[tuple[str, str], AreaMapping]`. It must reject duplicate keys, unknown status, resolved mappings without areas, unresolved mappings with areas, coordinates outside valid ranges, weights outside `(0, 1]`, resolved weights not summing to 1 within `1e-9`, non-HTTPS sources, and unsafe `area_id` values.
+`load_production_areas(path)` returns `dict[tuple[str, str], AreaMapping]`. It must reject duplicate keys, unknown status, resolved mappings without areas, unresolved mappings with areas, coordinates outside valid ranges, empty `region_code`, any coordinate system other than `WGS84`, non-HTTPS coordinate or mapping sources, invalid ISO coordinate retrieval dates, weights outside `(0, 1]`, resolved weights not summing to 1 within `1e-9`, and unsafe `area_id` values.
 
-`load_production_statistics`, `load_policy_events`, and `load_supply_signals` use `csv.DictReader`, validate the exact header order from Task 2, reject duplicate record IDs, parse ISO dates, require HTTPS evidence, and enforce `published_at <= known_from`.
+`load_production_statistics`, `load_policy_events`, and `load_supply_signals` use `csv.DictReader`, validate the exact header order from Task 2, reject duplicate record IDs, parse ISO dates, require HTTPS evidence, enforce `published_at <= known_from`, and reject values outside the declared `feature_scope` and `applicability` enums.
 
 ```python
 class ExternalConfigError(ValueError):
@@ -199,7 +207,7 @@ Create exactly these ten mapping keys:
 | 茯苓 | 安徽 | resolved | 金寨县 |
 | 茯苓 | 云南 | resolved | 双柏县 |
 
-Use the following administrative-centre proxy coordinates, one area with `weight: 1.0` for each resolved mapping, and `mapping_precision: "county_proxy"`:
+Use the following administrative-centre proxy coordinates, one area with `weight: 1.0` for each resolved mapping, and `mapping_precision: "county_proxy"`. Each area also records the exact administrative `region_code`, `coordinate_system: "WGS84"`, its coordinate-specific OpenStreetMap HTTPS URL, and `coordinate_retrieved_at: "2026-10-16"`:
 
 | `area_id` | Latitude | Longitude |
 | --- | ---: | ---: |
@@ -211,7 +219,7 @@ Use the following administrative-centre proxy coordinates, one area with `weight
 | `anhui-jinzhai` | 31.68162 | 115.87818 |
 | `yunnan-shuangbai` | 24.68882 | 101.64205 |
 
-Record the government evidence URLs in `docs/data/external-source-register.md`. Do not substitute market-city coordinates for unresolved white-atractylodes origins.
+Record the government evidence URLs in `docs/data/external-source-register.md`. Government herb evidence justifies the representative county; the separate OpenStreetMap link identifies the WGS84 county administrative-centre proxy used by NASA POWER. Document that OSM is an open geographic reference rather than government authority and that the point is not a field. Do not substitute market-city coordinates for unresolved white-atractylodes origins.
 
 Use these exact production-area evidence URLs:
 
@@ -228,10 +236,10 @@ Use these exact headers:
 
 ```text
 production_statistics.csv:
-record_id,herb,origin,region_code,metric,value,unit,period_start,period_end,published_at,known_from,source_org,source_title,source_url
+record_id,herb,origin,region_code,feature_scope,metric,value,unit,period_start,period_end,published_at,known_from,source_org,source_title,source_url
 
 policy_events.csv:
-record_id,herb,origin,region_code,policy_type,published_at,known_from,effective_start,effective_end,subsidy_yuan_per_mu,budget_yuan,minimum_area_mu,insurance_support,evidence_level,source_org,source_title,source_url
+record_id,herb,origin,region_code,applicability,policy_type,published_at,known_from,effective_start,effective_end,subsidy_yuan_per_mu,budget_yuan,minimum_area_mu,insurance_support,evidence_level,source_org,source_title,source_url
 
 supply_signals.csv:
 record_id,herb,origin,region_code,signal_date,known_from,metric,value,unit,source_level,source_org,source_title,source_url
@@ -263,19 +271,19 @@ Encode the initial numeric records exactly as follows:
 
 | Record IDs | Herb/origin | Period or signal date | Values | `known_from` |
 | --- | --- | --- | --- | --- |
-| `prod-fuling-yunnan-2020-area`, `prod-fuling-yunnan-2020-output` | 茯苓/云南 | 2020 calendar year | `planted_area=64472 mu`; `production=35290.6 tonne` | 2023-05-18 |
-| `prod-fuling-shuangbai-2024-area`, `prod-fuling-shuangbai-2024-output` | 茯苓/云南 | 2024 calendar year | `planted_area=132000 mu`; `production=28600 tonne` | 2025-05-26 |
+| `prod-fuling-yunnan-2020-area`, `prod-fuling-yunnan-2020-output` | 茯苓/云南 | 2020 calendar year | `feature_scope=origin_level`; `planted_area=64472 mu`; `production=35290.6 tonne` | 2023-05-18 |
+| `prod-fuling-shuangbai-2024-area`, `prod-fuling-shuangbai-2024-output` | 茯苓/云南 | 2024 calendar year | `feature_scope=representative_county_context`; `planted_area=132000 mu`; `fresh_production_sales=28600 tonne` | 2025-05-26 |
 | `policy-insurance-{herb}-2022` | 当归、党参、黄芪/甘肃 | starts 2022-06-28 | `insurance_support=true`; monetary fields empty | 2022-06-28 |
 | `policy-hezheng-{herb}-2025` | 当归、党参、黄芪/甘肃 | 2025-04-01 through 2025-12-31 | `subsidy_yuan_per_mu=500`; `minimum_area_mu=50` | 2025-04-01 |
-| `policy-fuling-yunnan-2025` | 茯苓/云南 | starts 2025-06-03 | direction-level support; numeric fields empty | 2025-06-03 |
+| `policy-fuling-yunnan-2025` | 茯苓/云南 | starts 2025-06-03 | direction-level support; numeric fields empty | 2025-06-10 |
 | `supply-minxian-{herb}-20260603-arrival` | 当归、黄芪、党参/甘肃 | 2026-06-03 | `82`, `98`, `32 tonne` respectively | 2026-06-04 |
 | `supply-minxian-{herb}-20260603-traded` | 当归、黄芪、党参/甘肃 | 2026-06-03 | `8.2`, `16.7`, `11.2 tonne` respectively | 2026-06-04 |
 
-Set `published_at` equal to the source publication date shown above. Use `region_code=CN-YN` for provincial Yunnan records, `CN-YN-CX-SB` for Shuangbai, `CN` for the national insurance eligibility, `CN-GS-LX-HZ` for Hezheng, and `CN-GS-DX-MX` for Minxian. Use `evidence_level=explicit_amount` for the Hezheng subsidy, `eligibility_only` for insurance, and `direction_only` for the Yunnan policy. Use `source_level=merchant_report` for all six Minxian supply rows.
+Set `published_at` equal to the source publication date shown above. Use `region_code=CN-YN` for provincial Yunnan records, `CN-YN-CX-SB` for Shuangbai, `CN` for the national insurance eligibility, `CN-GS-LX-HZ` for Hezheng, and `CN-GS-DX-MX` for Minxian. Set provincial Yunnan production to `feature_scope=origin_level` and Shuangbai production to `feature_scope=representative_county_context`. Set the national insurance and Yunnan Fuling policy to `applicability=origin_level`, and the three Hezheng rows to `applicability=context_only`. Use `evidence_level=explicit_amount` for the Hezheng subsidy, `eligibility_only` for insurance, and `direction_only` for the Yunnan policy. Use `source_level=merchant_report` for all six Minxian supply rows.
 
 - [ ] **Step 5: Document every source and modeling limitation**
 
-`external-source-register.md` must list the source title, publisher, URL, publication date, extracted fields, reliability tier, applicable region, and the reason each representative county was selected. Explicitly state that `较广` and unresolved white-atractylodes origins receive missing weather features.
+`external-source-register.md` must list the source title, publisher, URL, publication date, extracted fields, reliability tier, applicable region, and the reason each representative county was selected. It must document `feature_scope` and `applicability` downstream rules, all coordinate source URLs, the 2026-10-16 manual check, OSM's non-government-authority limitation, and NASA POWER reproducibility. Explicitly state that `较广` and unresolved white-atractylodes origins receive missing weather features.
 
 - [ ] **Step 6: Run configuration coverage and validation**
 
@@ -587,7 +595,7 @@ Assert weekly mean/max/min temperature, precipitation sum, humidity/wind/radiati
 
 - [ ] **Step 2: Add failing as-of and policy tests**
 
-Use a statistic with `period_end=2023-12-31`, `published_at=2024-03-01`, and `known_from=2024-03-01`. Assert it is absent on 2024-02-25 and visible on 2024-03-03. Add a policy known before its effective date and assert it becomes active only after both dates have passed.
+Use a statistic with `period_end=2023-12-31`, `published_at=2024-03-01`, and `known_from=2024-03-01`. Assert it is absent on 2024-02-25 and visible on 2024-03-03. Add an `origin_level` provincial statistic and a later `representative_county_context` statistic for the same herb/origin; assert the county record appears only in a separate context column and never fills or overwrites the provincial direct column. Add policies known before their effective dates and assert they become visible only after both dates have passed. Assert `context_only` policies affect only context counts/flags and never `active_policy_count`, insurance support, or subsidy amounts.
 
 ```python
 assert before.loc[0, "production_area_mu_missing"]
@@ -612,7 +620,7 @@ Expected: FAIL because weather and slow-variable feature modules do not exist.
 
 - [ ] **Step 6: Implement leakage-safe slow-variable joins**
 
-Use `merge_asof(..., direction="backward", allow_exact_matches=True)` separately per `(herb, origin, metric)` for production statistics. Pivot only these metric/unit pairs into training columns:
+Split production statistics by `feature_scope` before joining. For `origin_level`, use `merge_asof(..., direction="backward", allow_exact_matches=True)` separately per `(herb, origin, metric, unit)` and pivot only these metric/unit pairs into direct training columns:
 
 ```python
 PRODUCTION_FEATURES = {
@@ -622,7 +630,9 @@ PRODUCTION_FEATURES = {
 }
 ```
 
-For policies, require `known_from <= week_end`, `effective_start <= week_end`, and empty `effective_end` or `week_end <= effective_end`. Aggregate active count, maximum and sum of explicit per-mu subsidies, insurance support, and weeks since latest effective start. Unknown monetary values remain null.
+For `representative_county_context`, use the same leakage-safe join but write only separate context columns, including `context_production_area_mu` and `context_fresh_production_sales_tonne`; never use these values to fill or overwrite `production_area_mu`, `production_tonne`, or other origin-level features.
+
+For policies, require `known_from <= week_end`, `effective_start <= week_end`, and empty `effective_end` or `week_end <= effective_end`. Compute `active_policy_count`, maximum and sum of explicit per-mu subsidies, insurance support, and weeks since latest effective start only from `applicability=origin_level`. Records with `applicability=context_only` contribute only separate `context_policy_count` and context flags; they must never enter active subsidy amounts or direct origin-level policy aggregates. Unknown monetary values remain null.
 
 For supply, define `available_date = max(signal_date, known_from)`, assign it to `W-SUN`, aggregate only equal metric/unit groups, and create `*_missing` plus weeks-since-last-record fields.
 
