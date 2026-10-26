@@ -485,12 +485,12 @@ def test_legal_partial_temperature_order_succeeds_and_reports_missing_value(
     assert rows[1][missing_field] == ""
 
 
-def test_nasa_daily_precipitation_rate_is_normalized_to_daily_accumulation(
+def test_nasa_daily_precipitation_mm_per_day_is_preserved(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     payload = _payload()
-    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 12000.0
+    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 500.0
 
     result = _run(tmp_path, monkeypatch, FakeClient(payload))
 
@@ -505,7 +505,7 @@ def test_precipitation_above_safety_margin_fails_quality(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     payload = _payload()
-    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 2000.01 * 24.0
+    payload["properties"]["parameter"]["PRECTOTCORR"]["20260102"] = 2000.01
 
     result = _run(tmp_path, monkeypatch, FakeClient(payload))
 

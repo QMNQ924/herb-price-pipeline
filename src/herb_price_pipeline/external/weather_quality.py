@@ -12,8 +12,8 @@ WEATHER_VALUE_FIELDS = (
 )
 
 # Deliberately broad physical/sanity bounds shared by collection and feature
-# generation. PRECTOTCORR is normalized to daily accumulated millimetres before
-# this check. The 2,000 mm upper bound retains a margin above the WMO 24-hour
+# generation. PRECTOTCORR is already reported in mm/day by the source. The
+# 2,000 mm upper bound retains a margin above the WMO 24-hour
 # record:
 # https://wmo.int/asu-map?book=21486&map=Rain_081&original_nid=21824
 WEATHER_VALUE_BOUNDS = {

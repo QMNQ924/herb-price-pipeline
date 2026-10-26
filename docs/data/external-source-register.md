@@ -12,8 +12,9 @@
 ## NASA POWER 单位换算与跨时间尺度校核
 
 - 日度天气使用 NASA POWER `community=AG`、`time-standard=LST` 的 point API。响应中的 `ALLSKY_SFC_SW_DWN` 单位是 `MJ/m^2/day`，进入 `solar_radiation_kwh_m2_day` 前除以 3.6。
-- `PRECTOTCORR` 响应元数据写作 `mm/day`。本次正式采集发现，日接口返回值相对同坐标、同年份的月接口值稳定存在 24 倍尺度差异，且未换算值明显超出合理的日降水范围；因此当前来源契约显式除以 24，再写入 `precipitation_mm` 并执行独立的物理合理性检查。该处理依据本批次的跨接口实证校核，不表述为 NASA 所有产品通用的时间聚合公式。
-- 2026-10-26 使用金寨代表点（请求坐标 `31.68162, 115.87818`）做跨时间尺度复核：2020 年日接口原值均值为 `140.485901639344`，除以 24 为 `5.853579234973`；同坐标同年份的 NASA POWER 月接口年度值为 `5.85 mm/day`，绝对差 `0.003579234973`，与接口两位小数精度一致。
+- `PRECTOTCORR` 响应元数据写作 `mm/day`，当前解析器按该单位原值写入 `precipitation_mm`，不再做静态比例换算；随后用 `0..2000 mm/day` 的独立物理范围检查拒绝异常批次。
+- 2026-10-26 的早期响应与 2026-10-27 的复采响应虽然都声明 `POWER Daily API v2.10.1` 和 `mm/day`，但金寨同一日期范围的 2,480 个降水值逐日满足“早期值 ÷ 24 = 复采值”，最大数值误差仅 `1.42e-14`。这说明上游曾在不改变版本和单位元数据的情况下返回不同尺度，不能把 `/24` 固化为来源契约；相关原始响应均以独立 run 保留，正式训练批次只使用通过当前单位与质量校验的复采结果。
+- 2026-10-27 使用金寨代表点（请求坐标 `31.68162, 115.87818`）复核：正式天气 run `20261026T161732330921Z` 中，2020 年日接口原值均值为 `5.853579234973 mm/day`；同坐标同年份的 NASA POWER 月接口年度值为 `5.85 mm/day`，绝对差 `0.003579234973`，与接口两位小数精度一致。
 - 复核月接口：https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=PRECTOTCORR&community=AG&longitude=115.87818&latitude=31.68162&start=2020&end=2020&format=JSON
 - 时间聚合依据：https://power.larc.nasa.gov/docs/methodology/data/processing/
 

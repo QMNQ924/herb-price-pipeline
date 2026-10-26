@@ -43,7 +43,7 @@ def test_parse_daily_weather_maps_fields_sentinel_area_and_order() -> None:
     assert records[0].temperature_max_c == 4.0
     assert records[0].temperature_min_c == -8.0
     assert records[0].precipitation_mm == 0.0
-    assert records[1].precipitation_mm == pytest.approx(1.2 / 24.0)
+    assert records[1].precipitation_mm == pytest.approx(1.2)
     assert records[0].relative_humidity_pct == 45.0
     assert records[0].wind_speed_m_s == 2.1
     assert records[0].solar_radiation_kwh_m2_day == pytest.approx(3.5 / 3.6)
