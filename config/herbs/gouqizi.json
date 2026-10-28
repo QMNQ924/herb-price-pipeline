@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-gouqizi-anguo-ningxia-erbalingli",
+      "herb": "枸杞子",
+      "market": "安国药市",
+      "origin": "宁夏",
+      "specification": "280粒",
+      "unit": null,
+      "request": {
+        "tcmId": "192",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990001920100,
+        "mbsId": 19201
+      }
+    },
+    {
+      "series_id": "zyctd-gouqizi-bozhou-ningxia-erbalingli",
+      "herb": "枸杞子",
+      "market": "亳州药市",
+      "origin": "宁夏",
+      "specification": "280粒",
+      "unit": null,
+      "request": {
+        "tcmId": "192",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990001920100,
+        "mbsId": 19201
+      }
+    },
+    {
+      "series_id": "zyctd-gouqizi-hehuachi-ningxia-erbalingli",
+      "herb": "枸杞子",
+      "market": "荷花池药市",
+      "origin": "宁夏",
+      "specification": "280粒",
+      "unit": null,
+      "request": {
+        "tcmId": "192",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990001920100,
+        "mbsId": 19201
+      }
+    },
+    {
+      "series_id": "zyctd-gouqizi-yulin-ningxia-sanbalingli",
+      "herb": "枸杞子",
+      "market": "玉林药市",
+      "origin": "宁夏",
+      "specification": "380粒",
+      "unit": null,
+      "request": {
+        "tcmId": "192",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990001920200,
+        "mbsId": 19202
+      }
+    }
+  ]
+}

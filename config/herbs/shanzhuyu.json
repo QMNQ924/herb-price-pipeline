@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-shanzhuyu-anguo-shanxi-xintonghuo",
+      "herb": "山茱萸",
+      "market": "安国药市",
+      "origin": "陕西",
+      "specification": "新统货",
+      "unit": null,
+      "request": {
+        "tcmId": "512",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990005121100,
+        "mbsId": 51211
+      }
+    },
+    {
+      "series_id": "zyctd-shanzhuyu-bozhou-shanxi-yinpianhuo",
+      "herb": "山茱萸",
+      "market": "亳州药市",
+      "origin": "陕西",
+      "specification": "饮片货",
+      "unit": null,
+      "request": {
+        "tcmId": "512",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990005121100,
+        "mbsId": 51211
+      }
+    },
+    {
+      "series_id": "zyctd-shanzhuyu-hehuachi-shanxi-tonghuo",
+      "herb": "山茱萸",
+      "market": "荷花池药市",
+      "origin": "陕西",
+      "specification": "统货",
+      "unit": null,
+      "request": {
+        "tcmId": "512",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990005121000,
+        "mbsId": 51210
+      }
+    },
+    {
+      "series_id": "zyctd-shanzhuyu-yulin-shanxi-yinpianhuo",
+      "herb": "山茱萸",
+      "market": "玉林药市",
+      "origin": "陕西",
+      "specification": "饮片货",
+      "unit": null,
+      "request": {
+        "tcmId": "512",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990005120200,
+        "mbsId": 51202
+      }
+    }
+  ]
+}

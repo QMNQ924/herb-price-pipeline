@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-duzhong-anguo-xinan-banpi",
+      "herb": "杜仲",
+      "market": "安国药市",
+      "origin": "西南",
+      "specification": "板皮",
+      "unit": null,
+      "request": {
+        "tcmId": "151",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990001510200,
+        "mbsId": 15102
+      }
+    },
+    {
+      "series_id": "zyctd-duzhong-bozhou-xinan-banpi",
+      "herb": "杜仲",
+      "market": "亳州药市",
+      "origin": "西南",
+      "specification": "板皮",
+      "unit": null,
+      "request": {
+        "tcmId": "151",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990001510200,
+        "mbsId": 15102
+      }
+    },
+    {
+      "series_id": "zyctd-duzhong-hehuachi-xinan-banpi",
+      "herb": "杜仲",
+      "market": "荷花池药市",
+      "origin": "西南",
+      "specification": "板皮",
+      "unit": null,
+      "request": {
+        "tcmId": "151",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990001510200,
+        "mbsId": 15102
+      }
+    },
+    {
+      "series_id": "zyctd-duzhong-yulin-xinan-banpi",
+      "herb": "杜仲",
+      "market": "玉林药市",
+      "origin": "西南",
+      "specification": "板皮",
+      "unit": null,
+      "request": {
+        "tcmId": "151",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990001510200,
+        "mbsId": 15102
+      }
+    }
+  ]
+}

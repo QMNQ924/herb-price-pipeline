@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-shanyao-anguo-hebei-tongpian",
+      "herb": "山药",
+      "market": "安国药市",
+      "origin": "河北",
+      "specification": "统片",
+      "unit": null,
+      "request": {
+        "tcmId": "208",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990002081500,
+        "mbsId": 20815
+      }
+    },
+    {
+      "series_id": "zyctd-shanyao-bozhou-guangxi-tongpian",
+      "herb": "山药",
+      "market": "亳州药市",
+      "origin": "广西",
+      "specification": "统片",
+      "unit": null,
+      "request": {
+        "tcmId": "208",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990002080100,
+        "mbsId": 20801
+      }
+    },
+    {
+      "series_id": "zyctd-shanyao-hehuachi-henan-wuliumatipian",
+      "herb": "山药",
+      "market": "荷花池药市",
+      "origin": "河南",
+      "specification": "无硫马蹄片",
+      "unit": null,
+      "request": {
+        "tcmId": "208",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990002080300,
+        "mbsId": 20803
+      }
+    },
+    {
+      "series_id": "zyctd-shanyao-yulin-guangxi-xiangzhuangpian",
+      "herb": "山药",
+      "market": "玉林药市",
+      "origin": "广西",
+      "specification": "箱装片",
+      "unit": null,
+      "request": {
+        "tcmId": "208",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990002080100,
+        "mbsId": 20801
+      }
+    }
+  ]
+}

@@ -1,0 +1,2786 @@
+{
+  "checked_at": "2026-10-28T21:31:05.711243+00:00",
+  "source": "https://www.zyctd.com/",
+  "evidence_retention": "原始响应、CSV 与质量报告保存在本地被 Git 忽略的 data/probes/；Git 提交保留每个单系列探测的路径、run_id、SHA-256 与响应摘要作为审计锚点。公开参数发现索引、脚本、元数据响应与串行请求日志保留在本地 .superpowers/thirty-herb/，对应 SHA-256 见 source_discovery。",
+  "source_discovery": {
+    "index": "https://yaocai.zyctd.com/",
+    "herb_links": {
+      "白芷": "https://www.zyctd.com/jiage/xq40.html",
+      "牛膝": "https://www.zyctd.com/jiage/xq270.html",
+      "山药": "https://www.zyctd.com/jiage/xq208.html",
+      "山茱萸": "https://www.zyctd.com/jiage/xq512.html",
+      "泽泻": "https://www.zyctd.com/jiage/xq705.html",
+      "牡丹皮": "https://www.zyctd.com/jiage/xq418.html",
+      "玄参": "https://www.zyctd.com/jiage/xq645.html",
+      "天麻": "https://www.zyctd.com/jiage/xq565.html",
+      "砂仁": "https://www.zyctd.com/jiage/xq496.html",
+      "酸枣仁": "https://www.zyctd.com/jiage/xq554.html",
+      "枸杞子": "https://www.zyctd.com/jiage/xq192.html",
+      "红花": "https://www.zyctd.com/jiage/xq249.html",
+      "杜仲": "https://www.zyctd.com/jiage/xq151.html"
+    },
+    "protocol": "官网公开历史价页及脚本说明 price_1 对应 productId=7，getPriceDetailById/getSpecByAreaId/getSpecPrice 使用正常 Referer 的无凭据 POST；旧协议静态文件复用本地前批已存公开快照，十三味身份及规格由本批公开元数据重新确认。",
+    "protocol_artifacts": {
+      "legacy-price.html": {
+        "path": ".superpowers/next-five/legacy-price.html",
+        "sha256": "a85b5b9cf8376709879d7ee5d8e87b31edf98486858dd99ccc628bf449c4e61c"
+      },
+      "legacy-price.js": {
+        "path": ".superpowers/next-five/legacy-price.js",
+        "sha256": "538e2f41789ed01cd94470161d8def27cb1de998f99c3e330137b3d798dd3444"
+      },
+      "legacy-common.js": {
+        "path": ".superpowers/next-five/legacy-common.js",
+        "sha256": "32f40dbf3722fe48cdf8816df5c4b17cd015eeb8e0a6e09572a45cd0bcbaf0b8"
+      }
+    },
+    "requests": [
+      {
+        "request_at": "2026-10-28T21:22:06.820122+00:00",
+        "url": "https://yaocai.zyctd.com/",
+        "body": null,
+        "path": ".superpowers/thirty-herb/index.html",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "62d81b4a1b7c3373574c04ef57f0cbb6ecbfa101226f5a84301f8e33eab0cfa5"
+      },
+      {
+        "request_at": "2026-10-28T21:22:12.353785+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 40,
+          "tcmId": 40,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/baizhi-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "4dde89d8f68c6efa9de408a57f35fdb08b31a5c479a7e3eb64fe4b579e3e65c3"
+      },
+      {
+        "request_at": "2026-10-28T21:22:15.554223+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 40,
+          "tcmId": 40,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/baizhi-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "82c09277dacdb9a522bfab3a7fb180861822b788c7b3753ee647d3f237cb22f5"
+      },
+      {
+        "request_at": "2026-10-28T21:22:18.754600+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 40,
+          "tcmId": 40,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/baizhi-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "7b2bde3ce285de34e328d64105678e870177622ced1fff6674e20e4f5ea94002"
+      },
+      {
+        "request_at": "2026-10-28T21:22:21.954908+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 40,
+          "tcmId": 40,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/baizhi-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "902c850e9b128b747ff8755dc5ade7242a10d25c325ce2624e3e6fd7f924cfff"
+      },
+      {
+        "request_at": "2026-10-28T21:22:25.155241+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 40,
+          "tcmId": 40,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/baizhi-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "8b806944d60e437a45d7a8bd1333cfdba08bd78ca6a5f6378f4004490e335707"
+      },
+      {
+        "request_at": "2026-10-28T21:22:28.355683+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 270,
+          "tcmId": 270,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/niuxi-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "d94e9ffaf66fd2f2b79f85a07fc89026b0140385dc854aedf8e612089757600b"
+      },
+      {
+        "request_at": "2026-10-28T21:22:31.555900+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 270,
+          "tcmId": 270,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/niuxi-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "b1cdeb3aabf0a84d2497596efec29ba7233974d4bc9a03a40efe4c32b5812267"
+      },
+      {
+        "request_at": "2026-10-28T21:22:34.756303+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 270,
+          "tcmId": 270,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/niuxi-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "092a9bc878e4682141735499020c10856cae28df1962377eef9e4a502ccf9adc"
+      },
+      {
+        "request_at": "2026-10-28T21:22:37.956634+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 270,
+          "tcmId": 270,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/niuxi-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "2f5f47acf19c589a0f4d6000bcc6cc6e29fa1b91da521a89b5b6e86742a8d5e7"
+      },
+      {
+        "request_at": "2026-10-28T21:22:41.157036+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 270,
+          "tcmId": 270,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/niuxi-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "b123746005faf53ca92153d2ef6fb39b8dc3b98a4ced8e95678ed11897002407"
+      },
+      {
+        "request_at": "2026-10-28T21:22:44.357537+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 208,
+          "tcmId": 208,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/shanyao-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "6878096398b5498332fb86c77ea4f4cf5d450ce2a01e19c1cad4f6325095f214"
+      },
+      {
+        "request_at": "2026-10-28T21:22:47.557993+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 208,
+          "tcmId": 208,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/shanyao-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "74304e3a763cfc6d515e028498720bb5681c7d6a75541614ac4d39b0735052f8"
+      },
+      {
+        "request_at": "2026-10-28T21:22:50.758550+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 208,
+          "tcmId": 208,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/shanyao-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "c13761fa764a5b48abfc246faac7c3d3f823bea789c930c881b1a50e949e0034"
+      },
+      {
+        "request_at": "2026-10-28T21:23:05.838719+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 208,
+          "tcmId": 208,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/shanyao-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "a3e54bb035250bed9109d4eeeb4d4632f5e4cd2e2f5bac887079555061102d30"
+      },
+      {
+        "request_at": "2026-10-28T21:23:09.038930+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 208,
+          "tcmId": 208,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/shanyao-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "500bde1a33a17c80a1a45d3113b64bf0ba0164b2f42fe9aa02f4cbf6ae3c1bbf"
+      },
+      {
+        "request_at": "2026-10-28T21:23:12.239294+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 512,
+          "tcmId": 512,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/shanzhuyu-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "c1da84855c542c9d30fc194bbfa2914d3ed2d2809624773e0448a5c712328a6e"
+      },
+      {
+        "request_at": "2026-10-28T21:23:15.439664+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 512,
+          "tcmId": 512,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/shanzhuyu-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "976babc52755a423636867cf62bafe28dbd54b44f57e46e04d0712b66b61b2c2"
+      },
+      {
+        "request_at": "2026-10-28T21:23:18.640183+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 512,
+          "tcmId": 512,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/shanzhuyu-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "40bceb76bc29c82e5e5c8e6ce20c9accb1af850b9b97f60a5a24b5542233a0e6"
+      },
+      {
+        "request_at": "2026-10-28T21:23:21.840474+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 512,
+          "tcmId": 512,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/shanzhuyu-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "6f6288f122cd56f8ab94e0dea3e0b195a405aacb2a6810240c3fa257caf1e12d"
+      },
+      {
+        "request_at": "2026-10-28T21:23:25.040756+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 512,
+          "tcmId": 512,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/shanzhuyu-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "5de307c142e143c9ae4daabaff5a56578839f646f73f97c31e10caa57088bdc5"
+      },
+      {
+        "request_at": "2026-10-28T21:23:28.240983+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 705,
+          "tcmId": 705,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/zexie-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "f2dce827883b20d9a15b60000a67f72557d563acb64f691f42f6b941650b3017"
+      },
+      {
+        "request_at": "2026-10-28T21:23:31.441291+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 705,
+          "tcmId": 705,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/zexie-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "c83c08303433f9b6e9e872feef2db53cb69a48278caf9e0be15a7af1867ef9e6"
+      },
+      {
+        "request_at": "2026-10-28T21:23:34.641646+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 705,
+          "tcmId": 705,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/zexie-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "a64d853c84dc00ffdc83d69be078f1d39effef0d15059c58650a14f1c617aa20"
+      },
+      {
+        "request_at": "2026-10-28T21:23:37.841958+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 705,
+          "tcmId": 705,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/zexie-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "84d63d97b7e74e2dace7d0c47bdeb13524d0dafe3329db5d7494e6525d0cac63"
+      },
+      {
+        "request_at": "2026-10-28T21:23:41.042171+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 705,
+          "tcmId": 705,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/zexie-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "e4a1c998c9f6041b786f4c17295af377db993641930f3761f204c96a00d29ef7"
+      },
+      {
+        "request_at": "2026-10-28T21:23:44.242432+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 418,
+          "tcmId": 418,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/mudanpi-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "7807cf629657d2c157cce183a20c431a43e747eb77b5764fb7acf6ebce71a4e9"
+      },
+      {
+        "request_at": "2026-10-28T21:23:47.442916+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 418,
+          "tcmId": 418,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/mudanpi-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "e42772ab5a8a248a987cc6fec07950fab655ef4e7dfd3d7000bbaba71c059109"
+      },
+      {
+        "request_at": "2026-10-28T21:23:50.643291+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 418,
+          "tcmId": 418,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/mudanpi-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "fbacd98cae08585337c46a7e8f07d21ba65d8d6e35ffd7790da5885699ac0c7a"
+      },
+      {
+        "request_at": "2026-10-28T21:23:53.843691+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 418,
+          "tcmId": 418,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/mudanpi-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "f125be79c76937cc9201124dc43931c09353bb35b5b5e8cbe04390a5afb505c7"
+      },
+      {
+        "request_at": "2026-10-28T21:23:57.044082+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 418,
+          "tcmId": 418,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/mudanpi-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "6538720bf54acb94457cb9166fbd0a1cac8ec0849d497eb5e264d8a7dcd39a9b"
+      },
+      {
+        "request_at": "2026-10-28T21:24:00.244213+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 645,
+          "tcmId": 645,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/xuanshen-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "c339545093c046eaf9db9e813c7de999413558221c35b49775d6d2da1e87f094"
+      },
+      {
+        "request_at": "2026-10-28T21:24:03.444679+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 645,
+          "tcmId": 645,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/xuanshen-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "74e89bd69000456cf3f26ba467634cff65abcf57bc58153fd245935b00ef2a87"
+      },
+      {
+        "request_at": "2026-10-28T21:24:06.644745+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 645,
+          "tcmId": 645,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/xuanshen-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "215bd0ded715220aabc8714e5e83fd52251211639e51b322e17654fce2d61ff1"
+      },
+      {
+        "request_at": "2026-10-28T21:24:09.845257+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 645,
+          "tcmId": 645,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/xuanshen-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "1107923fa7f394c97fe62a22d6c118011423dc22512cec2c347d16be4af17c99"
+      },
+      {
+        "request_at": "2026-10-28T21:24:13.045739+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 645,
+          "tcmId": 645,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/xuanshen-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "ce2fff737963eb8f46696bba2736aecea1f7daa9f9843e6583aae0fc129b3a8b"
+      },
+      {
+        "request_at": "2026-10-28T21:24:16.245899+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 565,
+          "tcmId": 565,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/tianma-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "314072756a8ef72dd1f16ec3eadcf19b33bc4824520d80a4ec82347e00084d30"
+      },
+      {
+        "request_at": "2026-10-28T21:24:19.446004+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 565,
+          "tcmId": 565,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/tianma-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "4eef10fbe55e627b52611fc3f2cbaf00099eab43db47d14f57e1195dc93c93ff"
+      },
+      {
+        "request_at": "2026-10-28T21:24:22.646391+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 565,
+          "tcmId": 565,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/tianma-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "1800815cf767ffdd2026f2725e0b8df2852360511589e5e81edee384a72bc529"
+      },
+      {
+        "request_at": "2026-10-28T21:24:25.846735+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 565,
+          "tcmId": 565,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/tianma-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "2a49e2427b13682d5e106f1f2df2b2613aca04752ed41068e7b34d1771651ef2"
+      },
+      {
+        "request_at": "2026-10-28T21:24:29.047246+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 565,
+          "tcmId": 565,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/tianma-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "db7e4d3cac1d015fedd7f80589dccee00f6c8e6fcfb6a9e64401ee46189af2b6"
+      },
+      {
+        "request_at": "2026-10-28T21:24:32.247504+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 496,
+          "tcmId": 496,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/sharen-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "be8c371a4695936577985ff8b41f1109a89bb853a829b3daee3656202388d2fa"
+      },
+      {
+        "request_at": "2026-10-28T21:24:41.445977+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 496,
+          "tcmId": 496,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/sharen-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "4cac94ad239ac28423c045ed1f2ada4d30bb9a9122d14d83b0dc1622920c6979"
+      },
+      {
+        "request_at": "2026-10-28T21:24:47.494999+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 496,
+          "tcmId": 496,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/sharen-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "1deb8f19a9a75305b995f7558b6c1790888a20d10bb070255e24a38ca02f6f05"
+      },
+      {
+        "request_at": "2026-10-28T21:24:50.695183+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 496,
+          "tcmId": 496,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/sharen-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "edd9e723c2e7c96b74fc0c474ca164c671d4952210dd75381612fe6ce93aea33"
+      },
+      {
+        "request_at": "2026-10-28T21:24:53.895373+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 496,
+          "tcmId": 496,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/sharen-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "6c2f59309d1bac0f275f7360c5c763cc441e623599a3a04114ca35f155b7911b"
+      },
+      {
+        "request_at": "2026-10-28T21:24:57.095634+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 554,
+          "tcmId": 554,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/suanzaoren-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "48074fd8d3825228af7f911e19f82200fa5c05b206cbdb8797e7f50fb770dacb"
+      },
+      {
+        "request_at": "2026-10-28T21:25:00.296177+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 554,
+          "tcmId": 554,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/suanzaoren-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "8424ee223691f7e2d00605ab20a21ded701195fc4005b49fe3d8524049c20931"
+      },
+      {
+        "request_at": "2026-10-28T21:25:03.496500+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 554,
+          "tcmId": 554,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/suanzaoren-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "bdf6567ed75317207ff74dbdd639debd0b4efa1aa0320f46cc3fa65c871a5178"
+      },
+      {
+        "request_at": "2026-10-28T21:25:06.696851+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 554,
+          "tcmId": 554,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/suanzaoren-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "ef12a04e3812c985f836acc9701444e792c356829dceee259f71bec96493f4a3"
+      },
+      {
+        "request_at": "2026-10-28T21:25:09.897144+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 554,
+          "tcmId": 554,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/suanzaoren-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "9e58507bdfc80ad1407c659ed58ab85e4e11672da89a98de20b657c2ffc8a1c3"
+      },
+      {
+        "request_at": "2026-10-28T21:25:13.097497+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 192,
+          "tcmId": 192,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/gouqizi-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "e18a3681b298ddb1c2a8c5f9c7fb2c4bd1c8816d61dff17b7ab63ad23c164549"
+      },
+      {
+        "request_at": "2026-10-28T21:25:16.297951+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 192,
+          "tcmId": 192,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/gouqizi-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "3d2c5da4626df48f38c17db36f681447f940a871523c200c45ee55a8453cc69b"
+      },
+      {
+        "request_at": "2026-10-28T21:25:19.498217+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 192,
+          "tcmId": 192,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/gouqizi-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "4d91e277f64af8698d2c158195f8b307ec289d7a352f6a5b20d380cd8b315abd"
+      },
+      {
+        "request_at": "2026-10-28T21:25:22.698643+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 192,
+          "tcmId": 192,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/gouqizi-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "7312f37336f39aebb83e144d310af5dcc9615fad4093a64c2739ca7f93d4adf2"
+      },
+      {
+        "request_at": "2026-10-28T21:25:25.898728+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 192,
+          "tcmId": 192,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/gouqizi-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "15b9bb4dfb282973b028fa5f5910f4d486f205131daf7de88f2249c5032515df"
+      },
+      {
+        "request_at": "2026-10-28T21:25:29.098874+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 249,
+          "tcmId": 249,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/honghua-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "40d6029e4bb2add43e9f7253f6bd49cf453a39db4043178eb137de014d013f69"
+      },
+      {
+        "request_at": "2026-10-28T21:25:32.299422+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 249,
+          "tcmId": 249,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/honghua-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "4cff6dae23e46826d800b64a05f74108e58c0798626e7479a28fdde2fc6c87f7"
+      },
+      {
+        "request_at": "2026-10-28T21:25:35.499957+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 249,
+          "tcmId": 249,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/honghua-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "0df282c031cada51d61fa5219573fb618111e62101f24af8677216eeaeb3450c"
+      },
+      {
+        "request_at": "2026-10-28T21:25:38.700223+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 249,
+          "tcmId": 249,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/honghua-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "ca781de0f42f39dd709ce4fd44505aebac2c7139776a63e6491a08ef8c3974ec"
+      },
+      {
+        "request_at": "2026-10-28T21:25:41.900722+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 249,
+          "tcmId": 249,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/honghua-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "227f8f8fecec2d9acd795472b0a1a661492058a7068db0af2d9b8fe29f6c2b63"
+      },
+      {
+        "request_at": "2026-10-28T21:25:45.100996+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 151,
+          "tcmId": 151,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/thirty-herb/duzhong-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "5085380d48f7a543a4fdcc305cfd1148f4a33ad1f6cba8478af00d2add1a4cd7"
+      },
+      {
+        "request_at": "2026-10-28T21:25:48.301469+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 151,
+          "tcmId": 151,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/duzhong-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "fbcbf67a082cf90a1e3c3dcbd590f7b8e7130f92a173eda79c3015f9034de293"
+      },
+      {
+        "request_at": "2026-10-28T21:25:51.501651+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 151,
+          "tcmId": 151,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/duzhong-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "4fc6079b48e4cecc012bcee985eaab7b7c0e71ff3f3fa9af3ae70b281e8bc250"
+      },
+      {
+        "request_at": "2026-10-28T21:25:54.702186+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 151,
+          "tcmId": 151,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/duzhong-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "ef2cada8fb33434b9ce7e24d2ba9c8b73309f3303e014f08ec85eba0305ccbfe"
+      },
+      {
+        "request_at": "2026-10-28T21:25:57.902294+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 151,
+          "tcmId": 151,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/thirty-herb/duzhong-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "7d6fc44ad1e44389488ba5afecfff5e034877bd182c540c40becf86df7cb48d3"
+      }
+    ]
+  },
+  "markets": [
+    "安国药市",
+    "亳州药市",
+    "荷花池药市",
+    "玉林药市"
+  ],
+  "herbs": {
+    "白芷": {
+      "config": "config/herbs/baizhi.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:15.554223+00:00 官网公开元数据确认 tcmId=40、productId=7、areaId=130699、mId=11306990000400400、mbsId=4004、统个 四川；2026-10-28T21:26:14.845685+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 白芷/安国药市/统个 四川/MBID 40/MID 11306990000400400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-baizhi-anguo-sichuan-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-baizhi-anguo-sichuan-tongge",
+              "run_id": "20261028T212614840853Z",
+              "quality_report": "data/probes/thirty-herb/baizhi/reports/20261028T212614840853Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/baizhi/raw/2026-10-28/20261028T212614840853Z/zyctd-baizhi-anguo-sichuan-tongge.json",
+              "quality_sha256": "e6e44017f97ae9a6bcf268f2bab82bb066adcf3f0c058abc929b872e8910b4b2",
+              "raw_sha256": "d0756b8f5c28c1378ef3611c2f7e636b7ed00f4b29c6cee018b77e7e04e0f491",
+              "identity": {
+                "MName": "白芷",
+                "MArea": "安国药市",
+                "MSpec": "统个 四川",
+                "MBID": 40,
+                "MID": 11306990000400400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:18.754600+00:00 官网公开元数据确认 tcmId=40、productId=7、areaId=341699、mId=13416990000400400、mbsId=4004、统个 四川；2026-10-28T21:26:19.181476+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 白芷/亳州药市/统个 四川/MBID 40/MID 13416990000400400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-baizhi-bozhou-sichuan-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-baizhi-bozhou-sichuan-tongge",
+              "run_id": "20261028T212619178071Z",
+              "quality_report": "data/probes/thirty-herb/baizhi/reports/20261028T212619178071Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/baizhi/raw/2026-10-28/20261028T212619178071Z/zyctd-baizhi-bozhou-sichuan-tongge.json",
+              "quality_sha256": "79e13ec085b70789aa505902e89e2077b9a99e50a0a8f5f329b740def1b3df3c",
+              "raw_sha256": "a22bf5f4b8b80016bcd8b0da99fce30b10b8a02f0e9402bdd046ca641ace7304",
+              "identity": {
+                "MName": "白芷",
+                "MArea": "亳州药市",
+                "MSpec": "统个 四川",
+                "MBID": 40,
+                "MID": 13416990000400400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:21.954908+00:00 官网公开元数据确认 tcmId=40、productId=7、areaId=510199、mId=15101990000400400、mbsId=4004、统个 四川；2026-10-28T21:26:23.381311+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 白芷/荷花池药市/统个 四川/MBID 40/MID 15101990000400400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-baizhi-hehuachi-sichuan-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-baizhi-hehuachi-sichuan-tongge",
+              "run_id": "20261028T212623377786Z",
+              "quality_report": "data/probes/thirty-herb/baizhi/reports/20261028T212623377786Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/baizhi/raw/2026-10-28/20261028T212623377786Z/zyctd-baizhi-hehuachi-sichuan-tongge.json",
+              "quality_sha256": "adf68f13b2ff90f18b6ac49aaf22227486d7763671b691568d1f26208eb453bf",
+              "raw_sha256": "fdc18c24893cf96a7d79d56a240a0dc4e3b66e5a8843434059210cbfb2bee173",
+              "identity": {
+                "MName": "白芷",
+                "MArea": "荷花池药市",
+                "MSpec": "统个 四川",
+                "MBID": 40,
+                "MID": 15101990000400400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:25.155241+00:00 官网公开元数据确认 tcmId=40、productId=7、areaId=450999、mId=14509990000400400、mbsId=4004、统个 四川；2026-10-28T21:26:27.587236+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 白芷/玉林药市/统个 四川/MBID 40/MID 14509990000400400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-baizhi-yulin-sichuan-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-baizhi-yulin-sichuan-tongge",
+              "run_id": "20261028T212627583292Z",
+              "quality_report": "data/probes/thirty-herb/baizhi/reports/20261028T212627583292Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/baizhi/raw/2026-10-28/20261028T212627583292Z/zyctd-baizhi-yulin-sichuan-tongge.json",
+              "quality_sha256": "eff7c1d680ffc3eedab4e1456e127bd70c75c6e9fb2c764a68ddc673293d08b5",
+              "raw_sha256": "7bd43207c1d1cfe245e240c8e5901f27f7ceed3fa31c2822669f1d1b5379bef5",
+              "identity": {
+                "MName": "白芷",
+                "MArea": "玉林药市",
+                "MSpec": "统个 四川",
+                "MBID": 40,
+                "MID": 14509990000400400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "牛膝": {
+      "config": "config/herbs/niuxi.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:31.555900+00:00 官网公开元数据确认 tcmId=270、productId=7、areaId=130699、mId=11306990002701600、mbsId=27016、0.4-0.6 河南；2026-10-28T21:26:31.979946+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 牛膝/安国药市/0.4-0.6 河南/MBID 270/MID 11306990002701600；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-niuxi-anguo-henan-silingliuling"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-niuxi-anguo-henan-silingliuling",
+              "run_id": "20261028T212631976344Z",
+              "quality_report": "data/probes/thirty-herb/niuxi/reports/20261028T212631976344Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/niuxi/raw/2026-10-28/20261028T212631976344Z/zyctd-niuxi-anguo-henan-silingliuling.json",
+              "quality_sha256": "4f0e29009002fe9af43005c1612693734d616804b25b3397e72142c2ae989b58",
+              "raw_sha256": "36cc742e801b360448668ccb84c2e31b6689d5d712dfa1fe6c0714a689f1c342",
+              "identity": {
+                "MName": "牛膝",
+                "MArea": "安国药市",
+                "MSpec": "0.4-0.6 河南",
+                "MBID": 270,
+                "MID": 11306990002701600
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:34.756303+00:00 官网公开元数据确认 tcmId=270、productId=7、areaId=341699、mId=13416990002701600、mbsId=27016、0.4-0.6 河南；2026-10-28T21:26:46.708139+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 牛膝/亳州药市/0.4-0.6 河南/MBID 270/MID 13416990002701600；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-niuxi-bozhou-henan-silingliuling"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-niuxi-bozhou-henan-silingliuling",
+              "run_id": "20261028T212646705104Z",
+              "quality_report": "data/probes/thirty-herb/niuxi/reports/20261028T212646705104Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/niuxi/raw/2026-10-28/20261028T212646705104Z/zyctd-niuxi-bozhou-henan-silingliuling.json",
+              "quality_sha256": "6da7f99bcf262821f7194c5921b17236e80058e64a4250cb2fed3b40eb6b65fc",
+              "raw_sha256": "046043550198acf2becb58e78aaa97eb88adefd148eb4b44f39ee724222fe167",
+              "identity": {
+                "MName": "牛膝",
+                "MArea": "亳州药市",
+                "MSpec": "0.4-0.6 河南",
+                "MBID": 270,
+                "MID": 13416990002701600
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:37.956634+00:00 官网公开元数据确认 tcmId=270、productId=7、areaId=510199、mId=15101990002700700、mbsId=27007、大粒 河北；2026-10-28T21:27:09.598740+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 牛膝/荷花池药市/大粒 河北/MBID 270/MID 15101990002700700；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-niuxi-hehuachi-hebei-dali"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-niuxi-hehuachi-hebei-dali",
+              "run_id": "20261028T212709595825Z",
+              "quality_report": "data/probes/thirty-herb/niuxi/reports/20261028T212709595825Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/niuxi/raw/2026-10-28/20261028T212709595825Z/zyctd-niuxi-hehuachi-hebei-dali.json",
+              "quality_sha256": "5894bc9b6875c5a08e0c769fe8da17c1ffe4902a625856fc2e800485e521daab",
+              "raw_sha256": "68fd329c8e8063a9e14fb0f8cade26a5a6ecaeb5b257dff45e3dcc9bae4df366",
+              "identity": {
+                "MName": "牛膝",
+                "MArea": "荷花池药市",
+                "MSpec": "大粒 河北",
+                "MBID": 270,
+                "MID": 15101990002700700
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:41.157036+00:00 官网公开元数据确认 tcmId=270、productId=7、areaId=450999、mId=14509990002700400、mbsId=27004、中等粒 河南；2026-10-28T21:27:13.872437+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 牛膝/玉林药市/中等粒 河南/MBID 270/MID 14509990002700400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-niuxi-yulin-henan-zhongdengli"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-niuxi-yulin-henan-zhongdengli",
+              "run_id": "20261028T212713868878Z",
+              "quality_report": "data/probes/thirty-herb/niuxi/reports/20261028T212713868878Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/niuxi/raw/2026-10-28/20261028T212713868878Z/zyctd-niuxi-yulin-henan-zhongdengli.json",
+              "quality_sha256": "e2a2ebde8a0f2671de47b0a99ce7afb7bd5c07662188b6373e3e88e91bde7689",
+              "raw_sha256": "e444c7f3cb5897d651247e7c8d9351714d1c634d8b4cb4e5da292f37a8474535",
+              "identity": {
+                "MName": "牛膝",
+                "MArea": "玉林药市",
+                "MSpec": "中等粒 河南",
+                "MBID": 270,
+                "MID": 14509990002700400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "山药": {
+      "config": "config/herbs/shanyao.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:47.557993+00:00 官网公开元数据确认 tcmId=208、productId=7、areaId=130699、mId=11306990002081500、mbsId=20815、统片 河北；2026-10-28T21:27:18.088687+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 山药/安国药市/统片 河北/MBID 208/MID 11306990002081500；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-shanyao-anguo-hebei-tongpian"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-shanyao-anguo-hebei-tongpian",
+              "run_id": "20261028T212718085469Z",
+              "quality_report": "data/probes/thirty-herb/shanyao/reports/20261028T212718085469Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/shanyao/raw/2026-10-28/20261028T212718085469Z/zyctd-shanyao-anguo-hebei-tongpian.json",
+              "quality_sha256": "fc183ac04818ac735a18050e141bf1f9a51c35b83c5abb52bb447d1872cb9ae9",
+              "raw_sha256": "ebbe9ca8c7229caeca1c81ae2c53cf7733b662dc4d5c922efac8dc93bd46c579",
+              "identity": {
+                "MName": "山药",
+                "MArea": "安国药市",
+                "MSpec": "统片 河北",
+                "MBID": 208,
+                "MID": 11306990002081500
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:22:50.758550+00:00 官网公开元数据确认 tcmId=208、productId=7、areaId=341699、mId=13416990002080100、mbsId=20801、统片 广西；2026-10-28T21:27:22.211433+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 山药/亳州药市/统片 广西/MBID 208/MID 13416990002080100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-shanyao-bozhou-guangxi-tongpian"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-shanyao-bozhou-guangxi-tongpian",
+              "run_id": "20261028T212722207719Z",
+              "quality_report": "data/probes/thirty-herb/shanyao/reports/20261028T212722207719Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/shanyao/raw/2026-10-28/20261028T212722207719Z/zyctd-shanyao-bozhou-guangxi-tongpian.json",
+              "quality_sha256": "f3ef911e4dad32026c7f78c12a4a1c080f8d05ee88baa5456380266631ed4734",
+              "raw_sha256": "20ccef0ddd05100d3edbfe7739142301831619d0423ab11c2874a7d96b1dc7b1",
+              "identity": {
+                "MName": "山药",
+                "MArea": "亳州药市",
+                "MSpec": "统片 广西",
+                "MBID": 208,
+                "MID": 13416990002080100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:05.838719+00:00 官网公开元数据确认 tcmId=208、productId=7、areaId=510199、mId=15101990002080300、mbsId=20803、无硫马蹄片 河南；2026-10-28T21:27:26.401506+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 山药/荷花池药市/无硫马蹄片 河南/MBID 208/MID 15101990002080300；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-shanyao-hehuachi-henan-wuliumatipian"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-shanyao-hehuachi-henan-wuliumatipian",
+              "run_id": "20261028T212726397750Z",
+              "quality_report": "data/probes/thirty-herb/shanyao/reports/20261028T212726397750Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/shanyao/raw/2026-10-28/20261028T212726397750Z/zyctd-shanyao-hehuachi-henan-wuliumatipian.json",
+              "quality_sha256": "79805c48ee3e44af090e72bfb2af31bb90f44140ad98eaae2d1b712b06d795ff",
+              "raw_sha256": "54807a52c8eadb4fa9603b3f666ebfd9323b40228b4126e645f4584a5b2fe05d",
+              "identity": {
+                "MName": "山药",
+                "MArea": "荷花池药市",
+                "MSpec": "无硫马蹄片 河南",
+                "MBID": 208,
+                "MID": 15101990002080300
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:09.038930+00:00 官网公开元数据确认 tcmId=208、productId=7、areaId=450999、mId=14509990002080100、mbsId=20801、箱装片 广西；2026-10-28T21:27:30.560151+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 山药/玉林药市/箱装片 广西/MBID 208/MID 14509990002080100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-shanyao-yulin-guangxi-xiangzhuangpian"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-shanyao-yulin-guangxi-xiangzhuangpian",
+              "run_id": "20261028T212730556077Z",
+              "quality_report": "data/probes/thirty-herb/shanyao/reports/20261028T212730556077Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/shanyao/raw/2026-10-28/20261028T212730556077Z/zyctd-shanyao-yulin-guangxi-xiangzhuangpian.json",
+              "quality_sha256": "f0e7064a0a5b0c6da3c648a9431c4a9d3d97404d22771d41b812fed68c95d688",
+              "raw_sha256": "5072e7b26a20e97dd449b248008a0048696b1eef10454ec64ed86bbb81de6c43",
+              "identity": {
+                "MName": "山药",
+                "MArea": "玉林药市",
+                "MSpec": "箱装片 广西",
+                "MBID": 208,
+                "MID": 14509990002080100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "山茱萸": {
+      "config": "config/herbs/shanzhuyu.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:15.439664+00:00 官网公开元数据确认 tcmId=512、productId=7、areaId=130699、mId=11306990005121100、mbsId=51211、新统货 陕西；2026-10-28T21:27:34.730531+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 山茱萸/安国药市/新统货 陕西/MBID 512/MID 11306990005121100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-shanzhuyu-anguo-shanxi-xintonghuo"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-shanzhuyu-anguo-shanxi-xintonghuo",
+              "run_id": "20261028T212734726981Z",
+              "quality_report": "data/probes/thirty-herb/shanzhuyu/reports/20261028T212734726981Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/shanzhuyu/raw/2026-10-28/20261028T212734726981Z/zyctd-shanzhuyu-anguo-shanxi-xintonghuo.json",
+              "quality_sha256": "504c00ab4fa803377db37aa0e391ba6fab168d24f449d1a1c5776a5a83560ee1",
+              "raw_sha256": "29184f91cbca8d183331b9d56ce97225accbd4c1b7935bd0fa9b188ab139bfaa",
+              "identity": {
+                "MName": "山茱萸",
+                "MArea": "安国药市",
+                "MSpec": "新统货 陕西",
+                "MBID": 512,
+                "MID": 11306990005121100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:18.640183+00:00 官网公开元数据确认 tcmId=512、productId=7、areaId=341699、mId=13416990005121100、mbsId=51211、饮片货 陕西；2026-10-28T21:27:39.225202+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 山茱萸/亳州药市/饮片货 陕西/MBID 512/MID 13416990005121100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-shanzhuyu-bozhou-shanxi-yinpianhuo"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-shanzhuyu-bozhou-shanxi-yinpianhuo",
+              "run_id": "20261028T212739220770Z",
+              "quality_report": "data/probes/thirty-herb/shanzhuyu/reports/20261028T212739220770Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/shanzhuyu/raw/2026-10-28/20261028T212739220770Z/zyctd-shanzhuyu-bozhou-shanxi-yinpianhuo.json",
+              "quality_sha256": "0013e0e2a62be5530e5e33d5680d9768bf0b40c1463f5895ec202c519c944f6e",
+              "raw_sha256": "0af5db90fd1a718cae74032db499a3f21c50482a5907edbdb769f5415dd0b5a5",
+              "identity": {
+                "MName": "山茱萸",
+                "MArea": "亳州药市",
+                "MSpec": "饮片货 陕西",
+                "MBID": 512,
+                "MID": 13416990005121100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:21.840474+00:00 官网公开元数据确认 tcmId=512、productId=7、areaId=510199、mId=15101990005121000、mbsId=51210、统货 陕西；2026-10-28T21:27:44.243885+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 山茱萸/荷花池药市/统货 陕西/MBID 512/MID 15101990005121000；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-shanzhuyu-hehuachi-shanxi-tonghuo"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-shanzhuyu-hehuachi-shanxi-tonghuo",
+              "run_id": "20261028T212744239057Z",
+              "quality_report": "data/probes/thirty-herb/shanzhuyu/reports/20261028T212744239057Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/shanzhuyu/raw/2026-10-28/20261028T212744239057Z/zyctd-shanzhuyu-hehuachi-shanxi-tonghuo.json",
+              "quality_sha256": "43a911be690ad50ee32511ea0c356a6316ecbe8338a81d9a9cfac41ee9e53017",
+              "raw_sha256": "a47566e5211e36226becffb385817527723fc04a0d1cbc8f7ae3d2b44b454278",
+              "identity": {
+                "MName": "山茱萸",
+                "MArea": "荷花池药市",
+                "MSpec": "统货 陕西",
+                "MBID": 512,
+                "MID": 15101990005121000
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:25.040756+00:00 官网公开元数据确认 tcmId=512、productId=7、areaId=450999、mId=14509990005120200、mbsId=51202、饮片货 陕西；2026-10-28T21:27:48.693628+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 山茱萸/玉林药市/饮片货 陕西/MBID 512/MID 14509990005120200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-shanzhuyu-yulin-shanxi-yinpianhuo"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-shanzhuyu-yulin-shanxi-yinpianhuo",
+              "run_id": "20261028T212748690532Z",
+              "quality_report": "data/probes/thirty-herb/shanzhuyu/reports/20261028T212748690532Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/shanzhuyu/raw/2026-10-28/20261028T212748690532Z/zyctd-shanzhuyu-yulin-shanxi-yinpianhuo.json",
+              "quality_sha256": "712eec230e87bfb65461df62b997fa3ce3f05037fbc7e95005f5a948820baae6",
+              "raw_sha256": "b28c0525b7f10d6e90a35f5b9164620f6f8c4bd8c49df3c4ce966d8290ffa957",
+              "identity": {
+                "MName": "山茱萸",
+                "MArea": "玉林药市",
+                "MSpec": "饮片货 陕西",
+                "MBID": 512,
+                "MID": 14509990005120200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "泽泻": {
+      "config": "config/herbs/zexie.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:31.441291+00:00 官网公开元数据确认 tcmId=705、productId=7、areaId=130699、mId=11306990007050100、mbsId=70501、统个 四川；2026-10-28T21:28:03.287181+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 泽泻/安国药市/统个 四川/MBID 705/MID 11306990007050100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-zexie-anguo-sichuan-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-zexie-anguo-sichuan-tongge",
+              "run_id": "20261028T212803283497Z",
+              "quality_report": "data/probes/thirty-herb/zexie/reports/20261028T212803283497Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/zexie/raw/2026-10-28/20261028T212803283497Z/zyctd-zexie-anguo-sichuan-tongge.json",
+              "quality_sha256": "14ab3415088e0cf8bf5bb696fefb348cac2ac721fab1041b4184ce363314d6d3",
+              "raw_sha256": "770769694c3fc07b009a166a02b82685c1167ecc7707885e47a108a8574de952",
+              "identity": {
+                "MName": "泽泻",
+                "MArea": "安国药市",
+                "MSpec": "统个 四川",
+                "MBID": 705,
+                "MID": 11306990007050100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:34.641646+00:00 官网公开元数据确认 tcmId=705、productId=7、areaId=341699、mId=13416990007050100、mbsId=70501、统个 四川；2026-10-28T21:28:22.213792+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 泽泻/亳州药市/统个 四川/MBID 705/MID 13416990007050100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-zexie-bozhou-sichuan-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-zexie-bozhou-sichuan-tongge",
+              "run_id": "20261028T212822210188Z",
+              "quality_report": "data/probes/thirty-herb/zexie/reports/20261028T212822210188Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/zexie/raw/2026-10-28/20261028T212822210188Z/zyctd-zexie-bozhou-sichuan-tongge.json",
+              "quality_sha256": "b6e051812d745e1e13de78d033adcaf6546bebb51d2bbcf7c4c481ef6d2fc1b8",
+              "raw_sha256": "2775b056ce1de8e43767925036c6922198c232e670092ff82beea0b9811a22b0",
+              "identity": {
+                "MName": "泽泻",
+                "MArea": "亳州药市",
+                "MSpec": "统个 四川",
+                "MBID": 705,
+                "MID": 13416990007050100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:37.841958+00:00 官网公开元数据确认 tcmId=705、productId=7、areaId=510199、mId=15101990007050100、mbsId=70501、统个 四川；2026-10-28T21:28:26.406785+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 泽泻/荷花池药市/统个 四川/MBID 705/MID 15101990007050100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-zexie-hehuachi-sichuan-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-zexie-hehuachi-sichuan-tongge",
+              "run_id": "20261028T212826402753Z",
+              "quality_report": "data/probes/thirty-herb/zexie/reports/20261028T212826402753Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/zexie/raw/2026-10-28/20261028T212826402753Z/zyctd-zexie-hehuachi-sichuan-tongge.json",
+              "quality_sha256": "02921e3451e9483bb31df4c586716f8cfa0853ea1e90040e828d44268d315a2a",
+              "raw_sha256": "f46fbac29b853419bfbd5e7aa006a81736051d63bb2e853d507612874bb19564",
+              "identity": {
+                "MName": "泽泻",
+                "MArea": "荷花池药市",
+                "MSpec": "统个 四川",
+                "MBID": 705,
+                "MID": 15101990007050100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:41.042171+00:00 官网公开元数据确认 tcmId=705、productId=7、areaId=450999、mId=14509990007050100、mbsId=70501、统个 四川；2026-10-28T21:28:30.683765+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 泽泻/玉林药市/统个 四川/MBID 705/MID 14509990007050100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-zexie-yulin-sichuan-tongge"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-zexie-yulin-sichuan-tongge",
+              "run_id": "20261028T212830679421Z",
+              "quality_report": "data/probes/thirty-herb/zexie/reports/20261028T212830679421Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/zexie/raw/2026-10-28/20261028T212830679421Z/zyctd-zexie-yulin-sichuan-tongge.json",
+              "quality_sha256": "d445cd4b7ee3a8802eb6d440e495e25f58d5a21b0c1b1fba5f768fda460606ea",
+              "raw_sha256": "6c894528279937c1582fcf05a8eaa6f0ae08bbc5eb6ecb67bc588761c4ff28cc",
+              "identity": {
+                "MName": "泽泻",
+                "MArea": "玉林药市",
+                "MSpec": "统个 四川",
+                "MBID": 705,
+                "MID": 14509990007050100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "牡丹皮": {
+      "config": "config/herbs/mudanpi.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:47.442916+00:00 官网公开元数据确认 tcmId=418、productId=7、areaId=130699、mId=11306990004180100、mbsId=41801、刮丹统 安徽；2026-10-28T21:28:35.060976+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 牡丹皮/安国药市/刮丹统 安徽/MBID 418/MID 11306990004180100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-mudanpi-anguo-anhui-guadantong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-mudanpi-anguo-anhui-guadantong",
+              "run_id": "20261028T212835056949Z",
+              "quality_report": "data/probes/thirty-herb/mudanpi/reports/20261028T212835056949Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/mudanpi/raw/2026-10-28/20261028T212835056949Z/zyctd-mudanpi-anguo-anhui-guadantong.json",
+              "quality_sha256": "635cbcc7ab5d5d17e15f1bd4b589c59a24fe6fe3d15ad835da136e314b9ea71a",
+              "raw_sha256": "e0f94e9b728089ab594192a4a3ce46b52010c1d4ca4e90fec4c75d2e0872b843",
+              "identity": {
+                "MName": "牡丹皮",
+                "MArea": "安国药市",
+                "MSpec": "刮丹统 安徽",
+                "MBID": 418,
+                "MID": 11306990004180100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:50.643291+00:00 官网公开元数据确认 tcmId=418、productId=7、areaId=341699、mId=13416990004180100、mbsId=41801、抽芯90% 安徽；2026-10-28T21:28:39.353682+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 牡丹皮/亳州药市/抽芯90% 安徽/MBID 418/MID 13416990004180100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-mudanpi-bozhou-anhui-chouxinjiushi"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-mudanpi-bozhou-anhui-chouxinjiushi",
+              "run_id": "20261028T212839348902Z",
+              "quality_report": "data/probes/thirty-herb/mudanpi/reports/20261028T212839348902Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/mudanpi/raw/2026-10-28/20261028T212839348902Z/zyctd-mudanpi-bozhou-anhui-chouxinjiushi.json",
+              "quality_sha256": "ee98d14418506575438880715f8fb9340e5b3d0890e8e01305f3b24921a579e9",
+              "raw_sha256": "2f133fa9ddfdabc1950df0aa2cf9116773441b45a2cd4f33306b0f7459db553a",
+              "identity": {
+                "MName": "牡丹皮",
+                "MArea": "亳州药市",
+                "MSpec": "抽芯90% 安徽",
+                "MBID": 418,
+                "MID": 13416990004180100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "unavailable",
+          "evidence": "2026-10-28T21:23:53.843691+00:00 官网公开 getSpecByAreaId 对 牡丹皮/荷花池药市 返回 code=0、SpecList=[]；无完整产地/规格/mId/mbsId 可验证，因此未配置系列，也未探测价格。",
+          "series_ids": [],
+          "probes": []
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:23:57.044082+00:00 官网公开元数据确认 tcmId=418、productId=7、areaId=450999、mId=14509990004180100、mbsId=41801、刮丹统 安徽；2026-10-28T21:28:43.659002+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 牡丹皮/玉林药市/刮丹统 安徽/MBID 418/MID 14509990004180100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-mudanpi-yulin-anhui-guadantong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-mudanpi-yulin-anhui-guadantong",
+              "run_id": "20261028T212843655692Z",
+              "quality_report": "data/probes/thirty-herb/mudanpi/reports/20261028T212843655692Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/mudanpi/raw/2026-10-28/20261028T212843655692Z/zyctd-mudanpi-yulin-anhui-guadantong.json",
+              "quality_sha256": "5ef7717f415b2fc487eb7bd0b5cfc90c364227fcbef1935d654344736dacff15",
+              "raw_sha256": "e4d41146d53891fc808077cb659782c1245722d778eba55302050c85b08ffeee",
+              "identity": {
+                "MName": "牡丹皮",
+                "MArea": "玉林药市",
+                "MSpec": "刮丹统 安徽",
+                "MBID": 418,
+                "MID": 14509990004180100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "玄参": {
+      "config": "config/herbs/xuanshen.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:03.444679+00:00 官网公开元数据确认 tcmId=645、productId=7、areaId=130699、mId=11306990006450100、mbsId=64501、统 湖北；2026-10-28T21:28:47.854425+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 玄参/安国药市/统 湖北/MBID 645/MID 11306990006450100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-xuanshen-anguo-hubei-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-xuanshen-anguo-hubei-tong",
+              "run_id": "20261028T212847851110Z",
+              "quality_report": "data/probes/thirty-herb/xuanshen/reports/20261028T212847851110Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/xuanshen/raw/2026-10-28/20261028T212847851110Z/zyctd-xuanshen-anguo-hubei-tong.json",
+              "quality_sha256": "3ce283f5313c87d5134b9fc11d8611345ed2711e48c40e92734d763851ece47d",
+              "raw_sha256": "0ef19708784b2c62b25326da9ea7a7e7ade50711600417e1dd8c457d5bdb7e2a",
+              "identity": {
+                "MName": "玄参",
+                "MArea": "安国药市",
+                "MSpec": "统 湖北",
+                "MBID": 645,
+                "MID": 11306990006450100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:06.644745+00:00 官网公开元数据确认 tcmId=645、productId=7、areaId=341699、mId=13416990006450100、mbsId=64501、统 湖北；2026-10-28T21:28:52.425145+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 玄参/亳州药市/统 湖北/MBID 645/MID 13416990006450100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-xuanshen-bozhou-hubei-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-xuanshen-bozhou-hubei-tong",
+              "run_id": "20261028T212852421982Z",
+              "quality_report": "data/probes/thirty-herb/xuanshen/reports/20261028T212852421982Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/xuanshen/raw/2026-10-28/20261028T212852421982Z/zyctd-xuanshen-bozhou-hubei-tong.json",
+              "quality_sha256": "6bab10d6a006d31b13858555e4d7e8fd66b9f977b056729e272a7f82ed08da59",
+              "raw_sha256": "b7676f2c016202f870e30b713e66c6a4261dc08ddb800b6d687aae6f7caa2336",
+              "identity": {
+                "MName": "玄参",
+                "MArea": "亳州药市",
+                "MSpec": "统 湖北",
+                "MBID": 645,
+                "MID": 13416990006450100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:09.845257+00:00 官网公开元数据确认 tcmId=645、productId=7、areaId=510199、mId=15101990006450900、mbsId=64509、统 湖北；2026-10-28T21:28:56.608259+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 玄参/荷花池药市/统 湖北/MBID 645/MID 15101990006450900；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-xuanshen-hehuachi-hubei-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-xuanshen-hehuachi-hubei-tong",
+              "run_id": "20261028T212856603563Z",
+              "quality_report": "data/probes/thirty-herb/xuanshen/reports/20261028T212856603563Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/xuanshen/raw/2026-10-28/20261028T212856603563Z/zyctd-xuanshen-hehuachi-hubei-tong.json",
+              "quality_sha256": "e52435a549057f8eb545c06ed0d9142f962b51a5e8b494b91369800a6c372175",
+              "raw_sha256": "1848bd95c33cca481ecb5548c54d4027ff4cbd28ab0abdc4cf8e6fae77e1823c",
+              "identity": {
+                "MName": "玄参",
+                "MArea": "荷花池药市",
+                "MSpec": "统 湖北",
+                "MBID": 645,
+                "MID": 15101990006450900
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:13.045739+00:00 官网公开元数据确认 tcmId=645、productId=7、areaId=450999、mId=14509990006450100、mbsId=64501、统 湖北；2026-10-28T21:29:00.898711+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 玄参/玉林药市/统 湖北/MBID 645/MID 14509990006450100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-xuanshen-yulin-hubei-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-xuanshen-yulin-hubei-tong",
+              "run_id": "20261028T212900894879Z",
+              "quality_report": "data/probes/thirty-herb/xuanshen/reports/20261028T212900894879Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/xuanshen/raw/2026-10-28/20261028T212900894879Z/zyctd-xuanshen-yulin-hubei-tong.json",
+              "quality_sha256": "8f4a2152701d65d7dfb081276ab28fa53851edf9fc034fda877c7e81df8567d5",
+              "raw_sha256": "23fb022cba7dbffc2fd4958826d031023f848e77002672fd549e7fbe6798354d",
+              "identity": {
+                "MName": "玄参",
+                "MArea": "玉林药市",
+                "MSpec": "统 湖北",
+                "MBID": 645,
+                "MID": 14509990006450100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "天麻": {
+      "config": "config/herbs/tianma.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:19.446004+00:00 官网公开元数据确认 tcmId=565、productId=7、areaId=130699、mId=11306990005650500、mbsId=56505、统片 较广；2026-10-28T21:29:05.119290+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 天麻/安国药市/统片 较广/MBID 565/MID 11306990005650500；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-tianma-anguo-jiaoguang-tongpian"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-tianma-anguo-jiaoguang-tongpian",
+              "run_id": "20261028T212905116152Z",
+              "quality_report": "data/probes/thirty-herb/tianma/reports/20261028T212905116152Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/tianma/raw/2026-10-28/20261028T212905116152Z/zyctd-tianma-anguo-jiaoguang-tongpian.json",
+              "quality_sha256": "69098eaa8085a266a8c74ec4a321cbf47910701c3a7f675472d857c90ed23018",
+              "raw_sha256": "d12b147c640a58ea5ebfbd3548de8fdb4cf0e9cce8fa7f83d789887642155c3b",
+              "identity": {
+                "MName": "天麻",
+                "MArea": "安国药市",
+                "MSpec": "统片 较广",
+                "MBID": 565,
+                "MID": 11306990005650500
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:22.646391+00:00 官网公开元数据确认 tcmId=565、productId=7、areaId=341699、mId=13416990005650400、mbsId=56504、三四级片 较广；2026-10-28T21:29:09.421324+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 天麻/亳州药市/三四级片 较广/MBID 565/MID 13416990005650400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-tianma-bozhou-jiaoguang-sansijipian"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-tianma-bozhou-jiaoguang-sansijipian",
+              "run_id": "20261028T212909417506Z",
+              "quality_report": "data/probes/thirty-herb/tianma/reports/20261028T212909417506Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/tianma/raw/2026-10-28/20261028T212909417506Z/zyctd-tianma-bozhou-jiaoguang-sansijipian.json",
+              "quality_sha256": "fda3d0c960db29f68da955fd16ffea21485f60cadf00178553964fbbaf1aaa70",
+              "raw_sha256": "0262ca8caf0ad701f59ddd2539682d5a43cc72c8951c01d439909ee92f2bad7a",
+              "identity": {
+                "MName": "天麻",
+                "MArea": "亳州药市",
+                "MSpec": "三四级片 较广",
+                "MBID": 565,
+                "MID": 13416990005650400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:25.846735+00:00 官网公开元数据确认 tcmId=565、productId=7、areaId=510199、mId=15101990005650400、mbsId=56504、家混等 较广；2026-10-28T21:29:13.646247+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 天麻/荷花池药市/家混等 较广/MBID 565/MID 15101990005650400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-tianma-hehuachi-jiaoguang-jiahundeng"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-tianma-hehuachi-jiaoguang-jiahundeng",
+              "run_id": "20261028T212913641842Z",
+              "quality_report": "data/probes/thirty-herb/tianma/reports/20261028T212913641842Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/tianma/raw/2026-10-28/20261028T212913641842Z/zyctd-tianma-hehuachi-jiaoguang-jiahundeng.json",
+              "quality_sha256": "83704493cd750133f094e2f07f97a066b928cb79f9527f53e800c7f8466f2e4f",
+              "raw_sha256": "cffbc364c782aba8fc056afe4fc315d2724dcdbcd03e32096990a3f062df7ce7",
+              "identity": {
+                "MName": "天麻",
+                "MArea": "荷花池药市",
+                "MSpec": "家混等 较广",
+                "MBID": 565,
+                "MID": 15101990005650400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:29.047246+00:00 官网公开元数据确认 tcmId=565、productId=7、areaId=450999、mId=14509990005650500、mbsId=56505、统片 较广；2026-10-28T21:29:17.854899+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 天麻/玉林药市/统片 较广/MBID 565/MID 14509990005650500；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-tianma-yulin-jiaoguang-tongpian"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-tianma-yulin-jiaoguang-tongpian",
+              "run_id": "20261028T212917851437Z",
+              "quality_report": "data/probes/thirty-herb/tianma/reports/20261028T212917851437Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/tianma/raw/2026-10-28/20261028T212917851437Z/zyctd-tianma-yulin-jiaoguang-tongpian.json",
+              "quality_sha256": "97b80941d6098226b4c1707e9793de0483db6b6aee12dfc6501b14e3df180ac3",
+              "raw_sha256": "5629f24b6f200f203bea308ff978e38d2df45cbd5a438fc68016ca0f5319bcff",
+              "identity": {
+                "MName": "天麻",
+                "MArea": "玉林药市",
+                "MSpec": "统片 较广",
+                "MBID": 565,
+                "MID": 14509990005650500
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "砂仁": {
+      "config": "config/herbs/sharen.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:41.445977+00:00 官网公开元数据确认 tcmId=496、productId=7、areaId=130699、mId=11306990004960200、mbsId=49602、壳砂统 进口；2026-10-28T21:29:22.057361+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 砂仁/安国药市/壳砂统 进口/MBID 496/MID 11306990004960200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-sharen-anguo-jinkou-keshatong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-sharen-anguo-jinkou-keshatong",
+              "run_id": "20261028T212922054476Z",
+              "quality_report": "data/probes/thirty-herb/sharen/reports/20261028T212922054476Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/sharen/raw/2026-10-28/20261028T212922054476Z/zyctd-sharen-anguo-jinkou-keshatong.json",
+              "quality_sha256": "c4cdc63e513b1c97131d9a628dfe507b9b525b1f9738f940f8d5c16903d492f5",
+              "raw_sha256": "555c7369cbc158c3e28a66b31939067178e7d149ff22bba89ba181bbf383a385",
+              "identity": {
+                "MName": "砂仁",
+                "MArea": "安国药市",
+                "MSpec": "壳砂统 进口",
+                "MBID": 496,
+                "MID": 11306990004960200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:47.494999+00:00 官网公开元数据确认 tcmId=496、productId=7、areaId=341699、mId=13416990004960200、mbsId=49602、壳砂统 进口；2026-10-28T21:29:26.388212+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 砂仁/亳州药市/壳砂统 进口/MBID 496/MID 13416990004960200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-sharen-bozhou-jinkou-keshatong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-sharen-bozhou-jinkou-keshatong",
+              "run_id": "20261028T212926384271Z",
+              "quality_report": "data/probes/thirty-herb/sharen/reports/20261028T212926384271Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/sharen/raw/2026-10-28/20261028T212926384271Z/zyctd-sharen-bozhou-jinkou-keshatong.json",
+              "quality_sha256": "cef30a2649d319b4c37083d83b3c454ad69edf83f10eea0a29a9eb965d8d8a49",
+              "raw_sha256": "1a77786705c859c0dc3b9fe0126e8f142a6197ea59266d13f871d29f532f2610",
+              "identity": {
+                "MName": "砂仁",
+                "MArea": "亳州药市",
+                "MSpec": "壳砂统 进口",
+                "MBID": 496,
+                "MID": 13416990004960200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:50.695183+00:00 官网公开元数据确认 tcmId=496、productId=7、areaId=510199、mId=15101990004960200、mbsId=49602、壳砂统 进口；2026-10-28T21:29:30.565857+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 砂仁/荷花池药市/壳砂统 进口/MBID 496/MID 15101990004960200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-sharen-hehuachi-jinkou-keshatong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-sharen-hehuachi-jinkou-keshatong",
+              "run_id": "20261028T212930561446Z",
+              "quality_report": "data/probes/thirty-herb/sharen/reports/20261028T212930561446Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/sharen/raw/2026-10-28/20261028T212930561446Z/zyctd-sharen-hehuachi-jinkou-keshatong.json",
+              "quality_sha256": "9029c0d1769496a6fc4bc80cd8c934ac61bb52bea3210328152d59f5f129469e",
+              "raw_sha256": "cb879a8d61de034d222c455ba60e0749b919b7bf9c59b3221fcbb94a1e11bebf",
+              "identity": {
+                "MName": "砂仁",
+                "MArea": "荷花池药市",
+                "MSpec": "壳砂统 进口",
+                "MBID": 496,
+                "MID": 15101990004960200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:24:53.895373+00:00 官网公开元数据确认 tcmId=496、productId=7、areaId=450999、mId=14509990004960200、mbsId=49602、壳砂统 进口；2026-10-28T21:29:34.895230+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 砂仁/玉林药市/壳砂统 进口/MBID 496/MID 14509990004960200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-sharen-yulin-jinkou-keshatong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-sharen-yulin-jinkou-keshatong",
+              "run_id": "20261028T212934892158Z",
+              "quality_report": "data/probes/thirty-herb/sharen/reports/20261028T212934892158Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/sharen/raw/2026-10-28/20261028T212934892158Z/zyctd-sharen-yulin-jinkou-keshatong.json",
+              "quality_sha256": "a4502e95b830ed9c87592e54296e8f4656317fcac8bdd215486f2a78c93a804d",
+              "raw_sha256": "5ea3d7317f75ec07dae892f29d43acff921ed3aee2a5b8ed6991983036ae0b5e",
+              "identity": {
+                "MName": "砂仁",
+                "MArea": "玉林药市",
+                "MSpec": "壳砂统 进口",
+                "MBID": 496,
+                "MID": 14509990004960200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "酸枣仁": {
+      "config": "config/herbs/suanzaoren.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:00.296177+00:00 官网公开元数据确认 tcmId=554、productId=7、areaId=130699、mId=11306990005540400、mbsId=55404、统 进口；2026-10-28T21:29:39.173491+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 酸枣仁/安国药市/统 进口/MBID 554/MID 11306990005540400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-suanzaoren-anguo-jinkou-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-suanzaoren-anguo-jinkou-tong",
+              "run_id": "20261028T212939168754Z",
+              "quality_report": "data/probes/thirty-herb/suanzaoren/reports/20261028T212939168754Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/suanzaoren/raw/2026-10-28/20261028T212939168754Z/zyctd-suanzaoren-anguo-jinkou-tong.json",
+              "quality_sha256": "3e9d95581e0b17a3f44434df06264a06e4939303e4306466f92df00efbba4ad9",
+              "raw_sha256": "714019653fb95bbef9f871714293a5a11b26be4c9f29b2b2610c2085fe8c2fe4",
+              "identity": {
+                "MName": "酸枣仁",
+                "MArea": "安国药市",
+                "MSpec": "统 进口",
+                "MBID": 554,
+                "MID": 11306990005540400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:03.496500+00:00 官网公开元数据确认 tcmId=554、productId=7、areaId=341699、mId=13416990005540400、mbsId=55404、统 进口；2026-10-28T21:29:43.534898+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 酸枣仁/亳州药市/统 进口/MBID 554/MID 13416990005540400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-suanzaoren-bozhou-jinkou-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-suanzaoren-bozhou-jinkou-tong",
+              "run_id": "20261028T212943531685Z",
+              "quality_report": "data/probes/thirty-herb/suanzaoren/reports/20261028T212943531685Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/suanzaoren/raw/2026-10-28/20261028T212943531685Z/zyctd-suanzaoren-bozhou-jinkou-tong.json",
+              "quality_sha256": "7cb6d6b43664dd8d47c6c70bb2b72add5f1d428b0c7dbb274c8105238395ce3d",
+              "raw_sha256": "d219acb19eee6f669b86899d7709188c097451438fa6d547d1d6f9152a5853bd",
+              "identity": {
+                "MName": "酸枣仁",
+                "MArea": "亳州药市",
+                "MSpec": "统 进口",
+                "MBID": 554,
+                "MID": 13416990005540400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:06.696851+00:00 官网公开元数据确认 tcmId=554、productId=7、areaId=510199、mId=15101990005540400、mbsId=55404、统 进口；2026-10-28T21:29:47.872390+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 酸枣仁/荷花池药市/统 进口/MBID 554/MID 15101990005540400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-suanzaoren-hehuachi-jinkou-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-suanzaoren-hehuachi-jinkou-tong",
+              "run_id": "20261028T212947868326Z",
+              "quality_report": "data/probes/thirty-herb/suanzaoren/reports/20261028T212947868326Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/suanzaoren/raw/2026-10-28/20261028T212947868326Z/zyctd-suanzaoren-hehuachi-jinkou-tong.json",
+              "quality_sha256": "fa7f9906d9b0a2134ecb1870080c56a4fe9f3f27c74f1618d756bf17433b63dd",
+              "raw_sha256": "be4a703e19ef2075ace0cc532c4a8165fa3872edde3b50d1c7a389a9e27b3a15",
+              "identity": {
+                "MName": "酸枣仁",
+                "MArea": "荷花池药市",
+                "MSpec": "统 进口",
+                "MBID": 554,
+                "MID": 15101990005540400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:09.897144+00:00 官网公开元数据确认 tcmId=554、productId=7、areaId=450999、mId=14509990005540400、mbsId=55404、统 进口；2026-10-28T21:29:52.237875+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 酸枣仁/玉林药市/统 进口/MBID 554/MID 14509990005540400；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-suanzaoren-yulin-jinkou-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-suanzaoren-yulin-jinkou-tong",
+              "run_id": "20261028T212952234423Z",
+              "quality_report": "data/probes/thirty-herb/suanzaoren/reports/20261028T212952234423Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/suanzaoren/raw/2026-10-28/20261028T212952234423Z/zyctd-suanzaoren-yulin-jinkou-tong.json",
+              "quality_sha256": "7d9095a004a8d02fa3714c0bdfa3e71b8477ec2c76fc1b1d1b1d1cff0ef45a51",
+              "raw_sha256": "6ac6568f0527840649982b6db9a606045efb03955eea025d8e2b22a2ae0170ed",
+              "identity": {
+                "MName": "酸枣仁",
+                "MArea": "玉林药市",
+                "MSpec": "统 进口",
+                "MBID": 554,
+                "MID": 14509990005540400
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "枸杞子": {
+      "config": "config/herbs/gouqizi.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:16.297951+00:00 官网公开元数据确认 tcmId=192、productId=7、areaId=130699、mId=11306990001920100、mbsId=19201、280粒 宁夏；2026-10-28T21:29:56.466666+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 枸杞子/安国药市/280粒 宁夏/MBID 192/MID 11306990001920100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-gouqizi-anguo-ningxia-erbalingli"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-gouqizi-anguo-ningxia-erbalingli",
+              "run_id": "20261028T212956462591Z",
+              "quality_report": "data/probes/thirty-herb/gouqizi/reports/20261028T212956462591Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/gouqizi/raw/2026-10-28/20261028T212956462591Z/zyctd-gouqizi-anguo-ningxia-erbalingli.json",
+              "quality_sha256": "5f2e16748a10ba25832e201bc7a927394e52db68d968d9c47cb3a6368a4afcf8",
+              "raw_sha256": "05dcc4dee545586a302c6fd2872cef083eabb0eff87f7ede6b74a3c822dffaed",
+              "identity": {
+                "MName": "枸杞子",
+                "MArea": "安国药市",
+                "MSpec": "280粒 宁夏",
+                "MBID": 192,
+                "MID": 11306990001920100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:19.498217+00:00 官网公开元数据确认 tcmId=192、productId=7、areaId=341699、mId=13416990001920100、mbsId=19201、280粒 宁夏；2026-10-28T21:30:00.727113+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 枸杞子/亳州药市/280粒 宁夏/MBID 192/MID 13416990001920100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-gouqizi-bozhou-ningxia-erbalingli"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-gouqizi-bozhou-ningxia-erbalingli",
+              "run_id": "20261028T213000723767Z",
+              "quality_report": "data/probes/thirty-herb/gouqizi/reports/20261028T213000723767Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/gouqizi/raw/2026-10-28/20261028T213000723767Z/zyctd-gouqizi-bozhou-ningxia-erbalingli.json",
+              "quality_sha256": "be5165c0ef541ee9376ff65b4669cf0b4e3ee9c2dd489485a11f1fdd80bd8bfc",
+              "raw_sha256": "27ef0b89eeeb7264d61dd627b8d603c57de61fa33b9d7d2a92f38eeb26f4bd6e",
+              "identity": {
+                "MName": "枸杞子",
+                "MArea": "亳州药市",
+                "MSpec": "280粒 宁夏",
+                "MBID": 192,
+                "MID": 13416990001920100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:22.698643+00:00 官网公开元数据确认 tcmId=192、productId=7、areaId=510199、mId=15101990001920100、mbsId=19201、280粒 宁夏；2026-10-28T21:30:04.963612+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 枸杞子/荷花池药市/280粒 宁夏/MBID 192/MID 15101990001920100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-gouqizi-hehuachi-ningxia-erbalingli"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-gouqizi-hehuachi-ningxia-erbalingli",
+              "run_id": "20261028T213004959830Z",
+              "quality_report": "data/probes/thirty-herb/gouqizi/reports/20261028T213004959830Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/gouqizi/raw/2026-10-28/20261028T213004959830Z/zyctd-gouqizi-hehuachi-ningxia-erbalingli.json",
+              "quality_sha256": "f8b55e080adf3ed88a71568b7b8527dbcda02017cc6eae7a710f5d8f8211b246",
+              "raw_sha256": "b093880bb38be3a579cbdcff7d30364925c7b829a6e7002a9074f9304d687528",
+              "identity": {
+                "MName": "枸杞子",
+                "MArea": "荷花池药市",
+                "MSpec": "280粒 宁夏",
+                "MBID": 192,
+                "MID": 15101990001920100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:25.898728+00:00 官网公开元数据确认 tcmId=192、productId=7、areaId=450999、mId=14509990001920200、mbsId=19202、380粒 宁夏；2026-10-28T21:30:09.315371+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 枸杞子/玉林药市/380粒 宁夏/MBID 192/MID 14509990001920200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-gouqizi-yulin-ningxia-sanbalingli"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-gouqizi-yulin-ningxia-sanbalingli",
+              "run_id": "20261028T213009312467Z",
+              "quality_report": "data/probes/thirty-herb/gouqizi/reports/20261028T213009312467Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/gouqizi/raw/2026-10-28/20261028T213009312467Z/zyctd-gouqizi-yulin-ningxia-sanbalingli.json",
+              "quality_sha256": "bc7aee41e559edf2948a6ff02bb6ace22a6f6734b99e97a53e00e5c2f5e6a4c0",
+              "raw_sha256": "0f1c38cc94a11d84fc3fa7ab11b8a12518f7820fa00051c9e7ecafa2c13cabf1",
+              "identity": {
+                "MName": "枸杞子",
+                "MArea": "玉林药市",
+                "MSpec": "380粒 宁夏",
+                "MBID": 192,
+                "MID": 14509990001920200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "红花": {
+      "config": "config/herbs/honghua.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:32.299422+00:00 官网公开元数据确认 tcmId=249、productId=7、areaId=130699、mId=11306990002490100、mbsId=24901、统 新疆；2026-10-28T21:30:14.027666+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 红花/安国药市/统 新疆/MBID 249/MID 11306990002490100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-honghua-anguo-xinjiang-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-honghua-anguo-xinjiang-tong",
+              "run_id": "20261028T213014022905Z",
+              "quality_report": "data/probes/thirty-herb/honghua/reports/20261028T213014022905Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/honghua/raw/2026-10-28/20261028T213014022905Z/zyctd-honghua-anguo-xinjiang-tong.json",
+              "quality_sha256": "82294fa60d6d802d86c84080b61fb7d782d830497e141ee8a971d56a192f3aa4",
+              "raw_sha256": "9c6879267e65b705612b4a4f3c414bc6ca4cf979477d87a3f2d87bf1545ec909",
+              "identity": {
+                "MName": "红花",
+                "MArea": "安国药市",
+                "MSpec": "统 新疆",
+                "MBID": 249,
+                "MID": 11306990002490100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:35.499957+00:00 官网公开元数据确认 tcmId=249、productId=7、areaId=341699、mId=13416990002490100、mbsId=24901、统 新疆；2026-10-28T21:30:19.828167+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 红花/亳州药市/统 新疆/MBID 249/MID 13416990002490100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-honghua-bozhou-xinjiang-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-honghua-bozhou-xinjiang-tong",
+              "run_id": "20261028T213019824914Z",
+              "quality_report": "data/probes/thirty-herb/honghua/reports/20261028T213019824914Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/honghua/raw/2026-10-28/20261028T213019824914Z/zyctd-honghua-bozhou-xinjiang-tong.json",
+              "quality_sha256": "98cd6bce5753591551c34530d84d9d53c81836f523c77917a4b07afbe8a6abbb",
+              "raw_sha256": "5f409705169b5c60957b3ac99eb40a92c5ed6bc3ed843d3190bf090e56e3bbe9",
+              "identity": {
+                "MName": "红花",
+                "MArea": "亳州药市",
+                "MSpec": "统 新疆",
+                "MBID": 249,
+                "MID": 13416990002490100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:38.700223+00:00 官网公开元数据确认 tcmId=249、productId=7、areaId=510199、mId=15101990002490100、mbsId=24901、统 新疆；2026-10-28T21:30:24.050313+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 红花/荷花池药市/统 新疆/MBID 249/MID 15101990002490100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-honghua-hehuachi-xinjiang-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-honghua-hehuachi-xinjiang-tong",
+              "run_id": "20261028T213024047170Z",
+              "quality_report": "data/probes/thirty-herb/honghua/reports/20261028T213024047170Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/honghua/raw/2026-10-28/20261028T213024047170Z/zyctd-honghua-hehuachi-xinjiang-tong.json",
+              "quality_sha256": "edcbea190bc16fa38b89d7ca9fabe30c5a957bf00fbb9bbf181e89fcbe1573dd",
+              "raw_sha256": "19547351ca0043c01280d0c7a62dfd35242be2700ff25b0154064053eabe74b3",
+              "identity": {
+                "MName": "红花",
+                "MArea": "荷花池药市",
+                "MSpec": "统 新疆",
+                "MBID": 249,
+                "MID": 15101990002490100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:41.900722+00:00 官网公开元数据确认 tcmId=249、productId=7、areaId=450999、mId=14509990002490100、mbsId=24901、统 新疆；2026-10-28T21:30:28.318059+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 红花/玉林药市/统 新疆/MBID 249/MID 14509990002490100；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-honghua-yulin-xinjiang-tong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-honghua-yulin-xinjiang-tong",
+              "run_id": "20261028T213028315071Z",
+              "quality_report": "data/probes/thirty-herb/honghua/reports/20261028T213028315071Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/honghua/raw/2026-10-28/20261028T213028315071Z/zyctd-honghua-yulin-xinjiang-tong.json",
+              "quality_sha256": "fab3a48b353ef9850db72223b295fdbb7add2e1a35e7307f14a158363c7447a5",
+              "raw_sha256": "b9cc7cd1f777d5a152b2b8f76b336306fa87fd86431e2e4ab13e61d1393c2299",
+              "identity": {
+                "MName": "红花",
+                "MArea": "玉林药市",
+                "MSpec": "统 新疆",
+                "MBID": 249,
+                "MID": 14509990002490100
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    },
+    "杜仲": {
+      "config": "config/herbs/duzhong.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:48.301469+00:00 官网公开元数据确认 tcmId=151、productId=7、areaId=130699、mId=11306990001510200、mbsId=15102、板皮 西南；2026-10-28T21:30:34.422015+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 杜仲/安国药市/板皮 西南/MBID 151/MID 11306990001510200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-duzhong-anguo-xinan-banpi"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-duzhong-anguo-xinan-banpi",
+              "run_id": "20261028T213034418674Z",
+              "quality_report": "data/probes/thirty-herb/duzhong/reports/20261028T213034418674Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/duzhong/raw/2026-10-28/20261028T213034418674Z/zyctd-duzhong-anguo-xinan-banpi.json",
+              "quality_sha256": "8c8e5cc895f2def3c6845be9e66ba713631e78f044b8a56e88ce833976c3c5cd",
+              "raw_sha256": "cb066f3bdd7dde0dd3e8e11e98a88568f19d6626081dbcce8d7b2c3f54018c00",
+              "identity": {
+                "MName": "杜仲",
+                "MArea": "安国药市",
+                "MSpec": "板皮 西南",
+                "MBID": 151,
+                "MID": 11306990001510200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:51.501651+00:00 官网公开元数据确认 tcmId=151、productId=7、areaId=341699、mId=13416990001510200、mbsId=15102、板皮 西南；2026-10-28T21:30:40.790075+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 杜仲/亳州药市/板皮 西南/MBID 151/MID 13416990001510200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-duzhong-bozhou-xinan-banpi"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-duzhong-bozhou-xinan-banpi",
+              "run_id": "20261028T213040785815Z",
+              "quality_report": "data/probes/thirty-herb/duzhong/reports/20261028T213040785815Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/duzhong/raw/2026-10-28/20261028T213040785815Z/zyctd-duzhong-bozhou-xinan-banpi.json",
+              "quality_sha256": "eebee2b969a21a63343f0d31500746c8fa211fdba8bf5157777f4e84353a394b",
+              "raw_sha256": "5f4e3bf4b4491ae24ead2718f47b48896ce29952cbd908e4d07cb64163878a9e",
+              "identity": {
+                "MName": "杜仲",
+                "MArea": "亳州药市",
+                "MSpec": "板皮 西南",
+                "MBID": 151,
+                "MID": 13416990001510200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:54.702186+00:00 官网公开元数据确认 tcmId=151、productId=7、areaId=510199、mId=15101990001510200、mbsId=15102、板皮 西南；2026-10-28T21:30:52.045251+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 杜仲/荷花池药市/板皮 西南/MBID 151/MID 15101990001510200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-duzhong-hehuachi-xinan-banpi"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-duzhong-hehuachi-xinan-banpi",
+              "run_id": "20261028T213052041959Z",
+              "quality_report": "data/probes/thirty-herb/duzhong/reports/20261028T213052041959Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/duzhong/raw/2026-10-28/20261028T213052041959Z/zyctd-duzhong-hehuachi-xinan-banpi.json",
+              "quality_sha256": "f86a4a57df8badbfd8a219f2c1065a2290838096c26f640685223dfd5a1a8412",
+              "raw_sha256": "1022f0a30ba7751e9bf9e6a4dcd54f56a16aad38a75e704eb105b410f9133c3b",
+              "identity": {
+                "MName": "杜仲",
+                "MArea": "荷花池药市",
+                "MSpec": "板皮 西南",
+                "MBID": 151,
+                "MID": 15101990001510200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "2026-10-28T21:25:57.902294+00:00 官网公开元数据确认 tcmId=151、productId=7、areaId=450999、mId=14509990001510200、mbsId=15102、板皮 西南；2026-10-28T21:30:56.382435+00:00 无凭据 getSpecPrice 返回 code=0，TodayPriceInfo 精确匹配 杜仲/玉林药市/板皮 西南/MBID 151/MID 14509990001510200；2026 年 302 条，响应未标单位。",
+          "series_ids": [
+            "zyctd-duzhong-yulin-xinan-banpi"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "series_id": "zyctd-duzhong-yulin-xinan-banpi",
+              "run_id": "20261028T213056378354Z",
+              "quality_report": "data/probes/thirty-herb/duzhong/reports/20261028T213056378354Z/quality.json",
+              "raw_path": "data/probes/thirty-herb/duzhong/raw/2026-10-28/20261028T213056378354Z/zyctd-duzhong-yulin-xinan-banpi.json",
+              "quality_sha256": "dc1b705bf4f77f5037e6092b5f8763aacf8a8f9e3e610669a98de4106462f72a",
+              "raw_sha256": "a9b5af3adb4f371100fb6451460cd3e4a5938f2fb6bee79d23308e4d9a63bd5a",
+              "identity": {
+                "MName": "杜仲",
+                "MArea": "玉林药市",
+                "MSpec": "板皮 西南",
+                "MBID": 151,
+                "MID": 14509990001510200
+              },
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 302
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

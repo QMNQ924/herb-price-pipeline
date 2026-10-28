@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-sharen-anguo-jinkou-keshatong",
+      "herb": "砂仁",
+      "market": "安国药市",
+      "origin": "进口",
+      "specification": "壳砂统",
+      "unit": null,
+      "request": {
+        "tcmId": "496",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990004960200,
+        "mbsId": 49602
+      }
+    },
+    {
+      "series_id": "zyctd-sharen-bozhou-jinkou-keshatong",
+      "herb": "砂仁",
+      "market": "亳州药市",
+      "origin": "进口",
+      "specification": "壳砂统",
+      "unit": null,
+      "request": {
+        "tcmId": "496",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990004960200,
+        "mbsId": 49602
+      }
+    },
+    {
+      "series_id": "zyctd-sharen-hehuachi-jinkou-keshatong",
+      "herb": "砂仁",
+      "market": "荷花池药市",
+      "origin": "进口",
+      "specification": "壳砂统",
+      "unit": null,
+      "request": {
+        "tcmId": "496",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990004960200,
+        "mbsId": 49602
+      }
+    },
+    {
+      "series_id": "zyctd-sharen-yulin-jinkou-keshatong",
+      "herb": "砂仁",
+      "market": "玉林药市",
+      "origin": "进口",
+      "specification": "壳砂统",
+      "unit": null,
+      "request": {
+        "tcmId": "496",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990004960200,
+        "mbsId": 49602
+      }
+    }
+  ]
+}

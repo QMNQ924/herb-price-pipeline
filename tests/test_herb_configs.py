@@ -20,6 +20,9 @@ NEXT_THREE_HERB_COVERAGE_PATH = (
 NEXT_FIVE_HERB_COVERAGE_PATH = (
     ROOT / "docs" / "data" / "2026-10-28-next-five-herb-coverage.json"
 )
+THIRTY_HERB_COVERAGE_PATH = (
+    ROOT / "docs" / "data" / "2026-10-29-thirty-herb-coverage.json"
+)
 
 FIVE_HERBS = {
     "huangqi.json": "黄芪",
@@ -44,6 +47,21 @@ NEXT_FIVE_HERBS = {
     "huangqin.json": "黄芩",
     "jiegeng.json": "桔梗",
     "cangzhu.json": "苍术",
+}
+THIRTY_HERBS = {
+    "baizhi.json": "白芷",
+    "niuxi.json": "牛膝",
+    "shanyao.json": "山药",
+    "shanzhuyu.json": "山茱萸",
+    "zexie.json": "泽泻",
+    "mudanpi.json": "牡丹皮",
+    "xuanshen.json": "玄参",
+    "tianma.json": "天麻",
+    "sharen.json": "砂仁",
+    "suanzaoren.json": "酸枣仁",
+    "gouqizi.json": "枸杞子",
+    "honghua.json": "红花",
+    "duzhong.json": "杜仲",
 }
 MARKETS = {"安国药市", "亳州药市", "荷花池药市", "玉林药市"}
 RUN_ID = re.compile(r"^\d{8}T\d{12}Z$")
@@ -160,10 +178,11 @@ def _assert_group(
         assert "审计锚点" in retention
 
 
-def test_herb_config_directory_has_exactly_sixteen_verified_files() -> None:
-    assert {path.name for path in CONFIG_DIR.glob("*.json")} == set(
-        FIVE_HERBS
-    ) | set(THREE_HERBS) | set(NEXT_THREE_HERBS) | set(NEXT_FIVE_HERBS)
+def test_herb_config_directory_has_exactly_twenty_nine_verified_files() -> None:
+    assert {path.name for path in CONFIG_DIR.glob("*.json")} == (
+        set(FIVE_HERBS) | set(THREE_HERBS) | set(NEXT_THREE_HERBS)
+        | set(NEXT_FIVE_HERBS) | set(THIRTY_HERBS)
+    )
 
 
 def test_five_herb_configs_match_verified_coverage_manifest() -> None:
@@ -229,6 +248,29 @@ def test_next_five_herb_configs_match_verified_coverage_manifest() -> None:
         require_probes=True,
     )
     coverage = json.loads(NEXT_FIVE_HERB_COVERAGE_PATH.read_text(encoding="utf-8"))
+    for herb in coverage["herbs"].values():
+        for decision in herb["coverage"].values():
+            assert len(decision["series_ids"]) <= 1
+            for probe in decision["probes"]:
+                assert probe["result"]["skipped_series"] == 0
+
+
+def test_thirty_herb_configs_match_verified_coverage_manifest() -> None:
+    all_series_ids = {
+        item.series_id for item in load_series(ROOT / "config" / "series.json")
+    }
+    for expected, path in (
+        (FIVE_HERBS, FIVE_HERB_COVERAGE_PATH),
+        (THREE_HERBS, THREE_HERB_COVERAGE_PATH),
+        (NEXT_THREE_HERBS, NEXT_THREE_HERB_COVERAGE_PATH),
+        (NEXT_FIVE_HERBS, NEXT_FIVE_HERB_COVERAGE_PATH),
+        (THIRTY_HERBS, THIRTY_HERB_COVERAGE_PATH),
+    ):
+        _assert_group(
+            expected, path, all_series_ids,
+            require_probes=expected != FIVE_HERBS,
+        )
+    coverage = json.loads(THIRTY_HERB_COVERAGE_PATH.read_text(encoding="utf-8"))
     for herb in coverage["herbs"].values():
         for decision in herb["coverage"].values():
             assert len(decision["series_ids"]) <= 1

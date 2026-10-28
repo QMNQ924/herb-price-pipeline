@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-zexie-anguo-sichuan-tongge",
+      "herb": "泽泻",
+      "market": "安国药市",
+      "origin": "四川",
+      "specification": "统个",
+      "unit": null,
+      "request": {
+        "tcmId": "705",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990007050100,
+        "mbsId": 70501
+      }
+    },
+    {
+      "series_id": "zyctd-zexie-bozhou-sichuan-tongge",
+      "herb": "泽泻",
+      "market": "亳州药市",
+      "origin": "四川",
+      "specification": "统个",
+      "unit": null,
+      "request": {
+        "tcmId": "705",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990007050100,
+        "mbsId": 70501
+      }
+    },
+    {
+      "series_id": "zyctd-zexie-hehuachi-sichuan-tongge",
+      "herb": "泽泻",
+      "market": "荷花池药市",
+      "origin": "四川",
+      "specification": "统个",
+      "unit": null,
+      "request": {
+        "tcmId": "705",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990007050100,
+        "mbsId": 70501
+      }
+    },
+    {
+      "series_id": "zyctd-zexie-yulin-sichuan-tongge",
+      "herb": "泽泻",
+      "market": "玉林药市",
+      "origin": "四川",
+      "specification": "统个",
+      "unit": null,
+      "request": {
+        "tcmId": "705",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990007050100,
+        "mbsId": 70501
+      }
+    }
+  ]
+}

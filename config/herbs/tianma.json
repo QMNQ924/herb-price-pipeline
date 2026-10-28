@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-tianma-anguo-jiaoguang-tongpian",
+      "herb": "天麻",
+      "market": "安国药市",
+      "origin": "较广",
+      "specification": "统片",
+      "unit": null,
+      "request": {
+        "tcmId": "565",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990005650500,
+        "mbsId": 56505
+      }
+    },
+    {
+      "series_id": "zyctd-tianma-bozhou-jiaoguang-sansijipian",
+      "herb": "天麻",
+      "market": "亳州药市",
+      "origin": "较广",
+      "specification": "三四级片",
+      "unit": null,
+      "request": {
+        "tcmId": "565",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990005650400,
+        "mbsId": 56504
+      }
+    },
+    {
+      "series_id": "zyctd-tianma-hehuachi-jiaoguang-jiahundeng",
+      "herb": "天麻",
+      "market": "荷花池药市",
+      "origin": "较广",
+      "specification": "家混等",
+      "unit": null,
+      "request": {
+        "tcmId": "565",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990005650400,
+        "mbsId": 56504
+      }
+    },
+    {
+      "series_id": "zyctd-tianma-yulin-jiaoguang-tongpian",
+      "herb": "天麻",
+      "market": "玉林药市",
+      "origin": "较广",
+      "specification": "统片",
+      "unit": null,
+      "request": {
+        "tcmId": "565",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990005650500,
+        "mbsId": 56505
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-xuanshen-anguo-hubei-tong",
+      "herb": "玄参",
+      "market": "安国药市",
+      "origin": "湖北",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "645",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990006450100,
+        "mbsId": 64501
+      }
+    },
+    {
+      "series_id": "zyctd-xuanshen-bozhou-hubei-tong",
+      "herb": "玄参",
+      "market": "亳州药市",
+      "origin": "湖北",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "645",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990006450100,
+        "mbsId": 64501
+      }
+    },
+    {
+      "series_id": "zyctd-xuanshen-hehuachi-hubei-tong",
+      "herb": "玄参",
+      "market": "荷花池药市",
+      "origin": "湖北",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "645",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990006450900,
+        "mbsId": 64509
+      }
+    },
+    {
+      "series_id": "zyctd-xuanshen-yulin-hubei-tong",
+      "herb": "玄参",
+      "market": "玉林药市",
+      "origin": "湖北",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "645",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990006450100,
+        "mbsId": 64501
+      }
+    }
+  ]
+}
