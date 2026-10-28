@@ -25,6 +25,11 @@ const herbs = [
   { id: 10, code: 'baishao', name: '白芍', primary_series_id: 1001 },
   { id: 11, code: 'huanglian', name: '黄连', primary_series_id: 1101 },
   { id: 12, code: 'jinyinhua', name: '金银花', primary_series_id: 1201 },
+  { id: 13, code: 'banlangen', name: '板蓝根', primary_series_id: 1301 },
+  { id: 14, code: 'lianqiao', name: '连翘', primary_series_id: 1401 },
+  { id: 15, code: 'huangqin', name: '黄芩', primary_series_id: 1501 },
+  { id: 16, code: 'jiegeng', name: '桔梗', primary_series_id: 1601 },
+  { id: 17, code: 'cangzhu', name: '苍术', primary_series_id: 1701 },
 ]
 
 const filters = {
@@ -307,6 +312,11 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
     page.locator('[data-testid="price-metric"]').filter({ hasText: '近30日涨跌' }).getByText('暂无数据'),
   ).toBeVisible()
   await expectVisibleLabelsAreChinese(page)
+  await page.getByLabel('选择药材').selectOption('13')
+  await expect(page.getByText('板蓝根行情概览')).toBeVisible()
+  await expect.poll(() => requests.some((request) => (
+    request.pathname === '/api/v1/dashboard' && request.query.herb_id === '13'
+  ))).toBe(true)
   await page.getByLabel('选择药材').selectOption('10')
   await expect(page.getByText('白芍行情概览')).toBeVisible()
   await expect.poll(() => requests.some((request) => (

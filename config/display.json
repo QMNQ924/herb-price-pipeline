@@ -59,6 +59,31 @@
       "herb_code": "jinyinhua",
       "primary_series_code": "zyctd-jinyinhua-anguo-shandong-yijibaihua",
       "display_order": 12
+    },
+    {
+      "herb_code": "banlangen",
+      "primary_series_code": "zyctd-banlangen-anguo-jiaoguang-tongge",
+      "display_order": 13
+    },
+    {
+      "herb_code": "lianqiao",
+      "primary_series_code": "zyctd-lianqiao-anguo-henan-qingqiaoshuizhutong",
+      "display_order": 14
+    },
+    {
+      "herb_code": "huangqin",
+      "primary_series_code": "zyctd-huangqin-anguo-gansu-jiazhongtongge",
+      "display_order": 15
+    },
+    {
+      "herb_code": "jiegeng",
+      "primary_series_code": "zyctd-jiegeng-anguo-neimeng-qupitongge",
+      "display_order": 16
+    },
+    {
+      "herb_code": "cangzhu",
+      "primary_series_code": "zyctd-cangzhu-anguo-neimeng-guangtongge",
+      "display_order": 17
     }
   ]
 }

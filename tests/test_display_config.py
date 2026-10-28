@@ -403,7 +403,16 @@ def test_repository_display_config_has_expected_entries_in_order() -> None:
     market_rank = {"安国药市": 0, "亳州药市": 1, "荷花池药市": 2, "玉林药市": 3}
     additions = []
     for display_order, (herb_code, herb_name) in enumerate(
-        [("baishao", "白芍"), ("huanglian", "黄连"), ("jinyinhua", "金银花")],
+        [
+            ("baishao", "白芍"),
+            ("huanglian", "黄连"),
+            ("jinyinhua", "金银花"),
+            ("banlangen", "板蓝根"),
+            ("lianqiao", "连翘"),
+            ("huangqin", "黄芩"),
+            ("jiegeng", "桔梗"),
+            ("cangzhu", "苍术"),
+        ],
         start=10,
     ):
         series = load_series(config_path.parent / "herbs" / f"{herb_code}.json")
@@ -420,5 +429,5 @@ def test_repository_display_config_has_expected_entries_in_order() -> None:
             }
         )
 
-    assert len(document["herbs"]) == 12
+    assert len(document["herbs"]) == 17
     assert document == {"herbs": EXPECTED_DISPLAY_CONFIG + additions}
