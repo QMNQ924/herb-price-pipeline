@@ -828,5 +828,102 @@
       "status": "preparing",
       "message": "预测模型正在准备中"
     }
+  },
+  "browser": {
+    "scope": "real_chrome_local_sqlite_api",
+    "checked_at": "2026-10-28T05:52:11.398Z",
+    "browser": "Google Chrome 155.0.8059.85",
+    "automation": "Playwright with installed Google Chrome executable; no API mocks",
+    "database": ".superpowers/three-herb-integration-20261028T054614760134Z.sqlite3",
+    "application": "create_app(create_session_factory(engine))",
+    "functional_status": "passed_with_non_business_resource_warning",
+    "routes": 5,
+    "herbs_checked": 3,
+    "herb_names": ["丹参", "麦冬", "川芎"],
+    "viewport_cases_passed": 30,
+    "desktop_viewport": {"width": 1440, "height": 1000},
+    "mobile_width": 375,
+    "mobile_height": 800,
+    "page_overflow_failures": 0,
+    "prediction_status": "preparing",
+    "prediction_points": 0,
+    "api_validation_count": 28,
+    "direct_json_requests": 22,
+    "browser_api_response_count": 110,
+    "failed_api_requests": 0,
+    "page_errors": 0,
+    "console_errors": 1,
+    "console_findings": [
+      {
+        "resource": "/favicon.ico",
+        "status": 404,
+        "classification": "non_business_resource_warning",
+        "evidence": "Chrome console location identifies /favicon.ico; an independent real-browser GET reproduced HTTP 404",
+        "production_code_changed": false
+      }
+    ],
+    "strict_smoke_exit_code": 1,
+    "strict_smoke_exit_reason": "All 30 functional cases passed; the final zero-console assertion failed on the missing favicon. The original failed report is retained.",
+    "csv_downloads_verified": 6,
+    "csv_download_navigation_cancellations": 6,
+    "csv_download_note": "Chrome emitted net::ERR_ABORTED for attachment navigation; all six download events completed and downloaded bytes passed BOM, header, herb and row checks.",
+    "csv_public_columns": ["日期", "药材", "市场", "产地", "规格", "价格", "价格单位"],
+    "csv_rows_per_download": 300,
+    "query_convention": "Route query keys herb, market, origin, specification, start_date and end_date; all identities resolved from the live public catalog and filters",
+    "common_checks": [
+      "Visible titles, navigation and buttons are Chinese",
+      "Prices use 元 without a weight unit",
+      "No internal hashes, run identifiers or quality fields in visible page text",
+      "Each route and each new herb checked at both viewport sizes using rendered DOM and page overflow measurements"
+    ],
+    "route_evidence": {
+      "/": {
+        "cases_passed": 6,
+        "checks": "Selector and 中药材行情概览 contain all nine herbs; selecting each new herb renders its own headline and real latest price; historical chart is visible",
+        "latest_prices": {"丹参": "13.00 元", "麦冬": "60.00 元", "川芎": "14.00 元"}
+      },
+      "/prices": {
+        "cases_passed": 6,
+        "checks": "Real primary combinations restore from route query; selected market, origin and specification match the live filters; chart renders and contains 300 real daily points per herb in the checked date range",
+        "combinations": {
+          "丹参": ["安国药市", "山东", "统个"],
+          "麦冬": ["安国药市", "四川", "统"],
+          "川芎": ["安国药市", "四川", "炕统个"]
+        }
+      },
+      "/comparison": {
+        "cases_passed": 6,
+        "checks": "Rendered same-origin, same-specification market comparison matches the real API result at the common date 2026-10-27",
+        "comparable_market_counts": {"丹参": 3, "麦冬": 4, "川芎": 4}
+      },
+      "/data": {
+        "cases_passed": 6,
+        "checks": "Real 50-row detail table renders for each herb; clicking the actual export link downloads UTF-8 BOM CSV with the seven public columns, 300 rows, correct herb name and 元 unit"
+      },
+      "/prediction": {
+        "cases_passed": 6,
+        "checks": "Actual prediction API returns disabled, preparing and zero points; Chinese preparing heading is visible and no prediction result card or forecast detail is rendered"
+      }
+    },
+    "visual_review": {
+      "method": "Opened actual Chrome screenshots and inspected the rendered page layouts in addition to DOM assertions",
+      "screenshots": [
+        ".superpowers/browser-evidence/nine-herb-home-desktop.png",
+        ".superpowers/browser-evidence/nine-herb-home-mobile.png",
+        ".superpowers/browser-evidence/danshen-prices-mobile.png",
+        ".superpowers/browser-evidence/danshen-data-desktop.png",
+        ".superpowers/browser-evidence/maidong-comparison-mobile.png",
+        ".superpowers/browser-evidence/chuanxiong-prediction-mobile.png"
+      ]
+    },
+    "full_results": ".superpowers/browser-evidence/browser-results.json",
+    "first_run_results": ".superpowers/browser-evidence/browser-results-first-run.json",
+    "services_cleanup": {
+      "checked_at": "2026-10-28T05:53:29.0923021Z",
+      "owned_service_processes_stopped": 2,
+      "ports": [8000, 5173],
+      "remaining_listeners": 0,
+      "database_preserved": true
+    }
   }
 }
