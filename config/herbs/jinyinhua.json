@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-jinyinhua-anguo-shandong-yijibaihua",
+      "herb": "金银花",
+      "market": "安国药市",
+      "origin": "山东",
+      "specification": "一级白花",
+      "unit": null,
+      "request": {
+        "tcmId": "310",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990003100200,
+        "mbsId": 31002
+      }
+    },
+    {
+      "series_id": "zyctd-jinyinhua-bozhou-shandong-yijibaihua",
+      "herb": "金银花",
+      "market": "亳州药市",
+      "origin": "山东",
+      "specification": "一级白花",
+      "unit": null,
+      "request": {
+        "tcmId": "310",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990003100200,
+        "mbsId": 31002
+      }
+    },
+    {
+      "series_id": "zyctd-jinyinhua-hehuachi-shandong-seqinghua",
+      "herb": "金银花",
+      "market": "荷花池药市",
+      "origin": "山东",
+      "specification": "色青花",
+      "unit": null,
+      "request": {
+        "tcmId": "310",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990003100100,
+        "mbsId": 31001
+      }
+    },
+    {
+      "series_id": "zyctd-jinyinhua-yulin-shandong-yijibaihua",
+      "herb": "金银花",
+      "market": "玉林药市",
+      "origin": "山东",
+      "specification": "一级白花",
+      "unit": null,
+      "request": {
+        "tcmId": "310",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990003100200,
+        "mbsId": 31002
+      }
+    }
+  ]
+}

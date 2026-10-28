@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-baishao-anguo-anhui-sansiji",
+      "herb": "白芍",
+      "market": "安国药市",
+      "origin": "安徽",
+      "specification": "三四级",
+      "unit": null,
+      "request": {
+        "tcmId": "32",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990000320300,
+        "mbsId": 3203
+      }
+    },
+    {
+      "series_id": "zyctd-baishao-bozhou-anhui-sansiji",
+      "herb": "白芍",
+      "market": "亳州药市",
+      "origin": "安徽",
+      "specification": "三四级",
+      "unit": null,
+      "request": {
+        "tcmId": "32",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990000320300,
+        "mbsId": 3203
+      }
+    },
+    {
+      "series_id": "zyctd-baishao-hehuachi-anhui-zhongpian",
+      "herb": "白芍",
+      "market": "荷花池药市",
+      "origin": "安徽",
+      "specification": "中片",
+      "unit": null,
+      "request": {
+        "tcmId": "32",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990000321100,
+        "mbsId": 3211
+      }
+    },
+    {
+      "series_id": "zyctd-baishao-yulin-anhui-zhongpian",
+      "herb": "白芍",
+      "market": "玉林药市",
+      "origin": "安徽",
+      "specification": "中片",
+      "unit": null,
+      "request": {
+        "tcmId": "32",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990000320900,
+        "mbsId": 3209
+      }
+    }
+  ]
+}
