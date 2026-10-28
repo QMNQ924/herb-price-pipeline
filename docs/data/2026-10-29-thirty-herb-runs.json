@@ -1,0 +1,113 @@
+{
+  "period": {
+    "start_year": 2020,
+    "end_year": 2026
+  },
+  "checked_at": "2026-10-28T21:39:53.756385+00:00",
+  "runs": {
+    "白芷": {
+      "config": "config/herbs/baizhi.json",
+      "run_id": "20261028T213542065459Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "9a2ccd59a0c041df0e4907c11672aa2d4518b196e2a6e47248ceb26db2b620ec",
+      "csv_sha256": "1bba24d37139a0af6d73e5d75f7ae9a0e22d9f2df9e28f866c4526c9670f56ac"
+    },
+    "牛膝": {
+      "config": "config/herbs/niuxi.json",
+      "run_id": "20261028T213559545734Z",
+      "series_count": 4,
+      "record_count": 5764,
+      "quality_sha256": "dd30e4afa9a30f19cb85a4b4ec9657cee77a150b82c40af75539f158ec28ee66",
+      "csv_sha256": "78c725abfebadb140347677c47fb4bdba31927db54d95136388dcf86602b52a0"
+    },
+    "山药": {
+      "config": "config/herbs/shanyao.json",
+      "run_id": "20261028T213615722332Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "bd5c7a9a2151fe58736aed03f29a29d2e3b65e81498a6e43a5343593eef38db3",
+      "csv_sha256": "50f8fa8dd1f9cfe2813dc342264db056d118ba3e629a44e85a778166ed194901"
+    },
+    "山茱萸": {
+      "config": "config/herbs/shanzhuyu.json",
+      "run_id": "20261028T213633770687Z",
+      "series_count": 4,
+      "record_count": 9969,
+      "quality_sha256": "12a0880c5600eb63938e89d2b157c5e0338b0c4fe5d7498418d3f86722d72f4d",
+      "csv_sha256": "d585a86e9a9f7a54cf283736a27029d4277832a8c142a3b5e8e2bd15e0d90a80"
+    },
+    "泽泻": {
+      "config": "config/herbs/zexie.json",
+      "run_id": "20261028T213651317691Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "a6ad743d4e269006790f9fa405a27f8d74427187d6219cf34befdf707fd9d48f",
+      "csv_sha256": "56530cc0cb5a06932c210406f37705ef2d302129a482dedaf7d4c75d5f93f9dc"
+    },
+    "牡丹皮": {
+      "config": "config/herbs/mudanpi.json",
+      "run_id": "20261028T213739673940Z",
+      "series_count": 3,
+      "record_count": 7479,
+      "quality_sha256": "fb8fa293993a5496d89e76160e58f1c242f1fe9b640ba5b6e231d8799aca6d07",
+      "csv_sha256": "19dcc062c06c3e00cae9ba9e87c4f1420aebd22cf223312b358f507f583da8b9"
+    },
+    "玄参": {
+      "config": "config/herbs/xuanshen.json",
+      "run_id": "20261028T213752893231Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "ee76dd83a448f0ed860b6f6b4d5213aa246fba3b709cdfbc975de2df4b2b2972",
+      "csv_sha256": "2e0884052dd41e255c887334423541061bec6b5115e74836b9e63892805b169a"
+    },
+    "天麻": {
+      "config": "config/herbs/tianma.json",
+      "run_id": "20261028T213811559080Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "5c1cf3c0742e16bff8371ff96d3dd9192d56f1ce69dc6dfb9bf8c82917a65a94",
+      "csv_sha256": "a7b88ef8594e8d6459ca2d319ad36e8273d4c213107d40c690b0648982d961fc"
+    },
+    "砂仁": {
+      "config": "config/herbs/sharen.json",
+      "run_id": "20261028T213829172523Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "fa0b1fbaedd99eae7c1220901f7769ede5b3ab7a94db269b4268a1a7adb492d6",
+      "csv_sha256": "b1a5d47b32ce87786563a9f021788c84a57fc01600e3d420ceb807d1c38ac374"
+    },
+    "酸枣仁": {
+      "config": "config/herbs/suanzaoren.json",
+      "run_id": "20261028T213846642390Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "83fd6c3e2cd636e390579b8adcc4805e70ae6b133fbbc86b7497d1a8a74be51e",
+      "csv_sha256": "e4865fcde888cfbce532fb2a5a3454fe88e455c2f8eaf996e2639775b743816b"
+    },
+    "枸杞子": {
+      "config": "config/herbs/gouqizi.json",
+      "run_id": "20261028T213904112393Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "96af0f6bee9522867b9c90903c4863af4c10fd3bd065ebe7cd4be181d3a54f3e",
+      "csv_sha256": "8bf629c39fe31c3354da0dd4b9dddb491735cae49e50bfa49fd5353104546592"
+    },
+    "红花": {
+      "config": "config/herbs/honghua.json",
+      "run_id": "20261028T213921214464Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "137acac416df1c2adf1b558c709630999a24f36d46bfec5575da187712b0265e",
+      "csv_sha256": "6b4f28be22275d2972c4362267d594813ed976ee4427b98df811979dba5c4efb"
+    },
+    "杜仲": {
+      "config": "config/herbs/duzhong.json",
+      "run_id": "20261028T213939578330Z",
+      "series_count": 4,
+      "record_count": 9972,
+      "quality_sha256": "a31daf234c0454fd75145aeaf90acd9b4a912f5ec06fdb5a8f7f5ddb8b0e7878",
+      "csv_sha256": "50c9b75c7bdddf905603ed8a3a5706254bce57c09c927cd93c9e9a4984adc860"
+    }
+  }
+}
