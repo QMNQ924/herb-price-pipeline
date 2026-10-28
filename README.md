@@ -3,7 +3,7 @@
 本项目包含两条相互独立但共享数据库的数据链路：
 
 - 采集与入库：保存可追溯的中药材历史价格，并通过 Alembic 和导入命令维护 MySQL；
-- Web MVP：面向普通用户提供党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎、白芍、黄连、金银花、板蓝根、连翘、黄芩、桔梗、苍术十七种药材的行情总览、历史趋势、市场对比、数据明细和 CSV 导出。
+- Web MVP：面向普通用户提供三十种药材的行情总览、历史趋势、市场对比、数据明细和 CSV 导出；完整顺序见下方公开展示配置说明。
 
 当前 Web MVP 不在服务器训练或调用预测模型。首页和独立页面已保留醒目的“价格预测”入口；没有已发布预测结果时，接口状态为 `preparing`，页面明确显示“预测模型正在准备中”，不生成假数据。用户端价格统一显示为“元”；来源未声明重量单位时，采集配置保留 `unit: null`，不标注或推断重量单位。
 
@@ -28,7 +28,7 @@ Nginx：Vue 3 静态文件、单页路由、/api 反向代理、压缩与限流
 FastAPI：目录、行情、统计、比较、导出与预测读取契约
   │
   ▼
-MySQL 8.4：十七种药材历史价格、首页展示配置与后续预测结果
+MySQL 8.4：三十种药材历史价格、首页展示配置与后续预测结果
 ```
 
 Docker Compose 中只有 Nginx 对外提供 HTTP；API 不映射宿主机端口，MySQL 仅绑定 `127.0.0.1:3306`。生产 Python 依赖由 `requirements.lock` 精确约束，PyMySQL 启用 MySQL 8.4 认证所需的 RSA 支持。采集程序和本地模型训练不进入用户请求链路。
@@ -97,7 +97,7 @@ python -m pytest tests/test_compose_config.py
 
 当前历史价格的唯一来源是[中药材天地网（ZYCTD）官网](https://www.zyctd.com/)，不是药通网。其[行情页面](https://www.zyctd.com/data/price.html)对应的实际历史价格请求为 `POST https://www.zyctd.com/api/data-service/api/v1/product/getSpecPrice`；采集器保存该接口的原始响应，并核对药材、市场、产地、规格及来源 ID。
 
-现有配置覆盖党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎、白芍、黄连、金银花、板蓝根、连翘、黄芩、桔梗、苍术。党参配置位于 `config/series.json`，其余十六种药材位于 `config/herbs/`；最新一批新增 `config/herbs/banlangen.json`、`lianqiao.json`、`huangqin.json`、`jiegeng.json` 和 `cangzhu.json`。正常 CLI 采集模板如下（正式批次使用的额外停止保护见[最新验收记录](docs/testing-web-mvp.md#2026-10-28-最新十七药验收)）：
+现有配置覆盖党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎、白芍、黄连、金银花、板蓝根、连翘、黄芩、桔梗、苍术、白芷、牛膝、山药、山茱萸、泽泻、牡丹皮、玄参、天麻、砂仁、酸枣仁、枸杞子、红花、杜仲。党参配置位于 `config/series.json`，其余二十九种药材位于 `config/herbs/`。正常 CLI 采集模板如下（正式批次使用的额外停止保护见[最新验收记录](docs/testing-web-mvp.md#2026-10-29-最新三十药验收)；以下是复现命令，本轮验收未重复请求源站）：
 
 ```bash
 herb-price collect --config config/series.json --start-year 2020 --end-year 2026
@@ -113,6 +113,19 @@ herb-price collect --config config/herbs/lianqiao.json --start-year 2020 --end-y
 herb-price collect --config config/herbs/huangqin.json --start-year 2020 --end-year 2026
 herb-price collect --config config/herbs/jiegeng.json --start-year 2020 --end-year 2026
 herb-price collect --config config/herbs/cangzhu.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/baizhi.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/niuxi.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/shanyao.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/shanzhuyu.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/zexie.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/mudanpi.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/xuanshen.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/tianma.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/sharen.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/suanzaoren.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/gouqizi.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/honghua.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/duzhong.json --start-year 2020 --end-year 2026
 ```
 
 每次运行使用独立 `run_id`，原始响应、标准化 CSV 和质量报告分别保存在 `data/raw/`、`data/processed/` 和 `data/reports/`。为复核保留这些被 Git 忽略的运行制品及单系列探测制品；Git 跟踪配置、覆盖记录、运行台账（含哈希）和验证记录，不提交价格原始数据。来源覆盖与正式运行记录见：
@@ -128,16 +141,25 @@ herb-price collect --config config/herbs/cangzhu.json --start-year 2020 --end-ye
 - [新增五药覆盖与规格身份记录](docs/data/2026-10-28-next-five-herb-coverage.json)
 - [新增五药正式运行台账与 CSV/质量报告 SHA-256](docs/data/2026-10-28-next-five-herb-runs.json)
 - [十七药本地 SQLite、API 与浏览器验证](docs/data/2026-10-28-next-five-herb-local-verification.json)
+- [新增十三药覆盖与规格身份记录](docs/data/2026-10-29-thirty-herb-coverage.json)
+- [新增十三药正式运行台账与 CSV/质量报告 SHA-256](docs/data/2026-10-29-thirty-herb-runs.json)
+- [三十药本地 SQLite、API、自动化与浏览器验证](docs/data/2026-10-29-thirty-herb-local-verification.json)
 
 三药正式批次各含 4 个市场系列、9,964 条价格，共 29,892 条，实际报价日期为 `2020-01-01` 至 `2026-10-27`。12 个系列均缺少 `2023-01-04`，保留缺失，不填补；上述文档文件名中的 `2026-10-24` 是约定命名，不是实际采集日。
 
 本批白芍、黄连、金银花各含 4 个市场系列、9,968 条价格，共 29,904 条；每个系列覆盖 `2020-01-01` 至 `2026-10-28` 的 2,492 个报价日，均缺少 `2023-01-04`，原样保留。
 
-最新一批板蓝根、连翘、黄芩、苍术各含 4 个系列、9,968 条；桔梗有 3 个系列、7,476 条，荷花池没有通过身份核验的可用规格。五药合计 19 个系列、47,348 条，每系列均为 `2020-01-01` 至 `2026-10-28` 的 2,492 个报价日，缺少的 `2023-01-04` 不插值。桔梗的三条系列产地或规格不同，安国代表系列的市场对比显示真实空态；苍术仅比较内蒙光统个的安国、荷花池、玉林三市，不混入亳州“较广”。
+前批板蓝根、连翘、黄芩、苍术各含 4 个系列、9,968 条；桔梗有 3 个系列、7,476 条，荷花池没有通过身份核验的可用规格。五药合计 19 个系列、47,348 条，每系列均为 `2020-01-01` 至 `2026-10-28` 的 2,492 个报价日，缺少的 `2023-01-04` 不插值。桔梗的三条系列产地或规格不同，安国代表系列的市场对比显示真实空态；苍术仅比较内蒙光统个的安国、荷花池、玉林三市，不混入亳州“较广”。
 
-`config/display.json` 已包含按上述顺序排列的十七项公开展示配置。真实批次入库并执行 `configure-display` 后，`HerbDisplayConfig.public_visible` 使已有公开 API 和网页显示新增药材；配置文件本身不会替目标数据库执行导入或配置。
+最新十三药新增 51 个系列、122,932 条价格。48 个系列有 `2020-01-01` 至 `2026-10-29` 的 2,493 个实际报价日，均缺 `2023-01-04`；山茱萸荷花池另缺 `2023-03-10` 至 `2023-03-12`，共 2,490 行。牛膝安国仅从 `2025-08-29` 起 427 行，亳州仅从 `2025-11-13` 起 351 行，两者未见变价，不能称已取得完整 2020–2026 历史。牡丹皮荷花池未取得规格，不配置；砂仁和酸枣仁本轮明确为进口规格。山药、山茱萸代表系列的跨市场比较显示真实空态；牛膝、牡丹皮、天麻各比较两市，枸杞子三市，其余新增药材四市，始终限定相同产地与规格。
 
-导入前必须先执行数据库迁移；只导入已核验且配置、CSV、质量报告相互匹配的批次。本轮十七药已在本机 SQLite、FastAPI 和 Vite/Chrome 中联调；这不能推断 Docker、MySQL、Nginx 或线上部署已经通过验收，也不能把历史行数当作目标服务器已经导入成功的证据。
+正式批次的严格停止保护来自本地被忽略的采集包装器，首次 429、401/403、登录或验证码即停；这不表示生产客户端的重试行为已改变。原始响应、CSV、质量报告、SQLite、自动化日志与截图继续保留在 Git 忽略目录中。
+
+`config/display.json` 已包含按上述顺序排列的三十项公开展示配置，原十七项逐字段保持。真实批次入库并执行 `configure-display` 后，`HerbDisplayConfig.public_visible` 使已有公开 API 和网页显示新增药材；配置文件本身不会替目标数据库执行导入或配置。来源未声明重量单位，数据库保留 `unknown`，用户端仅显示“元”。
+
+导入前必须先执行数据库迁移；只导入已核验且配置、CSV、质量报告相互匹配的批次。本轮全新本地 SQLite 正式导入结果为 30 药、132 系列、315,637 条报价、0 修订；新增十三药在公开配置前后各重导一次，新增与修订均为 0，公开代码稳定。本机联调与自动化、真实 Chrome 结果见上述验证记录；这不能推断 Docker、MySQL、Nginx 或线上部署已经通过验收，也不能把历史行数当作目标服务器已经导入成功的证据。
+
+本轮 Python 360 项、Vitest 114 项、E2E 4 项通过，三份类型检查与 Vite 构建成功，两次 npm audit 均为 0 漏洞。真实 Chrome 完成 130 组业务检查与 26 份每份 302 行的 CSV 校验；严格浏览器脚本仍因唯一 `/favicon.ico` 404 退出 1，不能称整体通过。自有服务已停止，`netstat` 无 8000/5173 监听且独立 socket 均确认连接被拒绝；完整命令、日志哈希、浏览器报告与关闭证据见[本轮验证记录](docs/data/2026-10-29-thirty-herb-local-verification.json)。
 
 ## 安全边界
 

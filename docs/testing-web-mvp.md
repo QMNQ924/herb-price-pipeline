@@ -7,9 +7,29 @@
 - “本机已证明”以对应日期、源码提交和实际结果为限；自动化命令的退出码与业务检查结果分别记录；
 - “目标服务器待证明”必须在装有 Docker、连接真实 MySQL 的目标服务器重新执行，不能由静态检查或模拟数据推断。
 
-2026-10-21 的历史本机验证覆盖代码提交 `55dadf7`。该提交已经包含公开目录一致性、停用药材访问边界、真实导入药材代码与公开目录的兼容处理、重复导入时的目录身份保持、用户端两位价格格式、生产依赖锁及其 Docker 缓存层优化、当时的 `master` 合并结果和此前全部 MVP 功能。第 2 节保留该次六药验收原始数量；九药与十二药段落保留各批历史事实，最新十七药结果单列。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
+2026-10-21 的历史本机验证覆盖代码提交 `55dadf7`。该提交已经包含公开目录一致性、停用药材访问边界、真实导入药材代码与公开目录的兼容处理、重复导入时的目录身份保持、用户端两位价格格式、生产依赖锁及其 Docker 缓存层优化、当时的 `master` 合并结果和此前全部 MVP 功能。第 2 节保留该次六药验收原始数量；九药、十二药与十七药段落保留各批历史事实，最新三十药结果单列。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
 
-### 2026-10-28 最新十七药验收
+### 2026-10-29 最新三十药验收
+
+公开目录源码提交为 `0db4a4350888af951f8b33b5724816dddf608004`。原十七项逐字段保持，按白芷、牛膝、山药、山茱萸、泽泻、牡丹皮、玄参、天麻、砂仁、酸枣仁、枸杞子、红花、杜仲追加至第 18–30 项，代表序列按安国、亳州、荷花池、玉林优先级及序列 ID 选择。来源仍为中药材天地网行情页对应的 `POST https://www.zyctd.com/api/data-service/api/v1/product/getSpecPrice`。身份与缺口见[本批覆盖记录](data/2026-10-29-thirty-herb-coverage.json)，正式 run、CSV 与质量报告 SHA-256 见[运行台账](data/2026-10-29-thirty-herb-runs.json)，自动化、导入、API 和浏览器结果见[三十药验证 JSON](data/2026-10-29-thirty-herb-local-verification.json)。
+
+本批十三药合计 51 个系列、122,932 行；牡丹皮为 3 系列，其余每味 4 系列。48 个系列有 `2020-01-01` 至 `2026-10-29` 的 2,493 个实际报价日，均缺 `2023-01-04`；山茱萸荷花池另缺 `2023-03-10` 至 `2023-03-12`，共 2,490 行。牛膝安国仅从 `2025-08-29` 起 427 行、亳州仅从 `2025-11-13` 起 351 行，均无变价；请求范围 2020–2026 不代表这两条系列实际取得完整历史。缺失原样保留，禁止将 CSV 行数或同价平台直接当作预测就绪证据。逐系列变价、最长同价平台与缺口明细保留在本地[正式审计](../.superpowers/thirty-herb/formal-audit.json)。
+
+牡丹皮荷花池没有取得可用规格，未配置；砂仁和酸枣仁本轮均为进口规格。山药、山茱萸安国代表系列各自没有同产地同规格跨市场组合，显示真实空态；牛膝、牡丹皮、天麻各为两市，枸杞子三市，其余新增药材四市。未混用不同产地、规格凑成比较。来源未声明重量单位，采集配置 `unit: null`、数据库 `unit_status=unknown`，公开 API、页面与 CSV 仅显示“元”。正式采集采用本地被忽略的 `.superpowers/thirty-herb/run_formal.py`、`run_all_formal.py` 与严格停止包装器，首次 429、401/403、登录或验证码即停；这是本地包装，不能据此称生产客户端的重试策略已更改。本轮收尾未重复请求源站。
+
+目录测试先记录预期的 `17 != 30` 失败；补配置后目录测试 13 项、首页 Vitest 15 项通过。完整自动化针对上述源码提交执行：Python 360 项通过，仅一条上游 `StarletteDeprecationWarning`；Vitest 13 文件、114 项通过；应用、Node 配置、测试三项类型检查退出码均为 0；Vite 构建转换 732 模块；Playwright E2E 全部 4 项通过，含杜仲 30→板蓝根 13→白芍 10→麦冬 8→黄芪 2 切换与首页三十卡片顺序断言。全部依赖、生产依赖两次 npm audit 均为 0 漏洞。使用主仓库 `.venv`、`PYTHONPATH=src`、全新唯一 C 盘 pytest 临时目录以及显式 Node/npm CLI。每条实际命令、退出码、时间与日志路径保存在[命令清单](../.superpowers/thirty-herb/automation/commands.json)，各日志及哈希摘要写入验证 JSON；其中一次误用不存在的聚焦测试文件名而返回退出码 4，随后已按真实测试路径重跑，原失败记录保留。
+
+全新本地 SQLite 通过正式 `import_collection_run` 导入全部三十味已核验批次：30 药、132 系列、315,637 条报价、0 修订。新增十三药在配置前后各重导一次，均新增 0、修订 0，未变行数与各自台账完全一致；再次应用公开配置后代码稳定。真实 TestClient 核验目录顺序、筛选组合、正价格趋势、首页、预测与单位；本批代表系列 2026 年趋势均为 302 点。预测状态为 `preparing`、未启用且 0 个预测点。
+
+实际 Chrome `156.0.8078.75` 无 API mock 连接本地 SQLite/FastAPI/Vite，完成新增十三药 × 五路由 × 1440×1000/375×800 两视口共 130 组业务检查、118 次直接 API/CSV 校验、442 条浏览器 API 响应及 26 次 CSV 下载。页面异常、失败 API 与页面级横向溢出均为 0；所有 CSV 下载字节有 UTF-8 BOM、七列公开中文表头、对应药名和“元”，每份 302 行。26 条附件导航 `net::ERR_ABORTED` 与下载成功并存，下载内容已经单独校验。首轮仅完成 12 组首页检查，杜仲切换后的加载状态晚于固定等待；原始报告、截图、当时脚本和服务日志保留在[首轮制品目录](../.superpowers/thirty-herb/browser-evidence/attempt1/)。仅验证脚本改为等待所选药材文案后重跑，生产源码未改。
+
+第二轮保存 107 张截图，含[三十药桌面首页](../.superpowers/thirty-herb/browser-evidence/thirty-herb-home-desktop.png)、[三十药手机首页](../.superpowers/thirty-herb/browser-evidence/thirty-herb-home-mobile.png)、[山药手机空态](../.superpowers/thirty-herb/browser-evidence/shanyao-comparison-mobile.png)，主代理已目视复核这三张；手机全页图在查看工具中缩得很窄，细小文字同时依靠桌面图和 DOM 断言核对。严格脚本最终仍为退出码 1，[原始浏览器报告](../.superpowers/thirty-herb/browser-evidence/browser-results.json)的 `status=failed` 保留：唯一控制台错误为 Vite `/favicon.ico` 404，触发完成 130 组业务后的零控制台错误断言，不能称整个脚本通过；本轮未扩大范围修复 favicon。
+
+自有 API/Vite 服务使用隐藏窗口启动，进程与日志保存在[生命周期记录](../.superpowers/thirty-herb/automation/service-lifecycle.json)。原 `Get-NetTCPConnection` 被系统拒绝访问，初始与末尾空数组不可作为端口证据，前置查询记为不可用；服务随后成功绑定且 HTTP 返回 200。结束时自有 API 启动器 PID 24508 与 Vite PID 9104 均已退出。另以[独立关闭记录](../.superpowers/thirty-herb/automation/shutdown-verification.json)确认 `netstat` 退出 0、8000/5173 无监听，两端五秒 socket 检查均返回 10061（连接被拒绝）；首轮两秒超时的 10035 结果保留且未当作关闭证据。主代理也独立复核了相同关闭结果。
+
+SQLite、原始响应、正式审计、自动化日志与截图均保留在 Git 忽略目录，Git 仅跟踪覆盖记录、台账与验证 JSON。以上证据限于本机 SQLite、FastAPI、Vite 和 Chrome，未验证 Docker、MySQL、Nginx、线上部署或服务器性能。
+
+### 2026-10-28 前批十七药验收
 
 公开目录源码提交为 `93893a0be7b02e6229ed77437d45a33d0284a1e8`：原十二项逐字段保持，按板蓝根、连翘、黄芩、桔梗、苍术追加至第 13–17 项，代表序列按安国、亳州、荷花池、玉林优先级及序列 ID 选择。来源仍为中药材天地网行情页对应的 `POST https://www.zyctd.com/api/data-service/api/v1/product/getSpecPrice`，身份与覆盖见[本批覆盖记录](data/2026-10-28-next-five-herb-coverage.json)，正式 run、CSV 和质量报告哈希见[运行台账](data/2026-10-28-next-five-herb-runs.json)，导入与浏览器结果见[十七药验证 JSON](data/2026-10-28-next-five-herb-local-verification.json)。来源未声明重量单位，采集配置保留 `unit: null`，公开 API、页面和 CSV 显示“元”，不推断“元/公斤”。
 
@@ -225,7 +245,7 @@ python -m pytest tests/test_compose_config.py -q
 
 ## 3. 本机未证明
 
-2026-10-21 历史环境检查结果为（最新十七药联调同样未执行 Docker/MySQL/Nginx 部署验收）：
+2026-10-21 历史环境检查结果为（最新三十药联调同样未执行 Docker/MySQL/Nginx 部署验收）：
 
 ```text
 DOCKER_COMMAND=missing
@@ -240,7 +260,7 @@ MYSQL_3306_LISTENERS=0
 - 容器内 `nginx -t`；
 - MySQL、API、Nginx 三个服务的真实健康状态；
 - Alembic 和 `configure-display` 对真实 MySQL 的执行结果；
-- `/api/v1/herbs` 从真实服务器数据库返回十七种药材；
+- `/api/v1/herbs` 从真实服务器数据库返回三十种药材；
 - 页面通过 Nginx 读取真实价格；
 - 容器重启后的数据持久性；
 - 真实 CSV 在常用表格软件中的中文显示；
@@ -262,7 +282,7 @@ docker compose --env-file .env run --rm --no-deps nginx nginx -t
 
 三条命令都必须退出码为 0。`nginx -t` 必须明确报告配置语法有效。
 
-### 4.2 服务健康与真实十七药材
+### 4.2 服务健康与真实三十药材
 
 ```bash
 docker compose --env-file .env up -d mysql api nginx
@@ -271,14 +291,14 @@ curl -fsS http://127.0.0.1/healthz
 curl -fsS http://127.0.0.1/api/v1/health
 curl -fsS http://127.0.0.1/api/v1/herbs -o /tmp/herbs.json
 jq -e '
-  length == 17 and
-  ([.[].name] == ["党参","黄芪","当归","甘草","白术","茯苓","丹参","麦冬","川芎","白芍","黄连","金银花","板蓝根","连翘","黄芩","桔梗","苍术"])
+  length == 30 and
+  ([.[].name] == ["党参","黄芪","当归","甘草","白术","茯苓","丹参","麦冬","川芎","白芍","黄连","金银花","板蓝根","连翘","黄芩","桔梗","苍术","白芷","牛膝","山药","山茱萸","泽泻","牡丹皮","玄参","天麻","砂仁","酸枣仁","枸杞子","红花","杜仲"])
 ' /tmp/herbs.json
 ```
 
 `docker compose ps` 中 `mysql`、`api`、`nginx` 必须均为 `healthy`，`app` 不常驻。
 
-继续为十七个返回项逐个调用筛选接口，并从每种药材的 `primary_series_id` 调用摘要与趋势接口。至少确认每种药材有真实报价日期和价格；不能只检查数组长度。
+继续为三十个返回项逐个调用筛选接口，并从每种药材的 `primary_series_id` 调用摘要与趋势接口。至少确认每种药材有真实报价日期和价格；不能只检查数组长度。
 
 ### 4.3 单页路由刷新与 API 代理
 
@@ -407,7 +427,7 @@ docker compose --env-file .env logs --since=10m api mysql nginx
 
 每项记录“通过/不通过、时间、浏览器、药材/筛选条件、截图或响应证据”。
 
-1. 十七种药材（党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎、白芍、黄连、金银花、板蓝根、连翘、黄芩、桔梗、苍术）均可切换，并能从真实数据库显示对应的报价日期和价格；
+1. 三十种药材均按公开配置顺序展示并可切换，原十七味及新增白芷、牛膝、山药、山茱萸、泽泻、牡丹皮、玄参、天麻、砂仁、酸枣仁、枸杞子、红花、杜仲能从真实数据库显示对应的报价日期和价格；
 2. 药材、市场、产地、规格、日期筛选只允许真实组合，日度与月度结果可切换；
 3. 最高价、最低价、均价、区间涨跌、7 日和 30 日涨跌符合接口口径，缺少基准时显示“暂无足够历史数据”而不是 0%；
 4. 市场对比只包含同药材、同产地、同规格和共同报价日期，不混用不同规格或不同日期；
@@ -431,7 +451,7 @@ nginx -t：
 Alembic 版本：
 configure-display：
 mysql/api/nginx 健康状态：
-十七种药材及每种真实报价证据（含板蓝根、连翘、黄芩、桔梗、苍术）：
+三十种药材及每种真实报价证据（含白芷至杜仲新增十三味）：
 页面路由刷新：
 响应头：
 限流：
