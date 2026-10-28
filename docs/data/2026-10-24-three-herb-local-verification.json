@@ -1,0 +1,832 @@
+{
+  "scope": "local_sqlite_api",
+  "checked_at": "2026-10-28T05:46:26.222217+00:00",
+  "inputs": {
+    "党参": {
+      "root": "base_checkout",
+      "config": "config/series.json",
+      "run_id": "20261014T104104891034Z",
+      "csv_sha256": "a82754808d4270e6a8a815dbf136698fc91da963f4fad10f0a628eae36ef26d3",
+      "quality_sha256": "0a5a4c89f3ce5af7bf56efd8c2c8b1f569ddfda222112f0fd3a4a6663272823e"
+    },
+    "黄芪": {
+      "root": "base_checkout",
+      "config": "config/herbs/huangqi.json",
+      "run_id": "20261015T072242518032Z",
+      "csv_sha256": "2f70d42668d7ae129d573fda2472f50ed81dba682958bf5dce480ce12d43d672",
+      "quality_sha256": "441e2a94313de77dd29629e967c0702233f7b3f3a7cec139605f3a14cf8bcd1e"
+    },
+    "当归": {
+      "root": "base_checkout",
+      "config": "config/herbs/danggui.json",
+      "run_id": "20261015T072412829149Z",
+      "csv_sha256": "60530f5e116b7ea77e61719e96db34b0ff3b078c5f720993e8eb2f1a3a429157",
+      "quality_sha256": "7ea4008ec013db8f19cde55020ef31fa08bceb2fcf74dd97475b776a658f07ef"
+    },
+    "甘草": {
+      "root": "base_checkout",
+      "config": "config/herbs/gancao.json",
+      "run_id": "20261015T072446923258Z",
+      "csv_sha256": "6a97e0f37fcf1930fda6af6943892e8caed25c3c0e676d6fbd01419231fb82c5",
+      "quality_sha256": "3a455648eda72625fb774c2a839d92640b20404a329ec71f306ed61e97f31b89"
+    },
+    "白术": {
+      "root": "base_checkout",
+      "config": "config/herbs/baizhu.json",
+      "run_id": "20261015T072522098903Z",
+      "csv_sha256": "978451d1cd5e004e325e60f3de7e1be9ee0f4d481476019ecd2bca3fe31929c3",
+      "quality_sha256": "b139067ea3cf29f1dbde484cd60ff178ef7023e07b48ed99bdaea51668da0c69"
+    },
+    "茯苓": {
+      "root": "base_checkout",
+      "config": "config/herbs/fuling.json",
+      "run_id": "20261015T072605547209Z",
+      "csv_sha256": "ae48ae51fd95da28f9de54085f601a52b415d48831a4ab129de6d2706d79bb54",
+      "quality_sha256": "b8008bb2220a175abc57e5ca53355ab423a536556d504bcbd6ac6497c5b20b25"
+    },
+    "丹参": {
+      "root": "current_worktree",
+      "config": "config/herbs/danshen.json",
+      "run_id": "20261027T104434994163Z",
+      "csv_sha256": "ca07d64ece26372d452b992ec1ef7fb29ba32e88fc9f070d9277fb7c58d5c9a6",
+      "quality_sha256": "9e50ff9307bee2b61e58fcd7423f5d1ca1dd5db0cc187c29065adc54a4f3d41e"
+    },
+    "麦冬": {
+      "root": "current_worktree",
+      "config": "config/herbs/maidong.json",
+      "run_id": "20261027T104541223360Z",
+      "csv_sha256": "81a2dd5d4f436ba10ca0e4e03d4c1452aa56431a42a4c1a5d1acbb33e12a2954",
+      "quality_sha256": "46bef5729f5a0dd7548148199315337a76d1efa03c117c7c48b2781707b6fdc6"
+    },
+    "川芎": {
+      "root": "current_worktree",
+      "config": "config/herbs/chuanxiong.json",
+      "run_id": "20261027T104803727372Z",
+      "csv_sha256": "7a80dd095ce87f52264150f292a558b4f9bf8b879362ee5836ec68b261a255d1",
+      "quality_sha256": "38243a09ebb3a17ae56b7227329246bdc9f966dcaa3a78d16f7f24d1251672e9"
+    }
+  },
+  "raw_artifact_validation": "formal importer resolves each CSV raw_path within its input root and verifies raw_sha256",
+  "display": {
+    "configured": 9
+  },
+  "totals": {
+    "herbs": 9,
+    "series": 50,
+    "observations": 115453,
+    "revisions": 0
+  },
+  "first_imports": {
+    "党参": {
+      "run_id": "20261014T104104891034Z",
+      "inserted_observations": 19239,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 8
+    },
+    "黄芪": {
+      "run_id": "20261015T072242518032Z",
+      "inserted_observations": 9916,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 4
+    },
+    "当归": {
+      "run_id": "20261015T072412829149Z",
+      "inserted_observations": 13337,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 7
+    },
+    "甘草": {
+      "run_id": "20261015T072446923258Z",
+      "inserted_observations": 13321,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 7
+    },
+    "白术": {
+      "run_id": "20261015T072522098903Z",
+      "inserted_observations": 17353,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 7
+    },
+    "茯苓": {
+      "run_id": "20261015T072605547209Z",
+      "inserted_observations": 12395,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 5
+    },
+    "丹参": {
+      "run_id": "20261027T104434994163Z",
+      "inserted_observations": 9964,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 4
+    },
+    "麦冬": {
+      "run_id": "20261027T104541223360Z",
+      "inserted_observations": 9964,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 4
+    },
+    "川芎": {
+      "run_id": "20261027T104803727372Z",
+      "inserted_observations": 9964,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 4
+    }
+  },
+  "new_first_imports": {
+    "丹参": {
+      "run_id": "20261027T104434994163Z",
+      "inserted_observations": 9964,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 4
+    },
+    "麦冬": {
+      "run_id": "20261027T104541223360Z",
+      "inserted_observations": 9964,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 4
+    },
+    "川芎": {
+      "run_id": "20261027T104803727372Z",
+      "inserted_observations": 9964,
+      "unchanged_observations": 0,
+      "revised_observations": 0,
+      "series_count": 4
+    }
+  },
+  "new_reimports": {
+    "丹参": {
+      "run_id": "20261027T104434994163Z",
+      "inserted_observations": 0,
+      "unchanged_observations": 9964,
+      "revised_observations": 0,
+      "series_count": 4
+    },
+    "麦冬": {
+      "run_id": "20261027T104541223360Z",
+      "inserted_observations": 0,
+      "unchanged_observations": 9964,
+      "revised_observations": 0,
+      "series_count": 4
+    },
+    "川芎": {
+      "run_id": "20261027T104803727372Z",
+      "inserted_observations": 0,
+      "unchanged_observations": 9964,
+      "revised_observations": 0,
+      "series_count": 4
+    }
+  },
+  "post_display_reimports": {
+    "丹参": {
+      "run_id": "20261027T104434994163Z",
+      "inserted_observations": 0,
+      "unchanged_observations": 9964,
+      "revised_observations": 0,
+      "series_count": 4
+    },
+    "麦冬": {
+      "run_id": "20261027T104541223360Z",
+      "inserted_observations": 0,
+      "unchanged_observations": 9964,
+      "revised_observations": 0,
+      "series_count": 4
+    },
+    "川芎": {
+      "run_id": "20261027T104803727372Z",
+      "inserted_observations": 0,
+      "unchanged_observations": 9964,
+      "revised_observations": 0,
+      "series_count": 4
+    }
+  },
+  "display_reapply": {
+    "configured": 9
+  },
+  "public_codes_stable_after_reimport_and_display": true,
+  "api": {
+    "catalog_names": [
+      "党参",
+      "黄芪",
+      "当归",
+      "甘草",
+      "白术",
+      "茯苓",
+      "丹参",
+      "麦冬",
+      "川芎"
+    ],
+    "catalog": [
+      {
+        "id": 1,
+        "code": "dangshen",
+        "name": "党参",
+        "primary_series_id": 1
+      },
+      {
+        "id": 2,
+        "code": "huangqi",
+        "name": "黄芪",
+        "primary_series_id": 9
+      },
+      {
+        "id": 3,
+        "code": "danggui",
+        "name": "当归",
+        "primary_series_id": 14
+      },
+      {
+        "id": 4,
+        "code": "gancao",
+        "name": "甘草",
+        "primary_series_id": 23
+      },
+      {
+        "id": 5,
+        "code": "baizhu",
+        "name": "白术",
+        "primary_series_id": 27
+      },
+      {
+        "id": 6,
+        "code": "fuling",
+        "name": "茯苓",
+        "primary_series_id": 35
+      },
+      {
+        "id": 7,
+        "code": "danshen",
+        "name": "丹参",
+        "primary_series_id": 39
+      },
+      {
+        "id": 8,
+        "code": "maidong",
+        "name": "麦冬",
+        "primary_series_id": 43
+      },
+      {
+        "id": 9,
+        "code": "chuanxiong",
+        "name": "川芎",
+        "primary_series_id": 47
+      }
+    ],
+    "new_herbs": {
+      "丹参": {
+        "public_code": "danshen",
+        "herb_id": 7,
+        "primary_series_id": 39,
+        "filter_combinations": 4,
+        "filters": {
+          "markets": [
+            {
+              "id": 1,
+              "code": "market_2b911464edb32b5f",
+              "name": "安国药市"
+            },
+            {
+              "id": 2,
+              "code": "market_894b165287178503",
+              "name": "亳州药市"
+            },
+            {
+              "id": 3,
+              "code": "market_da3023b95dc6e0ef",
+              "name": "荷花池药市"
+            },
+            {
+              "id": 4,
+              "code": "market_c5e031dc573e7afd",
+              "name": "玉林药市"
+            }
+          ],
+          "origins": [
+            {
+              "id": 7,
+              "code": "region_a9b01d90ceb1bb6d",
+              "name": "山东"
+            },
+            {
+              "id": 2,
+              "code": "region_2bb75b35cfcc02e2",
+              "name": "较广"
+            }
+          ],
+          "specifications": [
+            {
+              "id": 21,
+              "name": "统个"
+            }
+          ],
+          "combinations": [
+            {
+              "series_id": 39,
+              "market_id": 1,
+              "market_code": "market_2b911464edb32b5f",
+              "market_name": "安国药市",
+              "origin_id": 7,
+              "origin_code": "region_a9b01d90ceb1bb6d",
+              "origin_name": "山东",
+              "specification_id": 21,
+              "specification_name": "统个"
+            },
+            {
+              "series_id": 40,
+              "market_id": 2,
+              "market_code": "market_894b165287178503",
+              "market_name": "亳州药市",
+              "origin_id": 7,
+              "origin_code": "region_a9b01d90ceb1bb6d",
+              "origin_name": "山东",
+              "specification_id": 21,
+              "specification_name": "统个"
+            },
+            {
+              "series_id": 41,
+              "market_id": 3,
+              "market_code": "market_da3023b95dc6e0ef",
+              "market_name": "荷花池药市",
+              "origin_id": 2,
+              "origin_code": "region_2bb75b35cfcc02e2",
+              "origin_name": "较广",
+              "specification_id": 21,
+              "specification_name": "统个"
+            },
+            {
+              "series_id": 42,
+              "market_id": 4,
+              "market_code": "market_c5e031dc573e7afd",
+              "market_name": "玉林药市",
+              "origin_id": 7,
+              "origin_code": "region_a9b01d90ceb1bb6d",
+              "origin_name": "山东",
+              "specification_id": 21,
+              "specification_name": "统个"
+            }
+          ]
+        },
+        "trend_query": {
+          "series_id": 39,
+          "start_date": "2026-01-01",
+          "end_date": "2026-12-31",
+          "granularity": "day"
+        },
+        "trend_points_2026": 300,
+        "trend_first_point": {
+          "date": "2026-01-01",
+          "price": "11.0000",
+          "label": "价格"
+        },
+        "trend_last_point": {
+          "date": "2026-10-27",
+          "price": "13.0000",
+          "label": "价格"
+        },
+        "dashboard": {
+          "data_as_of": "2026-10-27",
+          "summary": {
+            "latest_price": "13.0000",
+            "latest_date": "2026-10-27",
+            "highest_price": "23.0000",
+            "lowest_price": "10.0000",
+            "average_price": "15.6216",
+            "range_change_percent": "18.18",
+            "change_7d_percent": "0.00",
+            "change_7d_baseline_date": "2026-10-20",
+            "change_30d_percent": "0.00",
+            "change_30d_baseline_date": "2026-09-27",
+            "currency": "CNY",
+            "display_unit": "元"
+          },
+          "trend_range": "1y",
+          "trend_points": 366,
+          "new_herb_overview": [
+            {
+              "herb_id": 7,
+              "herb_code": "danshen",
+              "herb_name": "丹参",
+              "series_id": 39,
+              "latest_price": "13.0000",
+              "latest_date": "2026-10-27",
+              "change_30d_percent": "0.00",
+              "change_30d_baseline_date": "2026-09-27",
+              "currency": "CNY",
+              "display_unit": "元"
+            },
+            {
+              "herb_id": 8,
+              "herb_code": "maidong",
+              "herb_name": "麦冬",
+              "series_id": 43,
+              "latest_price": "60.0000",
+              "latest_date": "2026-10-27",
+              "change_30d_percent": "0.00",
+              "change_30d_baseline_date": "2026-09-27",
+              "currency": "CNY",
+              "display_unit": "元"
+            },
+            {
+              "herb_id": 9,
+              "herb_code": "chuanxiong",
+              "herb_name": "川芎",
+              "series_id": 47,
+              "latest_price": "14.0000",
+              "latest_date": "2026-10-27",
+              "change_30d_percent": "0.00",
+              "change_30d_baseline_date": "2026-09-27",
+              "currency": "CNY",
+              "display_unit": "元"
+            }
+          ],
+          "prediction": {
+            "enabled": false,
+            "status": "preparing",
+            "message": "预测模型正在准备中",
+            "points": []
+          }
+        },
+        "display_unit": "元",
+        "currency": "CNY",
+        "display_unit_fields_checked": 23,
+        "prediction": {
+          "enabled": false,
+          "status": "preparing",
+          "message": "预测模型正在准备中",
+          "points": []
+        }
+      },
+      "麦冬": {
+        "public_code": "maidong",
+        "herb_id": 8,
+        "primary_series_id": 43,
+        "filter_combinations": 4,
+        "filters": {
+          "markets": [
+            {
+              "id": 1,
+              "code": "market_2b911464edb32b5f",
+              "name": "安国药市"
+            },
+            {
+              "id": 2,
+              "code": "market_894b165287178503",
+              "name": "亳州药市"
+            },
+            {
+              "id": 3,
+              "code": "market_da3023b95dc6e0ef",
+              "name": "荷花池药市"
+            },
+            {
+              "id": 4,
+              "code": "market_c5e031dc573e7afd",
+              "name": "玉林药市"
+            }
+          ],
+          "origins": [
+            {
+              "id": 8,
+              "code": "region_981aae92d74e28dd",
+              "name": "四川"
+            }
+          ],
+          "specifications": [
+            {
+              "id": 22,
+              "name": "统"
+            }
+          ],
+          "combinations": [
+            {
+              "series_id": 43,
+              "market_id": 1,
+              "market_code": "market_2b911464edb32b5f",
+              "market_name": "安国药市",
+              "origin_id": 8,
+              "origin_code": "region_981aae92d74e28dd",
+              "origin_name": "四川",
+              "specification_id": 22,
+              "specification_name": "统"
+            },
+            {
+              "series_id": 44,
+              "market_id": 2,
+              "market_code": "market_894b165287178503",
+              "market_name": "亳州药市",
+              "origin_id": 8,
+              "origin_code": "region_981aae92d74e28dd",
+              "origin_name": "四川",
+              "specification_id": 22,
+              "specification_name": "统"
+            },
+            {
+              "series_id": 45,
+              "market_id": 3,
+              "market_code": "market_da3023b95dc6e0ef",
+              "market_name": "荷花池药市",
+              "origin_id": 8,
+              "origin_code": "region_981aae92d74e28dd",
+              "origin_name": "四川",
+              "specification_id": 22,
+              "specification_name": "统"
+            },
+            {
+              "series_id": 46,
+              "market_id": 4,
+              "market_code": "market_c5e031dc573e7afd",
+              "market_name": "玉林药市",
+              "origin_id": 8,
+              "origin_code": "region_981aae92d74e28dd",
+              "origin_name": "四川",
+              "specification_id": 22,
+              "specification_name": "统"
+            }
+          ]
+        },
+        "trend_query": {
+          "series_id": 43,
+          "start_date": "2026-01-01",
+          "end_date": "2026-12-31",
+          "granularity": "day"
+        },
+        "trend_points_2026": 300,
+        "trend_first_point": {
+          "date": "2026-01-01",
+          "price": "140.0000",
+          "label": "价格"
+        },
+        "trend_last_point": {
+          "date": "2026-10-27",
+          "price": "60.0000",
+          "label": "价格"
+        },
+        "dashboard": {
+          "data_as_of": "2026-10-27",
+          "summary": {
+            "latest_price": "60.0000",
+            "latest_date": "2026-10-27",
+            "highest_price": "160.0000",
+            "lowest_price": "45.0000",
+            "average_price": "92.4833",
+            "range_change_percent": "27.66",
+            "change_7d_percent": "0.00",
+            "change_7d_baseline_date": "2026-10-20",
+            "change_30d_percent": "0.00",
+            "change_30d_baseline_date": "2026-09-27",
+            "currency": "CNY",
+            "display_unit": "元"
+          },
+          "trend_range": "1y",
+          "trend_points": 366,
+          "new_herb_overview": [
+            {
+              "herb_id": 7,
+              "herb_code": "danshen",
+              "herb_name": "丹参",
+              "series_id": 39,
+              "latest_price": "13.0000",
+              "latest_date": "2026-10-27",
+              "change_30d_percent": "0.00",
+              "change_30d_baseline_date": "2026-09-27",
+              "currency": "CNY",
+              "display_unit": "元"
+            },
+            {
+              "herb_id": 8,
+              "herb_code": "maidong",
+              "herb_name": "麦冬",
+              "series_id": 43,
+              "latest_price": "60.0000",
+              "latest_date": "2026-10-27",
+              "change_30d_percent": "0.00",
+              "change_30d_baseline_date": "2026-09-27",
+              "currency": "CNY",
+              "display_unit": "元"
+            },
+            {
+              "herb_id": 9,
+              "herb_code": "chuanxiong",
+              "herb_name": "川芎",
+              "series_id": 47,
+              "latest_price": "14.0000",
+              "latest_date": "2026-10-27",
+              "change_30d_percent": "0.00",
+              "change_30d_baseline_date": "2026-09-27",
+              "currency": "CNY",
+              "display_unit": "元"
+            }
+          ],
+          "prediction": {
+            "enabled": false,
+            "status": "preparing",
+            "message": "预测模型正在准备中",
+            "points": []
+          }
+        },
+        "display_unit": "元",
+        "currency": "CNY",
+        "display_unit_fields_checked": 23,
+        "prediction": {
+          "enabled": false,
+          "status": "preparing",
+          "message": "预测模型正在准备中",
+          "points": []
+        }
+      },
+      "川芎": {
+        "public_code": "chuanxiong",
+        "herb_id": 9,
+        "primary_series_id": 47,
+        "filter_combinations": 4,
+        "filters": {
+          "markets": [
+            {
+              "id": 1,
+              "code": "market_2b911464edb32b5f",
+              "name": "安国药市"
+            },
+            {
+              "id": 2,
+              "code": "market_894b165287178503",
+              "name": "亳州药市"
+            },
+            {
+              "id": 3,
+              "code": "market_da3023b95dc6e0ef",
+              "name": "荷花池药市"
+            },
+            {
+              "id": 4,
+              "code": "market_c5e031dc573e7afd",
+              "name": "玉林药市"
+            }
+          ],
+          "origins": [
+            {
+              "id": 8,
+              "code": "region_981aae92d74e28dd",
+              "name": "四川"
+            }
+          ],
+          "specifications": [
+            {
+              "id": 23,
+              "name": "炕统个"
+            }
+          ],
+          "combinations": [
+            {
+              "series_id": 47,
+              "market_id": 1,
+              "market_code": "market_2b911464edb32b5f",
+              "market_name": "安国药市",
+              "origin_id": 8,
+              "origin_code": "region_981aae92d74e28dd",
+              "origin_name": "四川",
+              "specification_id": 23,
+              "specification_name": "炕统个"
+            },
+            {
+              "series_id": 48,
+              "market_id": 2,
+              "market_code": "market_894b165287178503",
+              "market_name": "亳州药市",
+              "origin_id": 8,
+              "origin_code": "region_981aae92d74e28dd",
+              "origin_name": "四川",
+              "specification_id": 23,
+              "specification_name": "炕统个"
+            },
+            {
+              "series_id": 49,
+              "market_id": 3,
+              "market_code": "market_da3023b95dc6e0ef",
+              "market_name": "荷花池药市",
+              "origin_id": 8,
+              "origin_code": "region_981aae92d74e28dd",
+              "origin_name": "四川",
+              "specification_id": 23,
+              "specification_name": "炕统个"
+            },
+            {
+              "series_id": 50,
+              "market_id": 4,
+              "market_code": "market_c5e031dc573e7afd",
+              "market_name": "玉林药市",
+              "origin_id": 8,
+              "origin_code": "region_981aae92d74e28dd",
+              "origin_name": "四川",
+              "specification_id": 23,
+              "specification_name": "炕统个"
+            }
+          ]
+        },
+        "trend_query": {
+          "series_id": 47,
+          "start_date": "2026-01-01",
+          "end_date": "2026-12-31",
+          "granularity": "day"
+        },
+        "trend_points_2026": 300,
+        "trend_first_point": {
+          "date": "2026-01-01",
+          "price": "14.0000",
+          "label": "价格"
+        },
+        "trend_last_point": {
+          "date": "2026-10-27",
+          "price": "14.0000",
+          "label": "价格"
+        },
+        "dashboard": {
+          "data_as_of": "2026-10-27",
+          "summary": {
+            "latest_price": "14.0000",
+            "latest_date": "2026-10-27",
+            "highest_price": "46.0000",
+            "lowest_price": "13.8000",
+            "average_price": "23.6152",
+            "range_change_percent": "-30.00",
+            "change_7d_percent": "0.00",
+            "change_7d_baseline_date": "2026-10-20",
+            "change_30d_percent": "0.00",
+            "change_30d_baseline_date": "2026-09-27",
+            "currency": "CNY",
+            "display_unit": "元"
+          },
+          "trend_range": "1y",
+          "trend_points": 366,
+          "new_herb_overview": [
+            {
+              "herb_id": 7,
+              "herb_code": "danshen",
+              "herb_name": "丹参",
+              "series_id": 39,
+              "latest_price": "13.0000",
+              "latest_date": "2026-10-27",
+              "change_30d_percent": "0.00",
+              "change_30d_baseline_date": "2026-09-27",
+              "currency": "CNY",
+              "display_unit": "元"
+            },
+            {
+              "herb_id": 8,
+              "herb_code": "maidong",
+              "herb_name": "麦冬",
+              "series_id": 43,
+              "latest_price": "60.0000",
+              "latest_date": "2026-10-27",
+              "change_30d_percent": "0.00",
+              "change_30d_baseline_date": "2026-09-27",
+              "currency": "CNY",
+              "display_unit": "元"
+            },
+            {
+              "herb_id": 9,
+              "herb_code": "chuanxiong",
+              "herb_name": "川芎",
+              "series_id": 47,
+              "latest_price": "14.0000",
+              "latest_date": "2026-10-27",
+              "change_30d_percent": "0.00",
+              "change_30d_baseline_date": "2026-09-27",
+              "currency": "CNY",
+              "display_unit": "元"
+            }
+          ],
+          "prediction": {
+            "enabled": false,
+            "status": "preparing",
+            "message": "预测模型正在准备中",
+            "points": []
+          }
+        },
+        "display_unit": "元",
+        "currency": "CNY",
+        "display_unit_fields_checked": 23,
+        "prediction": {
+          "enabled": false,
+          "status": "preparing",
+          "message": "预测模型正在准备中",
+          "points": []
+        }
+      }
+    },
+    "prediction_status": {
+      "enabled": false,
+      "status": "preparing",
+      "message": "预测模型正在准备中"
+    }
+  }
+}
