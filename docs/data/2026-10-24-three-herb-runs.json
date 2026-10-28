@@ -1,0 +1,33 @@
+{
+  "period": {
+    "start_year": 2020,
+    "end_year": 2026
+  },
+  "checked_at": "2026-10-27T10:48:22.860310+00:00",
+  "runs": {
+    "丹参": {
+      "config": "config/herbs/danshen.json",
+      "run_id": "20261027T104434994163Z",
+      "series_count": 4,
+      "record_count": 9964,
+      "quality_sha256": "9e50ff9307bee2b61e58fcd7423f5d1ca1dd5db0cc187c29065adc54a4f3d41e",
+      "csv_sha256": "ca07d64ece26372d452b992ec1ef7fb29ba32e88fc9f070d9277fb7c58d5c9a6"
+    },
+    "麦冬": {
+      "config": "config/herbs/maidong.json",
+      "run_id": "20261027T104541223360Z",
+      "series_count": 4,
+      "record_count": 9964,
+      "quality_sha256": "46bef5729f5a0dd7548148199315337a76d1efa03c117c7c48b2781707b6fdc6",
+      "csv_sha256": "81a2dd5d4f436ba10ca0e4e03d4c1452aa56431a42a4c1a5d1acbb33e12a2954"
+    },
+    "川芎": {
+      "config": "config/herbs/chuanxiong.json",
+      "run_id": "20261027T104803727372Z",
+      "series_count": 4,
+      "record_count": 9964,
+      "quality_sha256": "38243a09ebb3a17ae56b7227329246bdc9f966dcaa3a78d16f7f24d1251672e9",
+      "csv_sha256": "7a80dd095ce87f52264150f292a558b4f9bf8b879362ee5836ec68b261a255d1"
+    }
+  }
+}
