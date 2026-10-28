@@ -55,6 +55,21 @@ EXPECTED_DISPLAY_CONFIG = [
         "primary_series_code": "zyctd-fuling-anguo-anhui-zhongxinding",
         "display_order": 6,
     },
+    {
+        "herb_code": "danshen",
+        "primary_series_code": "zyctd-danshen-anguo-shandong-tongge",
+        "display_order": 7,
+    },
+    {
+        "herb_code": "maidong",
+        "primary_series_code": "zyctd-maidong-anguo-sichuan-tong",
+        "display_order": 8,
+    },
+    {
+        "herb_code": "chuanxiong",
+        "primary_series_code": "zyctd-chuanxiong-anguo-sichuan-kangtongge",
+        "display_order": 9,
+    },
 ]
 
 
@@ -388,8 +403,8 @@ def test_repository_display_config_has_expected_entries_in_order() -> None:
     market_rank = {"安国药市": 0, "亳州药市": 1, "荷花池药市": 2, "玉林药市": 3}
     additions = []
     for display_order, (herb_code, herb_name) in enumerate(
-        [("danshen", "丹参"), ("maidong", "麦冬"), ("chuanxiong", "川芎")],
-        start=7,
+        [("baishao", "白芍"), ("huanglian", "黄连"), ("jinyinhua", "金银花")],
+        start=10,
     ):
         series = load_series(config_path.parent / "herbs" / f"{herb_code}.json")
         assert all(item.herb == herb_name for item in series)
@@ -405,5 +420,5 @@ def test_repository_display_config_has_expected_entries_in_order() -> None:
             }
         )
 
-    assert len(document["herbs"]) == 9
+    assert len(document["herbs"]) == 12
     assert document == {"herbs": EXPECTED_DISPLAY_CONFIG + additions}

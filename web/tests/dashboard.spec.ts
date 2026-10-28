@@ -42,6 +42,9 @@ const herbs: Herb[] = [
   { id: 7, code: 'danshen', name: '丹参', primary_series_id: 701 },
   { id: 8, code: 'maidong', name: '麦冬', primary_series_id: 801 },
   { id: 9, code: 'chuanxiong', name: '川芎', primary_series_id: 901 },
+  { id: 10, code: 'baishao', name: '白芍', primary_series_id: 1001 },
+  { id: 11, code: 'huanglian', name: '黄连', primary_series_id: 1101 },
+  { id: 12, code: 'jinyinhua', name: '金银花', primary_series_id: 1201 },
 ]
 
 const trendPoints = [
@@ -241,6 +244,9 @@ describe('首页仪表盘', () => {
       '丹参',
       '麦冬',
       '川芎',
+      '白芍',
+      '黄连',
+      '金银花',
     ])
     expect(wrapper.text()).toContain('数据截至 2026年3月1日')
   })

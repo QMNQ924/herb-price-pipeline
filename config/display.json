@@ -44,6 +44,21 @@
       "herb_code": "chuanxiong",
       "primary_series_code": "zyctd-chuanxiong-anguo-sichuan-kangtongge",
       "display_order": 9
+    },
+    {
+      "herb_code": "baishao",
+      "primary_series_code": "zyctd-baishao-anguo-anhui-sansiji",
+      "display_order": 10
+    },
+    {
+      "herb_code": "huanglian",
+      "primary_series_code": "zyctd-huanglian-anguo-chongqing-jizhaotong",
+      "display_order": 11
+    },
+    {
+      "herb_code": "jinyinhua",
+      "primary_series_code": "zyctd-jinyinhua-anguo-shandong-yijibaihua",
+      "display_order": 12
     }
   ]
 }
