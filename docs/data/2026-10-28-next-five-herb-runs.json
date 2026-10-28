@@ -1,0 +1,49 @@
+{
+  "period": {
+    "start_year": 2020,
+    "end_year": 2026
+  },
+  "checked_at": "2026-10-28T08:04:42.343015+00:00",
+  "runs": {
+    "板蓝根": {
+      "config": "config/herbs/banlangen.json",
+      "run_id": "20261028T080220855821Z",
+      "series_count": 4,
+      "record_count": 9968,
+      "quality_sha256": "86a6eb26c4ed005804a5b16d4b2ea3ca7332855a08fa8d1105b43d955e9676cf",
+      "csv_sha256": "b072d57d44bb13ba4f0435f05a91efce1098cb465f3a3c5aff7d7dc5372436f9"
+    },
+    "连翘": {
+      "config": "config/herbs/lianqiao.json",
+      "run_id": "20261028T080239027089Z",
+      "series_count": 4,
+      "record_count": 9968,
+      "quality_sha256": "ac4de1168b2abfb58a2067abeda29bddde6aaf0a8864ec926eeb1449681a5df3",
+      "csv_sha256": "de0ad4fc1b90f2f9a9d3555dbfaa7204e713daab9aba83d510dd4b60385d9874"
+    },
+    "黄芩": {
+      "config": "config/herbs/huangqin.json",
+      "run_id": "20261028T080256777441Z",
+      "series_count": 4,
+      "record_count": 9968,
+      "quality_sha256": "645851fb60262da61cc5e204f6e39f06d71be93ecd78e129e5276d05b09a0346",
+      "csv_sha256": "487afe1b5bfb037237d3f8a1b74a1ea97818fe7db4829885d623497225b67fce"
+    },
+    "桔梗": {
+      "config": "config/herbs/jiegeng.json",
+      "run_id": "20261028T080317445440Z",
+      "series_count": 3,
+      "record_count": 7476,
+      "quality_sha256": "08f73deade9d3fa28dcdcdc00ebf701a50f29c5760514bdf195407bccebea110",
+      "csv_sha256": "3a8e4de2edc5ed78a2edaf7b5b4f26716539d5ded6706441a09d935659d907b0"
+    },
+    "苍术": {
+      "config": "config/herbs/cangzhu.json",
+      "run_id": "20261028T080331209427Z",
+      "series_count": 4,
+      "record_count": 9968,
+      "quality_sha256": "32fd28a6d3ed7ccaf731143199e19f2ec2d449d7b356b7218099403a65b08570",
+      "csv_sha256": "134c49970ebf6b5bcbd2e7fd37ff82492878cf937358b97c147b24b59bba8a59"
+    }
+  }
+}
