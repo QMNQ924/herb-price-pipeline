@@ -17,6 +17,9 @@ THREE_HERB_COVERAGE_PATH = (
 NEXT_THREE_HERB_COVERAGE_PATH = (
     ROOT / "docs" / "data" / "2026-10-28-next-three-herb-coverage.json"
 )
+NEXT_FIVE_HERB_COVERAGE_PATH = (
+    ROOT / "docs" / "data" / "2026-10-28-next-five-herb-coverage.json"
+)
 
 FIVE_HERBS = {
     "huangqi.json": "黄芪",
@@ -34,6 +37,13 @@ NEXT_THREE_HERBS = {
     "baishao.json": "白芍",
     "huanglian.json": "黄连",
     "jinyinhua.json": "金银花",
+}
+NEXT_FIVE_HERBS = {
+    "banlangen.json": "板蓝根",
+    "lianqiao.json": "连翘",
+    "huangqin.json": "黄芩",
+    "jiegeng.json": "桔梗",
+    "cangzhu.json": "苍术",
 }
 MARKETS = {"安国药市", "亳州药市", "荷花池药市", "玉林药市"}
 RUN_ID = re.compile(r"^\d{8}T\d{12}Z$")
@@ -150,10 +160,10 @@ def _assert_group(
         assert "审计锚点" in retention
 
 
-def test_herb_config_directory_has_exactly_eleven_verified_files() -> None:
+def test_herb_config_directory_has_exactly_sixteen_verified_files() -> None:
     assert {path.name for path in CONFIG_DIR.glob("*.json")} == set(
         FIVE_HERBS
-    ) | set(THREE_HERBS) | set(NEXT_THREE_HERBS)
+    ) | set(THREE_HERBS) | set(NEXT_THREE_HERBS) | set(NEXT_FIVE_HERBS)
 
 
 def test_five_herb_configs_match_verified_coverage_manifest() -> None:
@@ -194,6 +204,31 @@ def test_next_three_herb_configs_match_verified_coverage_manifest() -> None:
         require_probes=True,
     )
     coverage = json.loads(NEXT_THREE_HERB_COVERAGE_PATH.read_text(encoding="utf-8"))
+    for herb in coverage["herbs"].values():
+        for decision in herb["coverage"].values():
+            assert len(decision["series_ids"]) <= 1
+            for probe in decision["probes"]:
+                assert probe["result"]["skipped_series"] == 0
+
+
+def test_next_five_herb_configs_match_verified_coverage_manifest() -> None:
+    all_series_ids = {
+        item.series_id for item in load_series(ROOT / "config" / "series.json")
+    }
+    _assert_group(FIVE_HERBS, FIVE_HERB_COVERAGE_PATH, all_series_ids)
+    _assert_group(
+        THREE_HERBS, THREE_HERB_COVERAGE_PATH, all_series_ids,
+        require_probes=True,
+    )
+    _assert_group(
+        NEXT_THREE_HERBS, NEXT_THREE_HERB_COVERAGE_PATH, all_series_ids,
+        require_probes=True,
+    )
+    _assert_group(
+        NEXT_FIVE_HERBS, NEXT_FIVE_HERB_COVERAGE_PATH, all_series_ids,
+        require_probes=True,
+    )
+    coverage = json.loads(NEXT_FIVE_HERB_COVERAGE_PATH.read_text(encoding="utf-8"))
     for herb in coverage["herbs"].values():
         for decision in herb["coverage"].values():
             assert len(decision["series_ids"]) <= 1

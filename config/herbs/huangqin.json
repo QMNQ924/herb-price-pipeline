@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-huangqin-anguo-gansu-jiazhongtongge",
+      "herb": "黄芩",
+      "market": "安国药市",
+      "origin": "甘肃",
+      "specification": "家种统个",
+      "unit": null,
+      "request": {
+        "tcmId": "284",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990002840100,
+        "mbsId": 28401
+      }
+    },
+    {
+      "series_id": "zyctd-huangqin-bozhou-gansu-jiazhongtongge",
+      "herb": "黄芩",
+      "market": "亳州药市",
+      "origin": "甘肃",
+      "specification": "家种统个",
+      "unit": null,
+      "request": {
+        "tcmId": "284",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990002840100,
+        "mbsId": 28401
+      }
+    },
+    {
+      "series_id": "zyctd-huangqin-hehuachi-gansu-jiazhongtongge",
+      "herb": "黄芩",
+      "market": "荷花池药市",
+      "origin": "甘肃",
+      "specification": "家种统个",
+      "unit": null,
+      "request": {
+        "tcmId": "284",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990002840100,
+        "mbsId": 28401
+      }
+    },
+    {
+      "series_id": "zyctd-huangqin-yulin-gansu-jiazhongtongge",
+      "herb": "黄芩",
+      "market": "玉林药市",
+      "origin": "甘肃",
+      "specification": "家种统个",
+      "unit": null,
+      "request": {
+        "tcmId": "284",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990002840100,
+        "mbsId": 28401
+      }
+    }
+  ]
+}

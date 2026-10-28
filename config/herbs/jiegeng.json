@@ -1,0 +1,49 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-jiegeng-anguo-neimeng-qupitongge",
+      "herb": "桔梗",
+      "market": "安国药市",
+      "origin": "内蒙",
+      "specification": "去皮统个",
+      "unit": null,
+      "request": {
+        "tcmId": "320",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990003200100,
+        "mbsId": 32001
+      }
+    },
+    {
+      "series_id": "zyctd-jiegeng-bozhou-anhui-daipitongge",
+      "herb": "桔梗",
+      "market": "亳州药市",
+      "origin": "安徽",
+      "specification": "带皮统个",
+      "unit": null,
+      "request": {
+        "tcmId": "320",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990003200800,
+        "mbsId": 32008
+      }
+    },
+    {
+      "series_id": "zyctd-jiegeng-yulin-anhui-qupitongge",
+      "herb": "桔梗",
+      "market": "玉林药市",
+      "origin": "安徽",
+      "specification": "去皮统个",
+      "unit": null,
+      "request": {
+        "tcmId": "320",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990003200700,
+        "mbsId": 32007
+      }
+    }
+  ]
+}

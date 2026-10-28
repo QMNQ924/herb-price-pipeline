@@ -1,0 +1,64 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-cangzhu-anguo-neimeng-guangtongge",
+      "herb": "苍术",
+      "market": "安国药市",
+      "origin": "内蒙",
+      "specification": "光统个",
+      "unit": null,
+      "request": {
+        "tcmId": "65",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990000650100,
+        "mbsId": 6501
+      }
+    },
+    {
+      "series_id": "zyctd-cangzhu-bozhou-jiaoguang-guangtongge",
+      "herb": "苍术",
+      "market": "亳州药市",
+      "origin": "较广",
+      "specification": "光统个",
+      "unit": null,
+      "request": {
+        "tcmId": "65",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990000650100,
+        "mbsId": 6501
+      }
+    },
+    {
+      "series_id": "zyctd-cangzhu-hehuachi-neimeng-guangtongge",
+      "herb": "苍术",
+      "market": "荷花池药市",
+      "origin": "内蒙",
+      "specification": "光统个",
+      "unit": null,
+      "request": {
+        "tcmId": "65",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990000650200,
+        "mbsId": 6502
+      }
+    },
+    {
+      "series_id": "zyctd-cangzhu-yulin-neimeng-guangtongge",
+      "herb": "苍术",
+      "market": "玉林药市",
+      "origin": "内蒙",
+      "specification": "光统个",
+      "unit": null,
+      "request": {
+        "tcmId": "65",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990000650100,
+        "mbsId": 6501
+      }
+    }
+  ]
+}
