@@ -1,0 +1,33 @@
+{
+  "period": {
+    "start_year": 2020,
+    "end_year": 2026
+  },
+  "checked_at": "2026-10-28T06:44:06.561236+00:00",
+  "runs": {
+    "白芍": {
+      "config": "config/herbs/baishao.json",
+      "run_id": "20261028T064158609393Z",
+      "series_count": 4,
+      "record_count": 9968,
+      "quality_sha256": "b427d5dee856e52b24f92b0adce81f15ceb7cf243643746881f136d2d9664c79",
+      "csv_sha256": "65f8ffabbf0972f0193e9887bcb1b6dc22e8f899618586fd80088ba90ed32eb3"
+    },
+    "黄连": {
+      "config": "config/herbs/huanglian.json",
+      "run_id": "20261028T064245747096Z",
+      "series_count": 4,
+      "record_count": 9968,
+      "quality_sha256": "94284d80052f779eb1e00f36938ba293ca0d323a8c23d92a835827ee64ca083c",
+      "csv_sha256": "76af58d0875242ef0bf1d67fe58fac5bcf7af5794cb1ae285825d30f326b4695"
+    },
+    "金银花": {
+      "config": "config/herbs/jinyinhua.json",
+      "run_id": "20261028T064339145450Z",
+      "series_count": 4,
+      "record_count": 9968,
+      "quality_sha256": "bfd9464deae95cd5b6b6398d0f767ba4cd1e7334c0fb926ab29688d09706ac87",
+      "csv_sha256": "78733fef54fc2e6c97787dc23b9b45436539176973f1fe94fd36f69c036d281f"
+    }
+  }
+}
