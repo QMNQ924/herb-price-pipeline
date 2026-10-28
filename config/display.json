@@ -84,6 +84,71 @@
       "herb_code": "cangzhu",
       "primary_series_code": "zyctd-cangzhu-anguo-neimeng-guangtongge",
       "display_order": 17
+    },
+    {
+      "herb_code": "baizhi",
+      "primary_series_code": "zyctd-baizhi-anguo-sichuan-tongge",
+      "display_order": 18
+    },
+    {
+      "herb_code": "niuxi",
+      "primary_series_code": "zyctd-niuxi-anguo-henan-silingliuling",
+      "display_order": 19
+    },
+    {
+      "herb_code": "shanyao",
+      "primary_series_code": "zyctd-shanyao-anguo-hebei-tongpian",
+      "display_order": 20
+    },
+    {
+      "herb_code": "shanzhuyu",
+      "primary_series_code": "zyctd-shanzhuyu-anguo-shanxi-xintonghuo",
+      "display_order": 21
+    },
+    {
+      "herb_code": "zexie",
+      "primary_series_code": "zyctd-zexie-anguo-sichuan-tongge",
+      "display_order": 22
+    },
+    {
+      "herb_code": "mudanpi",
+      "primary_series_code": "zyctd-mudanpi-anguo-anhui-guadantong",
+      "display_order": 23
+    },
+    {
+      "herb_code": "xuanshen",
+      "primary_series_code": "zyctd-xuanshen-anguo-hubei-tong",
+      "display_order": 24
+    },
+    {
+      "herb_code": "tianma",
+      "primary_series_code": "zyctd-tianma-anguo-jiaoguang-tongpian",
+      "display_order": 25
+    },
+    {
+      "herb_code": "sharen",
+      "primary_series_code": "zyctd-sharen-anguo-jinkou-keshatong",
+      "display_order": 26
+    },
+    {
+      "herb_code": "suanzaoren",
+      "primary_series_code": "zyctd-suanzaoren-anguo-jinkou-tong",
+      "display_order": 27
+    },
+    {
+      "herb_code": "gouqizi",
+      "primary_series_code": "zyctd-gouqizi-anguo-ningxia-erbalingli",
+      "display_order": 28
+    },
+    {
+      "herb_code": "honghua",
+      "primary_series_code": "zyctd-honghua-anguo-xinjiang-tong",
+      "display_order": 29
+    },
+    {
+      "herb_code": "duzhong",
+      "primary_series_code": "zyctd-duzhong-anguo-xinan-banpi",
+      "display_order": 30
     }
   ]
 }

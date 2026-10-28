@@ -50,6 +50,19 @@ const herbs: Herb[] = [
   { id: 15, code: 'huangqin', name: '黄芩', primary_series_id: 1501 },
   { id: 16, code: 'jiegeng', name: '桔梗', primary_series_id: 1601 },
   { id: 17, code: 'cangzhu', name: '苍术', primary_series_id: 1701 },
+  { id: 18, code: 'baizhi', name: '白芷', primary_series_id: 1801 },
+  { id: 19, code: 'niuxi', name: '牛膝', primary_series_id: 1901 },
+  { id: 20, code: 'shanyao', name: '山药', primary_series_id: 2001 },
+  { id: 21, code: 'shanzhuyu', name: '山茱萸', primary_series_id: 2101 },
+  { id: 22, code: 'zexie', name: '泽泻', primary_series_id: 2201 },
+  { id: 23, code: 'mudanpi', name: '牡丹皮', primary_series_id: 2301 },
+  { id: 24, code: 'xuanshen', name: '玄参', primary_series_id: 2401 },
+  { id: 25, code: 'tianma', name: '天麻', primary_series_id: 2501 },
+  { id: 26, code: 'sharen', name: '砂仁', primary_series_id: 2601 },
+  { id: 27, code: 'suanzaoren', name: '酸枣仁', primary_series_id: 2701 },
+  { id: 28, code: 'gouqizi', name: '枸杞子', primary_series_id: 2801 },
+  { id: 29, code: 'honghua', name: '红花', primary_series_id: 2901 },
+  { id: 30, code: 'duzhong', name: '杜仲', primary_series_id: 3001 },
 ]
 
 const trendPoints = [
@@ -222,7 +235,7 @@ describe('首页仪表盘', () => {
     expect(wrapper.text()).toContain('党参行情概览')
   })
 
-  it('展示预测主卡、四项指标、趋势、市场、排行、九种药材与数据截止日期', async () => {
+  it('展示预测主卡、四项指标、趋势、市场、排行、三十种药材与数据截止日期', async () => {
     const { wrapper } = await mountDashboard(dashboardAdapter())
 
     expect(wrapper.get('h1').text()).toBe('行情总览')
@@ -257,6 +270,19 @@ describe('首页仪表盘', () => {
       '黄芩',
       '桔梗',
       '苍术',
+      '白芷',
+      '牛膝',
+      '山药',
+      '山茱萸',
+      '泽泻',
+      '牡丹皮',
+      '玄参',
+      '天麻',
+      '砂仁',
+      '酸枣仁',
+      '枸杞子',
+      '红花',
+      '杜仲',
     ])
     expect(wrapper.text()).toContain('数据截至 2026年3月1日')
   })

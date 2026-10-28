@@ -30,6 +30,19 @@ const herbs = [
   { id: 15, code: 'huangqin', name: '黄芩', primary_series_id: 1501 },
   { id: 16, code: 'jiegeng', name: '桔梗', primary_series_id: 1601 },
   { id: 17, code: 'cangzhu', name: '苍术', primary_series_id: 1701 },
+  { id: 18, code: 'baizhi', name: '白芷', primary_series_id: 1801 },
+  { id: 19, code: 'niuxi', name: '牛膝', primary_series_id: 1901 },
+  { id: 20, code: 'shanyao', name: '山药', primary_series_id: 2001 },
+  { id: 21, code: 'shanzhuyu', name: '山茱萸', primary_series_id: 2101 },
+  { id: 22, code: 'zexie', name: '泽泻', primary_series_id: 2201 },
+  { id: 23, code: 'mudanpi', name: '牡丹皮', primary_series_id: 2301 },
+  { id: 24, code: 'xuanshen', name: '玄参', primary_series_id: 2401 },
+  { id: 25, code: 'tianma', name: '天麻', primary_series_id: 2501 },
+  { id: 26, code: 'sharen', name: '砂仁', primary_series_id: 2601 },
+  { id: 27, code: 'suanzaoren', name: '酸枣仁', primary_series_id: 2701 },
+  { id: 28, code: 'gouqizi', name: '枸杞子', primary_series_id: 2801 },
+  { id: 29, code: 'honghua', name: '红花', primary_series_id: 2901 },
+  { id: 30, code: 'duzhong', name: '杜仲', primary_series_id: 3001 },
 ]
 
 const filters = {
@@ -312,6 +325,12 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
     page.locator('[data-testid="price-metric"]').filter({ hasText: '近30日涨跌' }).getByText('暂无数据'),
   ).toBeVisible()
   await expectVisibleLabelsAreChinese(page)
+  await expect(page.locator('.overview-item h3')).toHaveText(herbs.map((herb) => herb.name))
+  await page.getByLabel('选择药材').selectOption('30')
+  await expect(page.getByText('杜仲行情概览')).toBeVisible()
+  await expect.poll(() => requests.some((request) => (
+    request.pathname === '/api/v1/dashboard' && request.query.herb_id === '30'
+  ))).toBe(true)
   await page.getByLabel('选择药材').selectOption('13')
   await expect(page.getByText('板蓝根行情概览')).toBeVisible()
   await expect.poll(() => requests.some((request) => (

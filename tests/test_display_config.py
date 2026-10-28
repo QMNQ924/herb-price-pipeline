@@ -412,6 +412,19 @@ def test_repository_display_config_has_expected_entries_in_order() -> None:
             ("huangqin", "黄芩"),
             ("jiegeng", "桔梗"),
             ("cangzhu", "苍术"),
+            ("baizhi", "白芷"),
+            ("niuxi", "牛膝"),
+            ("shanyao", "山药"),
+            ("shanzhuyu", "山茱萸"),
+            ("zexie", "泽泻"),
+            ("mudanpi", "牡丹皮"),
+            ("xuanshen", "玄参"),
+            ("tianma", "天麻"),
+            ("sharen", "砂仁"),
+            ("suanzaoren", "酸枣仁"),
+            ("gouqizi", "枸杞子"),
+            ("honghua", "红花"),
+            ("duzhong", "杜仲"),
         ],
         start=10,
     ):
@@ -429,5 +442,5 @@ def test_repository_display_config_has_expected_entries_in_order() -> None:
             }
         )
 
-    assert len(document["herbs"]) == 17
+    assert len(document["herbs"]) == 30
     assert document == {"herbs": EXPECTED_DISPLAY_CONFIG + additions}
