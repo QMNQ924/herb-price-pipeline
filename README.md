@@ -3,7 +3,7 @@
 本项目包含两条相互独立但共享数据库的数据链路：
 
 - 采集与入库：保存可追溯的中药材历史价格，并通过 Alembic 和导入命令维护 MySQL；
-- Web MVP：面向普通用户提供党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎九种药材的行情总览、历史趋势、市场对比、数据明细和 CSV 导出。
+- Web MVP：面向普通用户提供党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎、白芍、黄连、金银花十二种药材的行情总览、历史趋势、市场对比、数据明细和 CSV 导出。
 
 当前 Web MVP 不在服务器训练或调用预测模型。首页和独立页面已保留醒目的“价格预测”入口；没有已发布预测结果时，接口状态为 `preparing`，页面明确显示“预测模型正在准备中”，不生成假数据。用户端价格统一显示为“元”；来源未声明重量单位时，采集配置保留 `unit: null`，不标注或推断重量单位。
 
@@ -28,7 +28,7 @@ Nginx：Vue 3 静态文件、单页路由、/api 反向代理、压缩与限流
 FastAPI：目录、行情、统计、比较、导出与预测读取契约
   │
   ▼
-MySQL 8.4：九种药材历史价格、首页展示配置与后续预测结果
+MySQL 8.4：十二种药材历史价格、首页展示配置与后续预测结果
 ```
 
 Docker Compose 中只有 Nginx 对外提供 HTTP；API 不映射宿主机端口，MySQL 仅绑定 `127.0.0.1:3306`。生产 Python 依赖由 `requirements.lock` 精确约束，PyMySQL 启用 MySQL 8.4 认证所需的 RSA 支持。采集程序和本地模型训练不进入用户请求链路。
@@ -97,7 +97,7 @@ python -m pytest tests/test_compose_config.py
 
 当前历史价格的唯一来源是[中药材天地网（ZYCTD）官网](https://www.zyctd.com/)，不是药通网。其[行情页面](https://www.zyctd.com/data/price.html)对应的实际历史价格请求为 `POST https://www.zyctd.com/api/data-service/api/v1/product/getSpecPrice`；采集器保存该接口的原始响应，并核对药材、市场、产地、规格及来源 ID。
 
-现有配置覆盖党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎。党参配置位于 `config/series.json`，其余八种药材位于 `config/herbs/`；新增三药分别为 `config/herbs/danshen.json`、`config/herbs/maidong.json` 和 `config/herbs/chuanxiong.json`。正常 CLI 采集模板如下（本轮实际使用的额外停止保护见[最新验收记录](docs/testing-web-mvp.md#2026-10-28-最新九药验收)）：
+现有配置覆盖党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎、白芍、黄连、金银花。党参配置位于 `config/series.json`，其余十一种药材位于 `config/herbs/`；本批新增 `config/herbs/baishao.json`、`config/herbs/huanglian.json` 和 `config/herbs/jinyinhua.json`。正常 CLI 采集模板如下（本批实际使用的额外停止保护见[最新验收记录](docs/testing-web-mvp.md#2026-10-28-最新十二药验收)）：
 
 ```bash
 herb-price collect --config config/series.json --start-year 2020 --end-year 2026
@@ -105,6 +105,9 @@ herb-price collect --config config/herbs/huangqi.json --start-year 2020 --end-ye
 herb-price collect --config config/herbs/danshen.json --start-year 2020 --end-year 2026
 herb-price collect --config config/herbs/maidong.json --start-year 2020 --end-year 2026
 herb-price collect --config config/herbs/chuanxiong.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/baishao.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/huanglian.json --start-year 2020 --end-year 2026
+herb-price collect --config config/herbs/jinyinhua.json --start-year 2020 --end-year 2026
 ```
 
 每次运行使用独立 `run_id`，原始响应、标准化 CSV 和质量报告分别保存在 `data/raw/`、`data/processed/` 和 `data/reports/`。为复核保留这些被 Git 忽略的运行制品及单系列探测制品；Git 跟踪配置、覆盖记录、运行台账（含哈希）和验证记录，不提交价格原始数据。来源覆盖与正式运行记录见：
@@ -114,12 +117,17 @@ herb-price collect --config config/herbs/chuanxiong.json --start-year 2020 --end
 - [三药材覆盖与单系列探测记录](docs/data/2026-10-24-three-herb-coverage.json)
 - [三药材正式运行台账与 CSV/质量报告 SHA-256](docs/data/2026-10-24-three-herb-runs.json)
 - [三药材本地 SQLite、API 与浏览器验证](docs/data/2026-10-24-three-herb-local-verification.json)
+- [本批三药四市场覆盖与单系列探测记录](docs/data/2026-10-28-next-three-herb-coverage.json)
+- [本批三药正式运行台账与 CSV/质量报告 SHA-256](docs/data/2026-10-28-next-three-herb-runs.json)
+- [十二药本地 SQLite、API 与浏览器验证](docs/data/2026-10-28-next-three-herb-local-verification.json)
 
 三药正式批次各含 4 个市场系列、9,964 条价格，共 29,892 条，实际报价日期为 `2020-01-01` 至 `2026-10-27`。12 个系列均缺少 `2023-01-04`，保留缺失，不填补；上述文档文件名中的 `2026-10-24` 是约定命名，不是实际采集日。
 
-`config/display.json` 已包含按上述顺序排列的九项公开展示配置。真实批次入库并执行 `configure-display` 后，`HerbDisplayConfig.public_visible` 使已有公开 API 和网页自动显示三味新药；配置文件本身不会替目标数据库执行导入或配置。
+本批白芍、黄连、金银花各含 4 个市场系列、9,968 条价格，共 29,904 条；每个系列覆盖 `2020-01-01` 至 `2026-10-28` 的 2,492 个报价日，均缺少 `2023-01-04`，原样保留。
 
-导入前必须先执行数据库迁移；只导入已核验且配置、CSV、质量报告相互匹配的批次。本轮九药已在本机 SQLite、FastAPI 和 Vite/Chrome 中联调；这不能推断 Docker、MySQL、Nginx 或线上部署已经通过验收，也不能把历史行数当作目标服务器已经导入成功的证据。
+`config/display.json` 已包含按上述顺序排列的十二项公开展示配置。真实批次入库并执行 `configure-display` 后，`HerbDisplayConfig.public_visible` 使已有公开 API 和网页显示新增药材；配置文件本身不会替目标数据库执行导入或配置。
+
+导入前必须先执行数据库迁移；只导入已核验且配置、CSV、质量报告相互匹配的批次。本轮十二药已在本机 SQLite、FastAPI 和 Vite/Chrome 中联调；这不能推断 Docker、MySQL、Nginx 或线上部署已经通过验收，也不能把历史行数当作目标服务器已经导入成功的证据。
 
 ## 安全边界
 

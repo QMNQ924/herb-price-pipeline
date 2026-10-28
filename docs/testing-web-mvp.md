@@ -7,9 +7,31 @@
 - “本机已证明”以对应日期、源码提交和实际结果为限；自动化命令的退出码与业务检查结果分别记录；
 - “目标服务器待证明”必须在装有 Docker、连接真实 MySQL 的目标服务器重新执行，不能由静态检查或模拟数据推断。
 
-2026-10-21 的历史本机验证覆盖代码提交 `55dadf7`。该提交已经包含公开目录一致性、停用药材访问边界、真实导入药材代码与公开目录的兼容处理、重复导入时的目录身份保持、用户端两位价格格式、生产依赖锁及其 Docker 缓存层优化、当时的 `master` 合并结果和此前全部 MVP 功能。第 2 节保留该次六药验收原始数量；本轮九药最新结果如下。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
+2026-10-21 的历史本机验证覆盖代码提交 `55dadf7`。该提交已经包含公开目录一致性、停用药材访问边界、真实导入药材代码与公开目录的兼容处理、重复导入时的目录身份保持、用户端两位价格格式、生产依赖锁及其 Docker 缓存层优化、当时的 `master` 合并结果和此前全部 MVP 功能。第 2 节保留该次六药验收原始数量；下方九药段落保留前批历史事实，最新十二药结果另列。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
 
-### 2026-10-28 最新九药验收
+### 2026-10-28 最新十二药验收
+
+本批源码提交为 `0c54b77df77c1bfce8143fb8d54b087de9715ede`，新增白芍、黄连、金银花公开目录配置并更新相应测试，原九药展示顺序不变。证据见[四市场覆盖记录](data/2026-10-28-next-three-herb-coverage.json)、[正式运行台账](data/2026-10-28-next-three-herb-runs.json)及[十二药本地验证 JSON](data/2026-10-28-next-three-herb-local-verification.json)。以下 `.superpowers/next-three/` 日志、脚本、SQLite 和截图被 Git 忽略，仅在保留制品的本机可复核；Git 跟踪台账与验证 JSON。
+
+唯一价格来源仍为[中药材天地网 ZYCTD](https://www.zyctd.com/)的[行情页](https://www.zyctd.com/data/price.html)对应 `POST https://www.zyctd.com/api/data-service/api/v1/product/getSpecPrice`。本批 12 个系列逐一核对药材、市场、产地、规格和来源 ID；来源未声明重量单位，配置 `unit: null`，用户端仅显示“元”。
+
+| 药材 | 已验收正式 run_id | 系列 / 价格行 | 各系列实际变价次数 | 最长连续同价平台 |
+| --- | --- | --- | --- | --- |
+| 白芍 | `20261028T064158609393Z` | 4 / 9,968 | 24–60 | 588 天 |
+| 黄连 | `20261028T064245747096Z` | 4 / 9,968 | 57–79 | 252 天 |
+| 金银花 | `20261028T064339145450Z` | 4 / 9,968 | 30–49 | 323 天 |
+
+合计 12 个系列、29,904 行。每系列有 `2020-01-01` 至 `2026-10-28` 的 2,492 个报价日，均缺 `2023-01-04`，没有填补。逐系列变价与平台证据见本地[正式审计](../.superpowers/next-three/formal-audit.json)；连续同价平台较长，行数不能代替预测可用性评估。正式运行用主仓库 `.venv` Python、`PYTHONPATH=src` 和被忽略的 `.superpowers/next-three/run_formal_next.py` 调用 `.superpowers/collect_strict.py`，按白芍、黄连、金银花顺序串行采集、批次和系列间留至少 3 秒；首次 429、401/403、登录或验证码响应即停止。此临时包装器没有改变生产客户端，生产客户端仍可能按 `Retry-After` 重试；复采时须明确应用等价停止保护。三药正常 CLI 命令模板见 [README](../README.md#数据采集与入库)。
+
+本批自动化结果均有退出码 0：后端 356 项通过、无失败或跳过（1 条上游 `StarletteDeprecationWarning`）；Vitest 13 个文件、114 项通过；应用、Node 配置和测试三项类型检查通过；Vite 构建转换 732 个模块；Playwright E2E 4 项通过；全部依赖及生产依赖两次 npm 审计均为 0 漏洞。原始记录分别见本地 [`backend-checks.json`](../.superpowers/next-three/backend-checks.json)、[`frontend-checks.json`](../.superpowers/next-three/frontend-checks.json)、[`e2e-checks.json`](../.superpowers/next-three/e2e-checks.json)、[`audit-checks.json`](../.superpowers/next-three/audit-checks.json)。实际后端借主仓库 `.venv` 并设置 `PYTHONPATH=src`，pytest 临时目录在 C 盘；前端用本地 Node 入口及 `C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js`，因全局 npm 包装不可用。未声称安装新依赖或使用正常 npm 包装命令。
+
+全新本地 SQLite 正式导入旧六药、前批三药和本批三药的已核验制品，结果为 12 药、62 系列、145,357 条历史价格、0 条修订。新三药每药首次导入 9,968 条；公开配置前后分别重导，均新增 0、修订 0、未变 9,968，公开代码保持稳定。正式 `configure-display` 使 `config/display.json` 的十二项 `HerbDisplayConfig.public_visible` 生效。真实 TestClient 返回十二项目录；本批每药有 4 个筛选组合、2026 年趋势 301 点、正确首页摘要和“元”单位，预测均为禁用、`preparing`、0 点。
+
+实际 Chrome `155.0.8059.85` 直连本地 SQLite/FastAPI/Vite，无 API mock。`/`、`/prices`、`/comparison`、`/data`、`/prediction` 五路由 × 本批三药 × 1440×1000/375×800 两种视口，30 组业务检查完成，28 次直接 API 检查、106 条浏览器 API 响应，页面异常、API 失败和横向溢出均为 0。对比仅纳入同产地同规格且同日有报价的市场：白芍“安徽/三四级”为安国、亳州两市；黄连“重庆/鸡爪统”为四市；金银花“山东/一级白花”为安国、亳州、玉林三市，荷花池“色青花”不混入。六次实际 CSV 点击下载均核对 UTF-8 BOM、七列公开中文表头、每份 301 行及对应药名和“元”。浏览器将附件导航另记为六条 `net::ERR_ABORTED`，已下载文件的字节校验成功。
+
+严格浏览器脚本最终退出码为 1：Vite 的 `/favicon.ico` 返回 404，产生唯一控制台错误，触发“控制台零错误”断言；原始报告 `status=failed` 如实保留，不能称整个脚本通过。其余业务断言在此之前完成。报告见本地[浏览器明细](../.superpowers/next-three/browser-evidence/browser-results.json)；截图包括[十二药桌面首页](../.superpowers/next-three/browser-evidence/twelve-herb-home-desktop.png)、[十二药手机首页](../.superpowers/next-three/browser-evidence/twelve-herb-home-mobile.png)、[白芍手机趋势](../.superpowers/next-three/browser-evidence/baishao-prices-mobile.png)、[黄连手机数据](../.superpowers/next-three/browser-evidence/huanglian-data-mobile.png)、[金银花手机对比](../.superpowers/next-three/browser-evidence/jinyinhua-comparison-mobile.png)及[金银花手机预测状态](../.superpowers/next-three/browser-evidence/jinyinhua-prediction-mobile.png)。自有 API/Vite 进程已停止，8000/5173 端口无监听；本地 SQLite 保留。此证据尚不能证明 Docker、MySQL、Nginx、线上部署或 2 核 2GB 性能。
+
+### 2026-10-28 前批九药验收
 
 本轮全量源码提交为 `efbd4a2e06872a7343ecdad95f8ffc1f268460c6`，后续提交仅更新文档；文档收尾以 `git diff efbd4a2 -- src web config tests` 核对源码范围未变，不重复执行全套测试。结果依据本地 [Task 6 自动化记录](../.superpowers/task6-validation.json)、[三药正式运行台账](data/2026-10-24-three-herb-runs.json)和[最终本地验证 JSON](data/2026-10-24-three-herb-local-verification.json)。`.superpowers/` 下的日志、脚本与截图被 Git 忽略，只在保留这些制品的本机可用；`docs/data/` 中的台账和验证 JSON 随 Git 保存。
 
@@ -181,7 +203,7 @@ python -m pytest tests/test_compose_config.py -q
 
 ## 3. 本机未证明
 
-2026-10-21 历史环境检查结果为（本轮九药联调同样未执行 Docker/MySQL/Nginx 部署验收）：
+2026-10-21 历史环境检查结果为（最新十二药联调同样未执行 Docker/MySQL/Nginx 部署验收）：
 
 ```text
 DOCKER_COMMAND=missing
@@ -196,7 +218,7 @@ MYSQL_3306_LISTENERS=0
 - 容器内 `nginx -t`；
 - MySQL、API、Nginx 三个服务的真实健康状态；
 - Alembic 和 `configure-display` 对真实 MySQL 的执行结果；
-- `/api/v1/herbs` 从真实服务器数据库返回九种药材；
+- `/api/v1/herbs` 从真实服务器数据库返回十二种药材；
 - 页面通过 Nginx 读取真实价格；
 - 容器重启后的数据持久性；
 - 真实 CSV 在常用表格软件中的中文显示；
@@ -218,7 +240,7 @@ docker compose --env-file .env run --rm --no-deps nginx nginx -t
 
 三条命令都必须退出码为 0。`nginx -t` 必须明确报告配置语法有效。
 
-### 4.2 服务健康与真实九药材
+### 4.2 服务健康与真实十二药材
 
 ```bash
 docker compose --env-file .env up -d mysql api nginx
@@ -227,14 +249,14 @@ curl -fsS http://127.0.0.1/healthz
 curl -fsS http://127.0.0.1/api/v1/health
 curl -fsS http://127.0.0.1/api/v1/herbs -o /tmp/herbs.json
 jq -e '
-  length == 9 and
-  ([.[].name] == ["党参","黄芪","当归","甘草","白术","茯苓","丹参","麦冬","川芎"])
+  length == 12 and
+  ([.[].name] == ["党参","黄芪","当归","甘草","白术","茯苓","丹参","麦冬","川芎","白芍","黄连","金银花"])
 ' /tmp/herbs.json
 ```
 
 `docker compose ps` 中 `mysql`、`api`、`nginx` 必须均为 `healthy`，`app` 不常驻。
 
-继续为九个返回项逐个调用筛选接口，并从每种药材的 `primary_series_id` 调用摘要与趋势接口。至少确认每种药材有真实报价日期和价格；不能只检查数组长度。
+继续为十二个返回项逐个调用筛选接口，并从每种药材的 `primary_series_id` 调用摘要与趋势接口。至少确认每种药材有真实报价日期和价格；不能只检查数组长度。
 
 ### 4.3 单页路由刷新与 API 代理
 
@@ -363,7 +385,7 @@ docker compose --env-file .env logs --since=10m api mysql nginx
 
 每项记录“通过/不通过、时间、浏览器、药材/筛选条件、截图或响应证据”。
 
-1. 九种药材（党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎）均可切换，并能从真实数据库显示对应的报价日期和价格；
+1. 十二种药材（党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎、白芍、黄连、金银花）均可切换，并能从真实数据库显示对应的报价日期和价格；
 2. 药材、市场、产地、规格、日期筛选只允许真实组合，日度与月度结果可切换；
 3. 最高价、最低价、均价、区间涨跌、7 日和 30 日涨跌符合接口口径，缺少基准时显示“暂无足够历史数据”而不是 0%；
 4. 市场对比只包含同药材、同产地、同规格和共同报价日期，不混用不同规格或不同日期；
@@ -387,7 +409,7 @@ nginx -t：
 Alembic 版本：
 configure-display：
 mysql/api/nginx 健康状态：
-九种药材及每种真实报价证据（含丹参、麦冬、川芎）：
+十二种药材及每种真实报价证据（含白芍、黄连、金银花）：
 页面路由刷新：
 响应头：
 限流：
