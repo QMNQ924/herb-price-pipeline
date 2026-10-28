@@ -29,6 +29,21 @@
       "herb_code": "fuling",
       "primary_series_code": "zyctd-fuling-anguo-anhui-zhongxinding",
       "display_order": 6
+    },
+    {
+      "herb_code": "danshen",
+      "primary_series_code": "zyctd-danshen-anguo-shandong-tongge",
+      "display_order": 7
+    },
+    {
+      "herb_code": "maidong",
+      "primary_series_code": "zyctd-maidong-anguo-sichuan-tong",
+      "display_order": 8
+    },
+    {
+      "herb_code": "chuanxiong",
+      "primary_series_code": "zyctd-chuanxiong-anguo-sichuan-kangtongge",
+      "display_order": 9
     }
   ]
 }

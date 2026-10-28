@@ -253,7 +253,7 @@ onBeforeUnmount(() => {
           <div class="section-heading">
             <div>
               <p class="eyebrow">公开品种</p>
-              <h2 id="overview-title">六种药材行情概览</h2>
+              <h2 id="overview-title">中药材行情概览</h2>
             </div>
           </div>
           <div v-if="dashboard?.herb_overview.length" class="overview-grid">

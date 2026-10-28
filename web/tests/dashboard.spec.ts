@@ -39,6 +39,9 @@ const herbs: Herb[] = [
   { id: 4, code: 'gancao', name: '甘草', primary_series_id: 104 },
   { id: 5, code: 'baizhu', name: '白术', primary_series_id: 105 },
   { id: 6, code: 'fuling', name: '茯苓', primary_series_id: 106 },
+  { id: 7, code: 'danshen', name: '丹参', primary_series_id: 701 },
+  { id: 8, code: 'maidong', name: '麦冬', primary_series_id: 801 },
+  { id: 9, code: 'chuanxiong', name: '川芎', primary_series_id: 901 },
 ]
 
 const trendPoints = [
@@ -211,7 +214,7 @@ describe('首页仪表盘', () => {
     expect(wrapper.text()).toContain('党参行情概览')
   })
 
-  it('展示预测主卡、四项指标、趋势、市场、排行、六种药材与数据截止日期', async () => {
+  it('展示预测主卡、四项指标、趋势、市场、排行、九种药材与数据截止日期', async () => {
     const { wrapper } = await mountDashboard(dashboardAdapter())
 
     expect(wrapper.get('h1').text()).toBe('行情总览')
@@ -227,7 +230,7 @@ describe('首页仪表盘', () => {
     expect(wrapper.text()).toContain('亳州市场')
     expect(wrapper.text()).toContain('成都市场')
     expect(wrapper.text()).toContain('近期涨跌排行')
-    expect(wrapper.text()).toContain('六种药材行情概览')
+    expect(wrapper.text()).toContain('中药材行情概览')
     expect(wrapper.findAll('.overview-item h3').map((item) => item.text())).toEqual([
       '党参',
       '黄芪',
@@ -235,6 +238,9 @@ describe('首页仪表盘', () => {
       '甘草',
       '白术',
       '茯苓',
+      '丹参',
+      '麦冬',
+      '川芎',
     ])
     expect(wrapper.text()).toContain('数据截至 2026年3月1日')
   })
@@ -367,7 +373,7 @@ describe('首页仪表盘', () => {
     expect(trendCard.text()).not.toContain('100.00 元')
     expect(wrapper.findAll('[data-testid="price-metric"]')).toHaveLength(4)
     expect(wrapper.text()).toContain('近期涨跌排行')
-    expect(wrapper.text()).toContain('六种药材行情概览')
+    expect(wrapper.text()).toContain('中药材行情概览')
 
     await wrapper.get('button[name="重新加载趋势"]').trigger('click')
     await flushPromises()
@@ -397,7 +403,7 @@ describe('首页仪表盘', () => {
     expect(wrapper.text()).toContain('历史价格趋势')
     expect(wrapper.text()).toContain('市场对比')
     expect(wrapper.text()).toContain('近期涨跌排行')
-    expect(wrapper.text()).toContain('六种药材行情概览')
+    expect(wrapper.text()).toContain('中药材行情概览')
 
     await wrapper.get('button[name="重新加载首页"]').trigger('click')
     await flushPromises()

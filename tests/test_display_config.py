@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, func, select
 
+from herb_price_pipeline.config import load_series
 from herb_price_pipeline.database.display_config import (
     DisplayEntry,
     apply_display_config,
@@ -384,4 +385,25 @@ def test_repository_display_config_has_expected_entries_in_order() -> None:
 
     document = json.loads(config_path.read_text(encoding="utf-8"))
 
-    assert document == {"herbs": EXPECTED_DISPLAY_CONFIG}
+    market_rank = {"安国药市": 0, "亳州药市": 1, "荷花池药市": 2, "玉林药市": 3}
+    additions = []
+    for display_order, (herb_code, herb_name) in enumerate(
+        [("danshen", "丹参"), ("maidong", "麦冬"), ("chuanxiong", "川芎")],
+        start=7,
+    ):
+        series = load_series(config_path.parent / "herbs" / f"{herb_code}.json")
+        assert all(item.herb == herb_name for item in series)
+        primary = min(
+            series,
+            key=lambda item: (market_rank[item.market], item.series_id),
+        )
+        additions.append(
+            {
+                "herb_code": herb_code,
+                "primary_series_code": primary.series_id,
+                "display_order": display_order,
+            }
+        )
+
+    assert len(document["herbs"]) == 9
+    assert document == {"herbs": EXPECTED_DISPLAY_CONFIG + additions}

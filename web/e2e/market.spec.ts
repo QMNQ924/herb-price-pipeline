@@ -19,6 +19,9 @@ const herbs = [
   { id: 4, code: 'gancao', name: '甘草', primary_series_id: 401 },
   { id: 5, code: 'baizhu', name: '白术', primary_series_id: 501 },
   { id: 6, code: 'fuling', name: '茯苓', primary_series_id: 601 },
+  { id: 7, code: 'danshen', name: '丹参', primary_series_id: 701 },
+  { id: 8, code: 'maidong', name: '麦冬', primary_series_id: 801 },
+  { id: 9, code: 'chuanxiong', name: '川芎', primary_series_id: 901 },
 ]
 
 const filters = {
@@ -301,6 +304,11 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
     page.locator('[data-testid="price-metric"]').filter({ hasText: '近30日涨跌' }).getByText('暂无数据'),
   ).toBeVisible()
   await expectVisibleLabelsAreChinese(page)
+  await page.getByLabel('选择药材').selectOption('8')
+  await expect(page.getByText('麦冬行情概览')).toBeVisible()
+  await expect.poll(() => requests.some((request) => (
+    request.pathname === '/api/v1/dashboard' && request.query.herb_id === '8'
+  ))).toBe(true)
   await page.getByLabel('选择药材').selectOption('2')
   await expect(page.getByText('黄芪行情概览')).toBeVisible()
   await expect.poll(() => requests.some((request) => (
