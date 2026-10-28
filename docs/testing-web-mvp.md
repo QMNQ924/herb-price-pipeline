@@ -4,12 +4,86 @@
 
 本文把证据分为两类：
 
-- “本机已证明”只表示当前工作树上的自动化命令在本机退出码为 0；
+- “本机已证明”以对应日期、源码提交和实际结果为限；自动化命令的退出码与业务检查结果分别记录；
 - “目标服务器待证明”必须在装有 Docker、连接真实 MySQL 的目标服务器重新执行，不能由静态检查或模拟数据推断。
 
-2026-10-21 的最终本机验证覆盖代码提交 `55dadf7`。该提交已经包含公开目录一致性、停用药材访问边界、真实导入药材代码与公开目录的兼容处理、重复导入时的目录身份保持、用户端两位价格格式、生产依赖锁及其 Docker 缓存层优化、当前 `master` 合并结果和此前全部 MVP 功能；本节之后的文档提交只更新验证记录，不改变运行代码。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
+2026-10-21 的历史本机验证覆盖代码提交 `55dadf7`。该提交已经包含公开目录一致性、停用药材访问边界、真实导入药材代码与公开目录的兼容处理、重复导入时的目录身份保持、用户端两位价格格式、生产依赖锁及其 Docker 缓存层优化、当时的 `master` 合并结果和此前全部 MVP 功能。第 2 节保留该次六药验收原始数量；本轮九药最新结果如下。部署时仍须把实际 `git rev-parse HEAD` 记录到第 7 节模板中。
 
-## 2. 本机已证明
+### 2026-10-28 最新九药验收
+
+本轮全量源码提交为 `efbd4a2e06872a7343ecdad95f8ffc1f268460c6`，后续提交仅更新文档；文档收尾以 `git diff efbd4a2 -- src web config tests` 核对源码范围未变，不重复执行全套测试。结果依据本地 [Task 6 自动化记录](../.superpowers/task6-validation.json)、[三药正式运行台账](data/2026-10-24-three-herb-runs.json)和[最终本地验证 JSON](data/2026-10-24-three-herb-local-verification.json)。`.superpowers/` 下的日志、脚本与截图被 Git 忽略，只在保留这些制品的本机可用；`docs/data/` 中的台账和验证 JSON 随 Git 保存。
+
+#### 采集来源、批次与数据边界
+
+唯一来源为[中药材天地网 ZYCTD](https://www.zyctd.com/)，不是药通网；[行情页](https://www.zyctd.com/data/price.html)对应实际 `POST https://www.zyctd.com/api/data-service/api/v1/product/getSpecPrice`。身份和单系列探测证据见[三药覆盖记录](data/2026-10-24-three-herb-coverage.json)。12 个系列分别核对药材、市场、产地、规格及来源 ID；来源未声明重量单位，配置保留 `unit: null`，API、页面和 CSV 仅显示“元”。
+
+| 药材 | 已验收正式 run_id | 系列数 / 记录数 | 各系列实际变价次数范围 | 最长连续同价平台 |
+| --- | --- | --- | --- | --- |
+| 丹参 | `20261027T104434994163Z` | 4 / 9,964 | 19–27 | 425 天 |
+| 麦冬 | `20261027T104541223360Z` | 4 / 9,964 | 48–99 | 297 天 |
+| 川芎 | `20261027T104803727372Z` | 4 / 9,964 | 55–100 | 256 天 |
+
+合计 12 个系列、29,892 条，日期均为 `2020-01-01` 至 `2026-10-27`，每个系列 2,491 条。12 个系列均缺少 `2023-01-04`，保留缺失，不填补。文件名中的 `2026-10-24` 是约定命名，正式采集发生于 2026-10-27，复核发生于 2026-10-28。变价与平台统计来自本地 [Task 4 制品审计](../.superpowers/task4-audit.json)；行数和同价平台不能直接证明预测模型就绪。
+
+正式台账保存完整 `csv_sha256`、`quality_sha256`，本轮复核值如下（每项先 CSV、后质量报告）：
+
+```text
+丹参 ca07d64ece26372d452b992ec1ef7fb29ba32e88fc9f070d9277fb7c58d5c9a6
+     9e50ff9307bee2b61e58fcd7423f5d1ca1dd5db0cc187c29065adc54a4f3d41e
+麦冬 81a2dd5d4f436ba10ca0e4e03d4c1452aa56431a42a4c1a5d1acbb33e12a2954
+     46bef5729f5a0dd7548148199315337a76d1efa03c117c7c48b2781707b6fdc6
+川芎 7a80dd095ce87f52264150f292a558b4f9bf8b879362ee5836ec68b261a255d1
+     38243a09ebb3a17ae56b7227329246bdc9f966dcaa3a78d16f7f24d1251672e9
+```
+
+川芎早先批次 `20261027T104619107122Z` 因超时不完整，不予验收；上表为重试后验收批次。原始响应、CSV、质量报告和探测制品继续保留在被忽略的 `data/` 中用于哈希审计；Git 保存台账和哈希，不保存这些原始价格制品。
+
+本轮实际通过被忽略的本地 `.superpowers/collect_strict.py` 包装正式 CLI，串行执行、系列间至少间隔 3 秒；首次 HTTP 429、401/403 或登录、验证码响应即停止，网络传输失败也停止。复现入口示例为主仓库 `.venv` Python 配合 `PYTHONPATH=src` 执行：
+
+```powershell
+$env:PYTHONPATH = 'src'
+& '..\..\.venv\Scripts\python.exe' .superpowers/collect_strict.py collect --config config/herbs/danshen.json --start-year 2020 --end-year 2026
+```
+
+此包装脚本未入 Git，不能视为生产采集器行为已经改变。原生客户端仍可能按 `Retry-After` 重试；后续复采须先确保具备等价的首次受限响应停止规则，README 中的正常 CLI 模板本身不提供该额外保证。
+
+#### 自动化结果与可复现命令
+
+Task 6 实际结果：后端 354 项通过、失败与跳过均为 0；Vitest 13 个文件、114 项通过；应用、Node 配置、测试三项类型检查通过；Vite 转换 732 个模块并构建成功；全部依赖和生产依赖的两次 npm 审计均报告 0 漏洞。后端仅 1 条上游 `StarletteDeprecationWarning`。Playwright 4 项通过引用 Task 5 在同一源码提交的结果，Task 6 未独立重跑，不能计作新一轮 E2E 通过。
+
+本机全局 npm 启动包装损坏，实际直接调用本地 Node 入口；后端借用主仓库 `.venv`，通过 `PYTHONPATH=src` 加载当前工作树，并为跨盘测试使用 `LOCALAPPDATA` 下全新 C 盘临时目录。以下在当前工作树根目录执行，对应实际工具入口；不表示创建了新的虚拟环境或执行了 `npm ci`：
+
+```powershell
+$env:PYTHONPATH = 'src'
+$baseTemp = Join-Path $env:LOCALAPPDATA ('Temp\herb-task6-pytest-{0}' -f [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $baseTemp | Out-Null
+& '..\..\.venv\Scripts\python.exe' -m pytest -q --basetemp $baseTemp
+Push-Location web
+node node_modules/vitest/vitest.mjs --run
+node node_modules/vue-tsc/bin/vue-tsc.js -p tsconfig.json --noEmit
+node node_modules/typescript/bin/tsc -p tsconfig.node.json --noEmit
+node node_modules/vue-tsc/bin/vue-tsc.js -p tsconfig.test.json --noEmit
+node node_modules/vite/bin/vite.js build
+# Task 5 使用的 E2E 入口；Task 6 未重跑。
+node node_modules/@playwright/test/cli.js test
+node 'C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js' audit --audit-level=high
+node 'C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js' audit --omit=dev --audit-level=high
+Pop-Location
+```
+
+#### 真实九药 SQLite、API 与浏览器
+
+正式导入器读取旧六药主仓库 `D:\毕设\herb-price-pipeline`（JSON 标记 `base_checkout`）与新三药当前工作树（`current_worktree`）中的制品，按各输入根目录核验原始文件路径和哈希。SQLite 合计 9 味药、50 个系列、115,453 条价格、0 条修订。新三药首次各新增 9,964 条；公开配置前后各一轮重复导入，每药每轮均 `inserted=0`、`revised=0`、`unchanged=9964`，重新应用展示配置后公开代码保持稳定。
+
+`/api/v1/herbs` 按配置顺序返回党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎。新三药各有 4 个真实筛选组合、2026 年趋势各 300 个点；首页返回真实摘要和最新价格（丹参 13.00 元、麦冬 60.00 元、川芎 14.00 元，报价日均为 2026-10-27）。`config/display.json` 九项配置经正式 `configure-display` 应用后通过 `HerbDisplayConfig.public_visible` 公开，已有网页自动显示新药。预测仍为禁用、`preparing`、0 个点，页面显示“预测模型正在准备中”。
+
+实际 Google Chrome `155.0.8059.85` 连接真实 SQLite/FastAPI/Vite，无 API mock；`/`、`/prices`、`/comparison`、`/data`、`/prediction` 五路由 × 三药 × 1440×1000 与 375×800 两种视口，共 30 组业务检查通过。另有 28 次 API 校验、110 条浏览器 API 响应，API 失败、页面异常、页面横向溢出均为 0。丹参同山东产地、统个规格可比较安国、亳州、玉林三市；荷花池产地为“较广”，不混入该比较。麦冬、川芎各可比较四市。六次实际 CSV 下载均为 UTF-8 BOM、七列公开中文表头、每份 300 行，药名和“元”正确；附件导航产生的 `net::ERR_ABORTED` 不影响已完成并核对字节的下载事件。
+
+业务检查通过并附一项非业务资源告警：`/favicon.ico` 返回 404，产生 1 条控制台错误，导致严格冒烟脚本最终“控制台零错误”断言失败，退出码为 1。因此不能称所有脚本成功。原始失败报告与复核结论均保留在[最终验证 JSON](data/2026-10-24-three-herb-local-verification.json)及本地[浏览器明细](../.superpowers/browser-evidence/browser-results.json)。可用截图包括[九药桌面首页](../.superpowers/browser-evidence/nine-herb-home-desktop.png)、[九药手机首页](../.superpowers/browser-evidence/nine-herb-home-mobile.png)、[丹参手机趋势](../.superpowers/browser-evidence/danshen-prices-mobile.png)、[麦冬手机对比](../.superpowers/browser-evidence/maidong-comparison-mobile.png)、[川芎手机预测状态](../.superpowers/browser-evidence/chuanxiong-prediction-mobile.png)。
+
+验收后 API 8000 与 Vite 5173 均已停止，端口无剩余监听，忽略目录内 SQLite 保留待最终复核。这些证据限于本机 SQLite 和开发服务，不能推断 Docker 镜像、真实 MySQL、Nginx、线上部署或 2 核 2GB 性能已经验收；目标服务器仍须执行第 4–7 节。
+
+## 2. 2026-10-21 本机历史验收（六药）
 
 ### Python 全量测试
 
@@ -107,7 +181,7 @@ python -m pytest tests/test_compose_config.py -q
 
 ## 3. 本机未证明
 
-本轮环境的权威检查结果为：
+2026-10-21 历史环境检查结果为（本轮九药联调同样未执行 Docker/MySQL/Nginx 部署验收）：
 
 ```text
 DOCKER_COMMAND=missing
@@ -122,7 +196,7 @@ MYSQL_3306_LISTENERS=0
 - 容器内 `nginx -t`；
 - MySQL、API、Nginx 三个服务的真实健康状态；
 - Alembic 和 `configure-display` 对真实 MySQL 的执行结果；
-- `/api/v1/herbs` 从真实服务器数据库返回六种药材；
+- `/api/v1/herbs` 从真实服务器数据库返回九种药材；
 - 页面通过 Nginx 读取真实价格；
 - 容器重启后的数据持久性；
 - 真实 CSV 在常用表格软件中的中文显示；
@@ -144,7 +218,7 @@ docker compose --env-file .env run --rm --no-deps nginx nginx -t
 
 三条命令都必须退出码为 0。`nginx -t` 必须明确报告配置语法有效。
 
-### 4.2 服务健康与真实六药材
+### 4.2 服务健康与真实九药材
 
 ```bash
 docker compose --env-file .env up -d mysql api nginx
@@ -153,14 +227,14 @@ curl -fsS http://127.0.0.1/healthz
 curl -fsS http://127.0.0.1/api/v1/health
 curl -fsS http://127.0.0.1/api/v1/herbs -o /tmp/herbs.json
 jq -e '
-  length == 6 and
-  ([.[].name] | sort) == (["党参","黄芪","当归","甘草","白术","茯苓"] | sort)
+  length == 9 and
+  ([.[].name] == ["党参","黄芪","当归","甘草","白术","茯苓","丹参","麦冬","川芎"])
 ' /tmp/herbs.json
 ```
 
 `docker compose ps` 中 `mysql`、`api`、`nginx` 必须均为 `healthy`，`app` 不常驻。
 
-继续为六个返回项逐个调用筛选接口，并从每种药材的 `primary_series_id` 调用摘要与趋势接口。至少确认每种药材有真实报价日期和价格；不能只检查数组长度。
+继续为九个返回项逐个调用筛选接口，并从每种药材的 `primary_series_id` 调用摘要与趋势接口。至少确认每种药材有真实报价日期和价格；不能只检查数组长度。
 
 ### 4.3 单页路由刷新与 API 代理
 
@@ -289,7 +363,7 @@ docker compose --env-file .env logs --since=10m api mysql nginx
 
 每项记录“通过/不通过、时间、浏览器、药材/筛选条件、截图或响应证据”。
 
-1. 六种药材均可切换，并能从真实数据库显示对应的报价日期和价格；
+1. 九种药材（党参、黄芪、当归、甘草、白术、茯苓、丹参、麦冬、川芎）均可切换，并能从真实数据库显示对应的报价日期和价格；
 2. 药材、市场、产地、规格、日期筛选只允许真实组合，日度与月度结果可切换；
 3. 最高价、最低价、均价、区间涨跌、7 日和 30 日涨跌符合接口口径，缺少基准时显示“暂无足够历史数据”而不是 0%；
 4. 市场对比只包含同药材、同产地、同规格和共同报价日期，不混用不同规格或不同日期；
@@ -313,7 +387,7 @@ nginx -t：
 Alembic 版本：
 configure-display：
 mysql/api/nginx 健康状态：
-六种药材及每种真实报价证据：
+九种药材及每种真实报价证据（含丹参、麦冬、川芎）：
 页面路由刷新：
 响应头：
 限流：
