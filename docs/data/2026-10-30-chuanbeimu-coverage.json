@@ -1,0 +1,454 @@
+{
+  "checked_at": "2026-10-29T17:21:03.734968+00:00",
+  "source": "https://www.zyctd.com/",
+  "scope": "川贝母独立采集；配置暂放 config/expansion，未并入现有30味展示目录、数据库或模型。",
+  "selection_policy": "四市场均选择官网公开的同产地同规格 松统 四川；原样保留松统名称，不改写为松贝、青贝、炉贝或栽培，不与浙贝母混同。该选择用于同规格比较，不宣称销量或市场占有率。",
+  "unit_policy": "响应未声明重量单位，保留unit=null和unit_status=unknown。",
+  "evidence_retention": "原始响应、CSV、质量报告在本地被Git忽略的 data/probes/及data/raw、data/processed、data/reports；脚本和发现日志在.superpowers/chuanbeimu-20261030；本文件保留路径、run_id及SHA-256作为审计锚点。",
+  "source_discovery": {
+    "index": "https://yaocai.zyctd.com/",
+    "herb_links": {
+      "川贝母": "https://www.zyctd.com/jiage/xq100.html"
+    },
+    "requests": [
+      {
+        "request_at": "2026-10-29T17:18:24.165712+00:00",
+        "url": "https://yaocai.zyctd.com/",
+        "body": null,
+        "path": ".superpowers/chuanbeimu-20261030/index.html",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "48dc2fe535573eac1db0cbc65e7992d996256b6b533ce8bff696016e0dceff55"
+      },
+      {
+        "request_at": "2026-10-29T17:18:31.167064+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getPriceDetailById",
+        "body": {
+          "mbid": 100,
+          "tcmId": 100,
+          "productId": 7,
+          "years": "2026",
+          "number": 0
+        },
+        "path": ".superpowers/chuanbeimu-20261030/chuanbeimu-detail.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "3194a311293b7cea30d8479871a705f4bcdae179fdde17a238dfc7a790795ed7"
+      },
+      {
+        "request_at": "2026-10-29T17:18:34.367486+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 130699,
+          "mbid": 100,
+          "tcmId": 100,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/chuanbeimu-20261030/chuanbeimu-anguo-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "98610d0cdb052e1e6232facafbecd766a1404778bc96168475d3595c9984a40d"
+      },
+      {
+        "request_at": "2026-10-29T17:18:37.567745+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 341699,
+          "mbid": 100,
+          "tcmId": 100,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/chuanbeimu-20261030/chuanbeimu-bozhou-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "baea1b422d27246803a9d6cb54d8f3b661b3a2f96f4500b8715e80f7afedd9c8"
+      },
+      {
+        "request_at": "2026-10-29T17:18:40.768045+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 510199,
+          "mbid": 100,
+          "tcmId": 100,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/chuanbeimu-20261030/chuanbeimu-hehuachi-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "2a151bd7168e897d9e54b54fa4c78f41e37af72cd7f91c3873906d720fbfe325"
+      },
+      {
+        "request_at": "2026-10-29T17:18:43.968365+00:00",
+        "url": "https://www.zyctd.com/api/data-service/api/v1/product/getSpecByAreaId",
+        "body": {
+          "areaId": 450999,
+          "mbid": 100,
+          "tcmId": 100,
+          "productId": 7,
+          "years": "2026"
+        },
+        "path": ".superpowers/chuanbeimu-20261030/chuanbeimu-yulin-spec.json",
+        "attempt": 1,
+        "status": 200,
+        "sha256": "3ed13bdc52353bda8fd4c2cb5b60a686013bbf388c09c8f2b4c65fdd059efabd"
+      }
+    ]
+  },
+  "markets": [
+    "安国药市",
+    "亳州药市",
+    "荷花池药市",
+    "玉林药市"
+  ],
+  "herbs": {
+    "川贝母": {
+      "config": "config/expansion/chuanbeimu.json",
+      "coverage": {
+        "安国药市": {
+          "status": "available",
+          "evidence": "官网元数据及无凭据2026单系列响应五字段精确匹配；原始单位未声明。",
+          "series_ids": [
+            "zyctd-chuanbeimu-anguo-sichuan-songtong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "run_id": "20261029T171927954420Z",
+              "series_count": 1,
+              "record_count": 303,
+              "quality_report": "data/probes/chuanbeimu-20261030/reports/20261029T171927954420Z/quality.json",
+              "quality_sha256": "99a9f91556edf38120d54672a3953f5d380bdad7a5841b6567245ab46ae0598b",
+              "csv_path": "data/probes/chuanbeimu-20261030/processed/20261029T171927954420Z/prices.csv",
+              "csv_sha256": "5242fb01d3cfda89e4195a2d849d31cba41d7e83d7e3f05e1a9faf929cc9412a",
+              "log_path": ".superpowers/chuanbeimu-20261030/zyctd-chuanbeimu-anguo-sichuan-songtong-20261029T171927565512Z-attempt1.log",
+              "log_sha256": "f5986f338270da7f4ee4b0ebdd0d1460f040dba44f5feab072be99b69c0f6de7",
+              "started_at": "2026-10-29T17:19:27.565575+00:00",
+              "finished_at": "2026-10-29T17:19:28.382527+00:00",
+              "requests": [
+                {
+                  "request_at": "2026-10-29T17:19:27.957208+00:00",
+                  "body": {
+                    "init": 0,
+                    "tcmId": "100",
+                    "productId": 7,
+                    "areaId": 130699,
+                    "mId": 11306990001000100,
+                    "mbsId": 10001,
+                    "priceType": "day",
+                    "years": "2026"
+                  }
+                }
+              ],
+              "series": [
+                {
+                  "series_id": "zyctd-chuanbeimu-anguo-sichuan-songtong",
+                  "identity": {
+                    "MName": "川贝母",
+                    "MArea": "安国药市",
+                    "MSpec": "松统 四川",
+                    "MBID": 100,
+                    "MID": 11306990001000100
+                  },
+                  "raw_path": "data/probes/chuanbeimu-20261030/raw/2026-10-29/20261029T171927954420Z/zyctd-chuanbeimu-anguo-sichuan-songtong.json",
+                  "raw_sha256": "b80df732916b6ffcc19f53c2f202c2513d0231b121cfb6b67cf31ce7c4ce9259",
+                  "record_count": 303,
+                  "first_date": "2026-01-01",
+                  "last_date": "2026-10-30",
+                  "missing_days": 0,
+                  "missing_dates": [],
+                  "leading_missing_days_from_requested_start": 0,
+                  "year_counts": {
+                    "2026": 303
+                  },
+                  "price_changes": 8,
+                  "distinct_prices": 9,
+                  "same_price_adjacent_rate": "0.9735099337748344370860927152",
+                  "longest_contiguous_plateau_days": 92,
+                  "unit": null,
+                  "unit_status": "unknown"
+                }
+              ],
+              "series_id": "zyctd-chuanbeimu-anguo-sichuan-songtong",
+              "identity": {
+                "MName": "川贝母",
+                "MArea": "安国药市",
+                "MSpec": "松统 四川",
+                "MBID": 100,
+                "MID": 11306990001000100
+              },
+              "raw_path": "data/probes/chuanbeimu-20261030/raw/2026-10-29/20261029T171927954420Z/zyctd-chuanbeimu-anguo-sichuan-songtong.json",
+              "raw_sha256": "b80df732916b6ffcc19f53c2f202c2513d0231b121cfb6b67cf31ce7c4ce9259",
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 303
+              }
+            }
+          ]
+        },
+        "亳州药市": {
+          "status": "available",
+          "evidence": "官网元数据及无凭据2026单系列响应五字段精确匹配；原始单位未声明。",
+          "series_ids": [
+            "zyctd-chuanbeimu-bozhou-sichuan-songtong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "run_id": "20261029T171947927136Z",
+              "series_count": 1,
+              "record_count": 303,
+              "quality_report": "data/probes/chuanbeimu-20261030/reports/20261029T171947927136Z/quality.json",
+              "quality_sha256": "2eb2695e9a5052e88133348a2ed86e8f6102d4dd92cae66e027d176cbbd72364",
+              "csv_path": "data/probes/chuanbeimu-20261030/processed/20261029T171947927136Z/prices.csv",
+              "csv_sha256": "49ddf3e6c2ad4e1560e882ce563c1ab59b5068899a9b902fce845b4d1be997ca",
+              "log_path": ".superpowers/chuanbeimu-20261030/zyctd-chuanbeimu-bozhou-sichuan-songtong-20261029T171947392357Z-attempt1.log",
+              "log_sha256": "d658c25015775facecde1eb6f696ffb275a6dd220767beeab90c990ee75c5311",
+              "started_at": "2026-10-29T17:19:47.392421+00:00",
+              "finished_at": "2026-10-29T17:19:48.337348+00:00",
+              "requests": [
+                {
+                  "request_at": "2026-10-29T17:19:47.929756+00:00",
+                  "body": {
+                    "init": 0,
+                    "tcmId": "100",
+                    "productId": 7,
+                    "areaId": 341699,
+                    "mId": 13416990001000100,
+                    "mbsId": 10001,
+                    "priceType": "day",
+                    "years": "2026"
+                  }
+                }
+              ],
+              "series": [
+                {
+                  "series_id": "zyctd-chuanbeimu-bozhou-sichuan-songtong",
+                  "identity": {
+                    "MName": "川贝母",
+                    "MArea": "亳州药市",
+                    "MSpec": "松统 四川",
+                    "MBID": 100,
+                    "MID": 13416990001000100
+                  },
+                  "raw_path": "data/probes/chuanbeimu-20261030/raw/2026-10-29/20261029T171947927136Z/zyctd-chuanbeimu-bozhou-sichuan-songtong.json",
+                  "raw_sha256": "055b56c46dc3509eceb0a465e5211b24a28650d8451d3f371d7bb542beca0102",
+                  "record_count": 303,
+                  "first_date": "2026-01-01",
+                  "last_date": "2026-10-30",
+                  "missing_days": 0,
+                  "missing_dates": [],
+                  "leading_missing_days_from_requested_start": 0,
+                  "year_counts": {
+                    "2026": 303
+                  },
+                  "price_changes": 6,
+                  "distinct_prices": 6,
+                  "same_price_adjacent_rate": "0.9801324503311258278145695364",
+                  "longest_contiguous_plateau_days": 85,
+                  "unit": null,
+                  "unit_status": "unknown"
+                }
+              ],
+              "series_id": "zyctd-chuanbeimu-bozhou-sichuan-songtong",
+              "identity": {
+                "MName": "川贝母",
+                "MArea": "亳州药市",
+                "MSpec": "松统 四川",
+                "MBID": 100,
+                "MID": 13416990001000100
+              },
+              "raw_path": "data/probes/chuanbeimu-20261030/raw/2026-10-29/20261029T171947927136Z/zyctd-chuanbeimu-bozhou-sichuan-songtong.json",
+              "raw_sha256": "055b56c46dc3509eceb0a465e5211b24a28650d8451d3f371d7bb542beca0102",
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 303
+              }
+            }
+          ]
+        },
+        "荷花池药市": {
+          "status": "available",
+          "evidence": "官网元数据及无凭据2026单系列响应五字段精确匹配；原始单位未声明。",
+          "series_ids": [
+            "zyctd-chuanbeimu-hehuachi-sichuan-songtong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "run_id": "20261029T171951944786Z",
+              "series_count": 1,
+              "record_count": 303,
+              "quality_report": "data/probes/chuanbeimu-20261030/reports/20261029T171951944786Z/quality.json",
+              "quality_sha256": "0c02ac7e30a9e0edfa8febb94e332262a51c519d13f9a31fc1fe3e15ae6121ed",
+              "csv_path": "data/probes/chuanbeimu-20261030/processed/20261029T171951944786Z/prices.csv",
+              "csv_sha256": "d2fcbaaa605237f9d224a65982d6688f53b419730c770b24ee8cdc4a5616ba27",
+              "log_path": ".superpowers/chuanbeimu-20261030/zyctd-chuanbeimu-hehuachi-sichuan-songtong-20261029T171951549263Z-attempt1.log",
+              "log_sha256": "782e5bbffc61bc40f7fdf9b40a808b984ebc503e768daa0ac6c93d2c22301271",
+              "started_at": "2026-10-29T17:19:51.549323+00:00",
+              "finished_at": "2026-10-29T17:19:52.356346+00:00",
+              "requests": [
+                {
+                  "request_at": "2026-10-29T17:19:51.947318+00:00",
+                  "body": {
+                    "init": 0,
+                    "tcmId": "100",
+                    "productId": 7,
+                    "areaId": 510199,
+                    "mId": 15101990001000100,
+                    "mbsId": 10001,
+                    "priceType": "day",
+                    "years": "2026"
+                  }
+                }
+              ],
+              "series": [
+                {
+                  "series_id": "zyctd-chuanbeimu-hehuachi-sichuan-songtong",
+                  "identity": {
+                    "MName": "川贝母",
+                    "MArea": "荷花池药市",
+                    "MSpec": "松统 四川",
+                    "MBID": 100,
+                    "MID": 15101990001000100
+                  },
+                  "raw_path": "data/probes/chuanbeimu-20261030/raw/2026-10-29/20261029T171951944786Z/zyctd-chuanbeimu-hehuachi-sichuan-songtong.json",
+                  "raw_sha256": "46fbff6b223ae166909a4742632b1b9fefa217d7b9ce7f33a53dbcd1d22a600f",
+                  "record_count": 303,
+                  "first_date": "2026-01-01",
+                  "last_date": "2026-10-30",
+                  "missing_days": 0,
+                  "missing_dates": [],
+                  "leading_missing_days_from_requested_start": 0,
+                  "year_counts": {
+                    "2026": 303
+                  },
+                  "price_changes": 4,
+                  "distinct_prices": 4,
+                  "same_price_adjacent_rate": "0.9867549668874172185430463576",
+                  "longest_contiguous_plateau_days": 115,
+                  "unit": null,
+                  "unit_status": "unknown"
+                }
+              ],
+              "series_id": "zyctd-chuanbeimu-hehuachi-sichuan-songtong",
+              "identity": {
+                "MName": "川贝母",
+                "MArea": "荷花池药市",
+                "MSpec": "松统 四川",
+                "MBID": 100,
+                "MID": 15101990001000100
+              },
+              "raw_path": "data/probes/chuanbeimu-20261030/raw/2026-10-29/20261029T171951944786Z/zyctd-chuanbeimu-hehuachi-sichuan-songtong.json",
+              "raw_sha256": "46fbff6b223ae166909a4742632b1b9fefa217d7b9ce7f33a53dbcd1d22a600f",
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 303
+              }
+            }
+          ]
+        },
+        "玉林药市": {
+          "status": "available",
+          "evidence": "官网元数据及无凭据2026单系列响应五字段精确匹配；原始单位未声明。",
+          "series_ids": [
+            "zyctd-chuanbeimu-yulin-sichuan-songtong"
+          ],
+          "probes": [
+            {
+              "scope": "single_series",
+              "run_id": "20261029T171955990856Z",
+              "series_count": 1,
+              "record_count": 303,
+              "quality_report": "data/probes/chuanbeimu-20261030/reports/20261029T171955990856Z/quality.json",
+              "quality_sha256": "f79d545f9c05d227a42746ac1fa95c2b2325cfc9eb1ea24faffbaac34bf8eedd",
+              "csv_path": "data/probes/chuanbeimu-20261030/processed/20261029T171955990856Z/prices.csv",
+              "csv_sha256": "499544eb40a1e35faf3e5cdce398be133d6db9dc493a525ba7bb2855df168186",
+              "log_path": ".superpowers/chuanbeimu-20261030/zyctd-chuanbeimu-yulin-sichuan-songtong-20261029T171955568190Z-attempt1.log",
+              "log_sha256": "d98c65938ed9fabbf0502744fafb401f4f864f3933bb479970fbbfa2b8685c34",
+              "started_at": "2026-10-29T17:19:55.568246+00:00",
+              "finished_at": "2026-10-29T17:19:56.487122+00:00",
+              "requests": [
+                {
+                  "request_at": "2026-10-29T17:19:55.993484+00:00",
+                  "body": {
+                    "init": 0,
+                    "tcmId": "100",
+                    "productId": 7,
+                    "areaId": 450999,
+                    "mId": 14509990001000100,
+                    "mbsId": 10001,
+                    "priceType": "day",
+                    "years": "2026"
+                  }
+                }
+              ],
+              "series": [
+                {
+                  "series_id": "zyctd-chuanbeimu-yulin-sichuan-songtong",
+                  "identity": {
+                    "MName": "川贝母",
+                    "MArea": "玉林药市",
+                    "MSpec": "松统 四川",
+                    "MBID": 100,
+                    "MID": 14509990001000100
+                  },
+                  "raw_path": "data/probes/chuanbeimu-20261030/raw/2026-10-29/20261029T171955990856Z/zyctd-chuanbeimu-yulin-sichuan-songtong.json",
+                  "raw_sha256": "4610b04dd24356952f020fa65d84e0790aa63f5242e2b20c2336dcc7f1496879",
+                  "record_count": 303,
+                  "first_date": "2026-01-01",
+                  "last_date": "2026-10-30",
+                  "missing_days": 0,
+                  "missing_dates": [],
+                  "leading_missing_days_from_requested_start": 0,
+                  "year_counts": {
+                    "2026": 303
+                  },
+                  "price_changes": 3,
+                  "distinct_prices": 4,
+                  "same_price_adjacent_rate": "0.9900662251655629139072847682",
+                  "longest_contiguous_plateau_days": 155,
+                  "unit": null,
+                  "unit_status": "unknown"
+                }
+              ],
+              "series_id": "zyctd-chuanbeimu-yulin-sichuan-songtong",
+              "identity": {
+                "MName": "川贝母",
+                "MArea": "玉林药市",
+                "MSpec": "松统 四川",
+                "MBID": 100,
+                "MID": 14509990001000100
+              },
+              "raw_path": "data/probes/chuanbeimu-20261030/raw/2026-10-29/20261029T171955990856Z/zyctd-chuanbeimu-yulin-sichuan-songtong.json",
+              "raw_sha256": "4610b04dd24356952f020fa65d84e0790aa63f5242e2b20c2336dcc7f1496879",
+              "result": {
+                "exit_code": 0,
+                "requested_series": 1,
+                "successful_series": 1,
+                "failed_series": 0,
+                "skipped_series": 0,
+                "record_count": 303
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "minimum_request_interval_seconds": 3.200259
+}
