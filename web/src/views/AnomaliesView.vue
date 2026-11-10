@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { apiClient, isRequestCanceled, normalizeApiFailure } from '../api/client'
+import type { AnomalyResponse } from '../api/types'
+import SeriesFilters from '../components/SeriesFilters.vue'
+import { useSeriesSelection } from '../composables/useSeriesSelection'
+import { compactQuery, dateRangeIsValid, queryDate } from '../lib/exploration'
+import { formatPrice } from '../lib/format-price'
+
+const route = useRoute()
+const router = useRouter()
+const selection = useSeriesSelection()
+const { herbs, filters, herbId, marketId, originId, specificationId, seriesId,
+  herbsLoading, filtersLoading, herbsError, filtersError } = selection
+const startDate = ref(queryDate(route.query, 'start_date'))
+const endDate = ref(queryDate(route.query, 'end_date'))
+const result = ref<AnomalyResponse | null>(null)
+const loading = ref(false)
+const error = ref<string | null>(null)
+const selectedDate = ref<string | null>(null)
+let request = 0
+let controller: AbortController | null = null
+const day = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
+const dateError = computed(() => {
+  if (!dateRangeIsValid(startDate.value, endDate.value)) return '开始日期不能晚于结束日期'
+  if (startDate.value && endDate.value && day(endDate.value) - day(startDate.value) > 365) return '检测范围最多为 366 天'
+  return null
+})
+const selectedEvent = computed(() => result.value?.items.find(item => item.date === selectedDate.value))
+const plot = computed(() => {
+  const points = result.value?.points ?? []
+  if (!points.length) return { points: [], path: '', minimum: 0, maximum: 0 }
+  const prices = points.map(point => Number(point.price))
+  const minimum = Math.min(...prices)
+  const maximum = Math.max(...prices)
+  const span = maximum - minimum || Math.max(Math.abs(minimum) * 0.1, 1)
+  const bottom = minimum - span * 0.1
+  const top = maximum + span * 0.1
+  const first = day(points[0].date)
+  const last = day(points.at(-1)!.date)
+  const positioned = points.map(point => ({ ...point,
+    x: 60 + (day(point.date) - first) / (last - first || 1) * 710,
+    y: 225 - (Number(point.price) - bottom) / (top - bottom) * 195,
+  }))
+  const path = positioned.map((point, index) => {
+    const contiguous = index > 0 && day(point.date) - day(positioned[index - 1].date) === 1
+    return `${contiguous ? 'L' : 'M'}${point.x},${point.y}`
+  }).join(' ')
+  return { points: positioned, path, minimum, maximum }
+})
+const markers = computed(() => {
+  const dates = new Set(result.value?.items.map(item => item.date))
+  return plot.value.points.filter(point => dates.has(point.date))
+})
+
+async function load(): Promise<void> {
+  const current = ++request
+  controller?.abort()
+  controller = null
+  result.value = null
+  selectedDate.value = null
+  error.value = null
+  loading.value = false
+  if (seriesId.value === null || dateError.value) return
+  controller = new AbortController()
+  loading.value = true
+  void router.replace({ query: compactQuery({ herb: herbId.value, series: seriesId.value,
+    start_date: startDate.value, end_date: endDate.value }) })
+  try {
+    const response = await apiClient.get<AnomalyResponse>('/anomalies', {
+      params: { series_id: seriesId.value, start_date: startDate.value || undefined, end_date: endDate.value || undefined },
+      signal: controller.signal,
+    })
+    if (current === request) result.value = response.data
+  } catch (failure: unknown) {
+    if (current === request && !isRequestCanceled(failure)) error.value = normalizeApiFailure(failure).message
+  } finally {
+    if (current === request) loading.value = false
+  }
+}
+watch([seriesId, startDate, endDate], () => { void load() })
+onBeforeUnmount(() => { request += 1; controller?.abort() })
+</script>
+
+<template>
+  <section class="anomalies-page">
+    <header><h1>异动检测</h1><p>查看日行情中的显著涨跌及其统计依据</p></header>
+    <div v-if="herbsError" class="panel" role="alert">{{ herbsError }} <button @click="selection.loadHerbs">重新加载药材</button></div>
+    <SeriesFilters v-else :herbs="herbs" :filters="filters" :herb-id="herbId" :market-id="marketId"
+      :origin-id="originId" :specification-id="specificationId" :loading="herbsLoading || filtersLoading" :error="filtersError"
+      @update:herb-id="selection.selectHerb" @update:market-id="selection.selectMarket"
+      @update:origin-id="selection.selectOrigin" @update:specification-id="selection.selectSpecification" @retry="selection.retryFilters" />
+    <div class="panel tools">
+      <label>开始日期<input v-model="startDate" name="开始日期" type="date" /></label>
+      <label>结束日期<input v-model="endDate" name="结束日期" type="date" /></label>
+      <span>留空时查看截至最新报价的近 90 天，单次最多 366 天</span>
+    </div>
+    <p v-if="dateError" class="panel" role="alert">{{ dateError }}</p>
+    <p v-else-if="seriesId === null" class="panel" role="status">请选择完整的市场、产地和规格</p>
+    <div v-else-if="error" class="panel" role="alert">{{ error }} <button @click="load">重新加载</button></div>
+    <p v-else-if="loading" class="panel" role="status">正在检测日行情异动</p>
+    <template v-else-if="result">
+      <section class="panel" aria-label="检测覆盖与规则">
+        <h2>{{ result.context.herb }} · {{ result.context.market }} · {{ result.context.origin }} · {{ result.context.specification }}</h2>
+        <p>最新报价 {{ result.data_as_of ?? '暂无' }} · 检测区间 {{ result.start_date }} 至 {{ result.end_date }}</p>
+        <p>完成检测 {{ result.evaluated_days }} 天 · 缺少相邻报价 {{ result.skipped_gap_days }} 天 · 参考样本不足 {{ result.skipped_reference_days }} 天</p>
+        <p>日涨跌绝对值至少 {{ result.min_change_percent }}%，并超出此前 {{ result.reference_days }} 天的 3σ 或 IQR 区间时标记。每次需至少 {{ result.min_reference_count }} 个有效日涨跌幅。</p>
+        <p class="muted">依据当前保存的历史报价计算。阈值为初始规则，预警准确率尚待人工标注评价。</p>
+      </section>
+      <p v-if="!result.points.length" class="panel" role="status">当前条件暂无价格记录</p>
+      <template v-else>
+        <section class="panel chart-panel" aria-label="真实价格与异动标记">
+          <h2>价格走势 <small>元</small></h2>
+          <svg viewBox="0 0 800 265" role="img" aria-label="真实日价格走势，红点为规则命中的异动日期">
+            <text x="8" y="30">{{ formatPrice(String(plot.maximum)) }}</text>
+            <text x="8" y="225">{{ formatPrice(String(plot.minimum)) }}</text>
+            <path :d="plot.path" fill="none" stroke="var(--color-primary-dark)" stroke-width="2" />
+            <circle v-for="point in plot.points" :key="point.date" :cx="point.x" :cy="point.y" r="1.6" fill="var(--color-primary-dark)"><title>{{ point.date }}　{{ point.price }} 元</title></circle>
+            <circle v-for="point in markers" :key="`event-${point.date}`" data-anomaly :cx="point.x" :cy="point.y"
+              :r="selectedDate === point.date ? 8 : 5" fill="#b42318" tabindex="0" role="button"
+              :aria-label="`查看 ${point.date} 异动`" @click="selectedDate = point.date" @keydown.enter="selectedDate = point.date">
+              <title>{{ point.date }}　{{ point.price }} 元</title>
+            </circle>
+            <text x="60" y="255">{{ result.points[0].date }}</text>
+            <text x="770" y="255" text-anchor="end">{{ result.points.at(-1)?.date }}</text>
+          </svg>
+          <p class="muted">图中保留实际报价，缺日位置断开。点击红点或下方日期查看依据。</p>
+        </section>
+        <p v-if="!result.evaluated_days" class="panel" role="status">参考样本不足或缺少相邻报价，当前范围尚无可检测日期。</p>
+        <p v-else-if="!result.items.length" class="panel" role="status">未发现符合当前规则的异动，已检测 {{ result.evaluated_days }} 天。</p>
+        <div v-else class="panel table-wrap">
+          <table><thead><tr><th>日期</th><th>前日报价</th><th>当日报价</th><th>日涨跌幅</th><th>触发规则</th></tr></thead>
+            <tbody><tr v-for="item in result.items" :key="item.date" :class="{ selected: selectedDate === item.date }">
+              <td><button :data-event="item.date" @click="selectedDate = item.date">{{ item.date }}</button></td>
+              <td>{{ formatPrice(item.previous_price) }} 元</td><td>{{ formatPrice(item.price) }} 元</td>
+              <td>{{ item.change_percent }}%</td><td>{{ item.rules.map(rule => rule === '3sigma' ? '3σ' : 'IQR').join('、') }}</td>
+            </tr></tbody>
+          </table>
+        </div>
+        <section v-if="selectedEvent" class="panel" data-selected-event aria-live="polite">
+          <h2>{{ selectedEvent.date }} 的判断依据</h2>
+          <p>此前 {{ result.reference_days }} 天内有 {{ selectedEvent.reference_count }} 个有效日涨跌幅，当日变化 {{ selectedEvent.change_percent }}%。</p>
+          <p>3σ 参考区间为 {{ selectedEvent.sigma_lower.toFixed(2) }}% 至 {{ selectedEvent.sigma_upper.toFixed(2) }}%。IQR 参考区间为 {{ selectedEvent.iqr_lower.toFixed(2) }}% 至 {{ selectedEvent.iqr_upper.toFixed(2) }}%。</p>
+        </section>
+      </template>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.anomalies-page { display: grid; gap: var(--space-5); }
+h1 { font-family: var(--font-serif); font-size: clamp(1.8rem, 5vw, 2.6rem); margin: 0; }
+h2 { font-size: 1.1rem; margin-top: 0; }
+header p, .muted { color: var(--color-muted-strong); }
+.panel { padding: var(--space-5); margin: 0; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
+.panel p { line-height: 1.8; }
+.panel p:last-child { margin-bottom: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: end; }
+label { display: grid; gap: 8px; }
+input, button { padding: 10px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); }
+button { cursor: pointer; color: var(--color-primary-dark); }
+svg { display: block; width: 100%; height: auto; min-height: 150px; }
+svg text { font-size: 12px; fill: var(--color-muted-strong); }
+circle[role="button"] { cursor: pointer; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; min-width: 600px; border-collapse: collapse; }
+th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--color-line); }
+.selected { background: var(--color-canvas-deep); }
+small { color: var(--color-muted-strong); font-weight: normal; }
+</style>

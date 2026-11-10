@@ -15,7 +15,6 @@ import type {
   TrendRange,
 } from '../src/api/types'
 import MarketComparison from '../src/components/MarketComparison.vue'
-import PredictionFeatureCard from '../src/components/PredictionFeatureCard.vue'
 import PriceTrendChart from '../src/components/PriceTrendChart.vue'
 import DashboardView from '../src/views/DashboardView.vue'
 
@@ -64,7 +63,7 @@ function dashboardFixture(overrides: Partial<DashboardPayload> = {}): DashboardP
       display_unit: '元',
     },
     trend: {
-      range: '1y',
+      range: 'all',
       points: trendPoints,
       currency: 'CNY',
       display_unit: '元',
@@ -167,6 +166,9 @@ async function mountDashboard(adapter: AxiosAdapter) {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: DashboardView },
+      { path: '/prices', component: { template: '<div>历史价格页面</div>' } },
+      { path: '/comparison', component: { template: '<div>市场对比页面</div>' } },
+      { path: '/data', component: { template: '<div>数据明细页面</div>' } },
       { path: '/prediction', component: { template: '<div>预测页面</div>' } },
     ],
   })
@@ -203,31 +205,31 @@ describe('首页仪表盘', () => {
     }
     const { wrapper } = await mountDashboard(adapter)
 
-    expect(wrapper.get('[role="status"]').text()).toContain('首页行情加载中')
+    expect(wrapper.get('[role="status"]').text()).toContain('行情数据加载中')
     resolveHerbs?.(ok({} as InternalAxiosRequestConfig, herbs))
     await flushPromises()
 
-    expect(wrapper.text()).not.toContain('首页行情加载中')
-    expect(wrapper.text()).toContain('党参行情概览')
+    expect(wrapper.text()).not.toContain('行情数据加载中')
+    expect(wrapper.text()).toContain('党参 · 市场行情概览')
   })
 
   it('展示预测主卡、四项指标、趋势、市场、排行、六种药材与数据截止日期', async () => {
     const { wrapper } = await mountDashboard(dashboardAdapter())
 
-    expect(wrapper.get('h1').text()).toBe('行情总览')
+    expect(wrapper.get('h1').text()).toBe('中药材行情，一站看清。')
     expect(wrapper.text()).toContain('价格预测')
     expect(wrapper.text()).toContain('基于历史行情分析未来价格变化趋势')
     expect(wrapper.get('button[name="模型准备中"]').attributes('disabled')).toBeDefined()
     expect(wrapper.findAll('[data-testid="price-metric"]')).toHaveLength(4)
-    expect(wrapper.text()).toContain('近期参考价格')
+    expect(wrapper.text()).toContain('最新参考价格')
     expect(wrapper.text()).toContain('近7日涨跌')
     expect(wrapper.text()).toContain('近30日涨跌')
     expect(wrapper.text()).toContain('市场最高价差')
     expect(wrapper.text()).toContain('历史价格趋势')
     expect(wrapper.text()).toContain('亳州市场')
     expect(wrapper.text()).toContain('成都市场')
-    expect(wrapper.text()).toContain('近期涨跌排行')
-    expect(wrapper.text()).toContain('六种药材行情概览')
+    expect(wrapper.text()).toContain('近期涨跌排名')
+    expect(wrapper.text()).toContain('药材行情概览')
     expect(wrapper.findAll('.overview-item h3').map((item) => item.text())).toEqual([
       '党参',
       '黄芪',
@@ -237,6 +239,88 @@ describe('首页仪表盘', () => {
       '茯苓',
     ])
     expect(wrapper.text()).toContain('数据截至 2026年3月1日')
+  })
+
+  it('首屏最新报价日期取全部药材的最近日期并忽略缺失日期', async () => {
+    const payload = dashboardFixture()
+    payload.herb_overview[1].latest_date = '2026-03-05'
+    payload.herb_overview[2].latest_date = null
+    const { wrapper } = await mountDashboard(dashboardAdapter(payload))
+
+    expect(wrapper.get('.showcase-footnote').text()).toContain('最新报价日期 2026-03-05')
+    expect(wrapper.get('.market-details').text()).toContain('数据截至 2026年3月1日')
+  })
+
+  it('涨跌排名只展示接口顺序中的前十五味药材', async () => {
+    const payload = dashboardFixture()
+    payload.ranking.items = Array.from({ length: 31 }, (_, index) => ({
+      ...payload.ranking.items[0],
+      herb_id: index + 1,
+      herb_name: `排名药材${index + 1}`,
+      change_percent: `${31 - index}.00`,
+    }))
+    const { wrapper } = await mountDashboard(dashboardAdapter(payload))
+    const ranking = wrapper.get('[aria-labelledby="ranking-title"]')
+
+    expect(ranking.findAll('.ranking-item')).toHaveLength(15)
+    expect(ranking.findAll('.rank-name').map((item) => item.text())).toEqual(
+      payload.ranking.items.slice(0, 15).map((item) => item.herb_name),
+    )
+    expect(ranking.text()).toContain('近30日')
+    expect(ranking.text()).toContain('最多展示15种')
+  })
+
+  it('行情概览展示八味主打药材并保留对应序列和全部行情入口', async () => {
+    const payload = dashboardFixture()
+    const featuredNames = ['党参', '黄芪', '当归', '甘草', '白术', '茯苓', '麦冬', '金银花']
+    payload.herb_overview = [...featuredNames, '川贝母', '大黄'].map((name, index) => ({
+      ...payload.herb_overview[0],
+      herb_id: index + 1,
+      herb_name: name,
+      series_id: 101 + index,
+    })).reverse()
+    const { wrapper } = await mountDashboard(dashboardAdapter(payload))
+    const overview = wrapper.get('[aria-labelledby="overview-title"]')
+
+    expect(overview.findAll('.overview-name').map((item) => item.text())).toEqual(featuredNames)
+    expect(overview.get('.overview-item').attributes('href')).toBe('/prices?herb=1&series=101')
+    expect(overview.text()).toContain('主打药材')
+    expect(overview.get('a.overview-all').attributes('href')).toBe('/prices')
+    expect(wrapper.find('select').exists()).toBe(true)
+    expect(wrapper.find('[aria-labelledby="market-news-title"]').exists()).toBe(true)
+  })
+
+  it('主打药材缺少报价时不补入其他药材凑数', async () => {
+    const payload = dashboardFixture()
+    payload.herb_overview = [
+      { ...payload.herb_overview[0], latest_price: null },
+      payload.herb_overview[1],
+      { ...payload.herb_overview[2], herb_name: '川贝母' },
+    ]
+    const { wrapper } = await mountDashboard(dashboardAdapter(payload))
+
+    expect(wrapper.findAll('.overview-name').map((item) => item.text())).toEqual(['黄芪'])
+  })
+
+  it('首页默认请求全部历史，切换药材后恢复全部历史', async () => {
+    const requestedRanges: TrendRange[] = []
+    const adapter: AxiosAdapter = async (config) => {
+      if (config.url === '/herbs') return ok(config, herbs)
+      const range = config.params?.trend_range as TrendRange
+      requestedRanges.push(range)
+      return ok(config, dashboardFixture({
+        trend: { range, points: trendPoints, currency: 'CNY', display_unit: '元' },
+      }))
+    }
+    const { wrapper } = await mountDashboard(adapter)
+    expect(wrapper.get('button[name="全部"]').attributes('aria-pressed')).toBe('true')
+    await wrapper.get('button[name="3月"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('select').setValue('2')
+    await flushPromises()
+
+    expect(requestedRanges).toEqual(['all', '3m', 'all'])
+    expect(wrapper.get('button[name="全部"]').attributes('aria-pressed')).toBe('true')
   })
 
   it('趋势范围切换即使响应携带其他新值也只替换趋势', async () => {
@@ -302,7 +386,7 @@ describe('首页仪表盘', () => {
     await wrapper.get('button[name="3月"]').trigger('click')
     await flushPromises()
 
-    expect(requestedRanges).toEqual(['1y', '3m'])
+    expect(requestedRanges).toEqual(['all', '3m'])
     expect(wrapper.get('.prediction-card').text()).toBe(preservedSections.prediction)
     expect(wrapper.get('[data-testid="metrics"]').text()).toBe(preservedSections.metrics)
     expect(wrapper.get('[aria-labelledby="comparison-title"]').text()).toBe(preservedSections.comparison)
@@ -338,7 +422,7 @@ describe('首页仪表盘', () => {
     expect(dashboardSignals).toHaveLength(2)
     expect(dashboardSignals[0].aborted).toBe(true)
     expect(dashboardSignals[1].aborted).toBe(false)
-    expect(wrapper.text()).toContain('黄芪行情概览')
+    expect(wrapper.text()).toContain('黄芪 · 市场行情概览')
   })
 
   it('趋势请求失败时保留新范围但隐藏旧图，重试成功后才展示新数据', async () => {
@@ -366,8 +450,8 @@ describe('首页仪表盘', () => {
     expect(trendCard.text()).not.toContain('2026-02-01')
     expect(trendCard.text()).not.toContain('100.00 元')
     expect(wrapper.findAll('[data-testid="price-metric"]')).toHaveLength(4)
-    expect(wrapper.text()).toContain('近期涨跌排行')
-    expect(wrapper.text()).toContain('六种药材行情概览')
+    expect(wrapper.text()).toContain('近期涨跌排名')
+    expect(wrapper.text()).toContain('药材行情概览')
 
     await wrapper.get('button[name="重新加载趋势"]').trigger('click')
     await flushPromises()
@@ -396,15 +480,15 @@ describe('首页仪表盘', () => {
     expect(wrapper.findAll('[data-testid="price-metric"]')).toHaveLength(4)
     expect(wrapper.text()).toContain('历史价格趋势')
     expect(wrapper.text()).toContain('市场对比')
-    expect(wrapper.text()).toContain('近期涨跌排行')
-    expect(wrapper.text()).toContain('六种药材行情概览')
+    expect(wrapper.text()).toContain('近期涨跌排名')
+    expect(wrapper.text()).toContain('药材行情概览')
 
     await wrapper.get('button[name="重新加载首页"]').trigger('click')
     await flushPromises()
 
     expect(dashboardAttempts).toBe(2)
     expect(wrapper.text()).not.toContain('请求失败，请稍后重试')
-    expect(wrapper.text()).toContain('党参行情概览')
+    expect(wrapper.text()).toContain('党参 · 市场行情概览')
   })
 
   it('涨跌值缺失时显示中文空态而不渲染空值字样', async () => {
@@ -437,6 +521,13 @@ describe('首页仪表盘', () => {
 })
 
 describe('首页卡片', () => {
+  it('预测单独不可用时保留行情内容并显示暂不可用', async () => {
+    const { wrapper } = await mountDashboard(dashboardAdapter(dashboardFixture({ prediction: null })))
+    expect(wrapper.text()).toContain('120.00')
+    expect(wrapper.text()).toContain('暂不可用')
+    expect(wrapper.find('.price-trend-chart').exists() || chartMocks.initChart.mock.calls.length > 0).toBe(true)
+  })
+
   it('预测可用时提供中文入口并进入预测页', async () => {
     const ready: PredictionSeries = {
       enabled: true,
@@ -449,25 +540,17 @@ describe('首页卡片', () => {
       currency: 'CNY',
       display_unit: '元',
     }
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/', component: { template: '<div />' } },
-        { path: '/prediction', component: { template: '<div>预测页面</div>' } },
-      ],
-    })
-    await router.push('/')
-    await router.isReady()
-    const wrapper = mount(PredictionFeatureCard, {
-      props: { prediction: ready },
-      global: { plugins: [router] },
-    })
+    const { wrapper, router } = await mountDashboard(dashboardAdapter(dashboardFixture({ prediction: ready })))
+    const link = wrapper.get('.showcase-actions a[href^="/prediction"]')
 
-    await wrapper.get('a').trigger('click')
+    expect(link.text()).toContain('查看价格预测')
+    expect(link.text()).not.toContain('准备中')
+    expect(wrapper.get('a.prediction-action').text()).toBe('查看预测')
+    expect(wrapper.get('a.prediction-action').attributes('href')).toBe('/prediction?herb=1')
+    await link.trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('a').text()).toBe('查看预测')
-    expect(router.currentRoute.value.path).toBe('/prediction')
+    expect(router.currentRoute.value.fullPath).toBe('/prediction?herb=1')
     expect(wrapper.text()).not.toContain('local-model')
   })
 
@@ -661,7 +744,7 @@ describe('市场对比图生命周期', () => {
       })),
     )
     const fixture = dashboardFixture()
-    mount(PriceTrendChart, { props: { trend: fixture.trend, range: '1y' } })
+    mount(PriceTrendChart, { props: { trend: fixture.trend, range: 'all' } })
     mount(MarketComparison, { props: { comparison: fixture.market_comparison } })
     await flushPromises()
 

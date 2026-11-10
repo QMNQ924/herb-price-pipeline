@@ -1,0 +1,20 @@
+[
+  {
+    "herb": "当归", "origin": "甘肃", "area_id": "gansu-minxian",
+    "start": "10-23", "end": "11-19", "known_from": "2021-07-05",
+    "source_url": "https://www.gswbj.gov.cn/a/2021/07/05/9941.html",
+    "basis": "来源说明岷县每年霜降后开始采挖。以10月23日近似霜降，后续四周为预先定义的采收季代理窗口。"
+  },
+  {
+    "herb": "枸杞子", "origin": "宁夏", "area_id": "gn-1784344",
+    "start": "06-01", "end": "06-30", "known_from": "2024-06-19",
+    "source_url": "https://www.forestry.gov.cn/c/www/dfdt/571370.jhtml",
+    "basis": "公开报道给出宁夏头茬每年六月的常见采摘期，并列出中宁县分会场。窗口只表示头茬。"
+  },
+  {
+    "herb": "红花", "origin": "新疆", "area_id": "gn-13293447",
+    "start": "07-11", "end": "07-24", "known_from": "2024-07-22",
+    "source_url": "https://www.xjtc.gov.cn/ywdt/jrtc/xsdt/content_48969",
+    "basis": "7月17日现场采摘。以该日附近两周为代表县的产新代理窗口；报道未给出完整采收期。"
+  }
+]

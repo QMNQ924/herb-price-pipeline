@@ -771,6 +771,102 @@ describe('数据明细页', () => {
 })
 
 describe('价格预测页', () => {
+  function weeklyPrediction() {
+    return {
+      enabled: true, status: 'ready', model_name: 'lstm_price_weather', model_version: '2026.11.05',
+      trained_at: '2026-11-04T00:00:00Z', generated_at: '2026-11-05T00:00:00Z',
+      currency: 'CNY', display_unit: '元',
+      points: [{ target_date: '2026-10-18', predicted_price: '102.7500', lower_price: null, upper_price: null }],
+      forecast: {
+        model_label: 'LSTM（价格+天气）', data_as_of: '2026-10-11', horizon_weeks: 1,
+        is_stale: true, baseline_price: '100.0000', weather_complete: false,
+        history: [{ date: '2026-10-04', price: '98.0000' }, { date: '2026-10-11', price: '100.0000' }],
+        context: { source: '中药材天地网', herb: '党参', market: '亳州市场', origin: '甘肃', specification: '统货' },
+        validation: { sample_count: 52, mae: 2.1, baseline_mae: 1.2, changed_mae: 4.2, baseline_changed_mae: 2.4 },
+      },
+    }
+  }
+
+  it('真实周预测显示模型、口径、过期状态和验证基线，不承诺区间', async () => {
+    const adapter: AxiosAdapter = async config => commonResponse(config) ?? ok(config, weeklyPrediction())
+    const { wrapper } = await mountAt(PredictionView, '/prediction?herb=1', adapter)
+    const text = wrapper.text()
+    for (const expected of ['LSTM（价格+天气）', '2026.11.05', '数据截止', '2026-10-11', '预测日期',
+      '2026-10-18', '生成时间', '2026-11-05', '亳州市场', '甘肃', '统货', '已过期', '等待数据更新',
+      '102.75 元', '100.00 元', '该模型暂未提供预测区间', '天气输入含缺失', '按模型缺失标记处理',
+      '2025年验证集 MAE（元）', '52', '模型误差高于最近值基线', '基线为最近价格不变的预测']) {
+      expect(text).toContain(expected)
+    }
+    expect(text).not.toContain('未来')
+    expect(wrapper.get('[aria-label="预测数据明细"]').isVisible()).toBe(true)
+  })
+
+  it('点预测绘制历史实线、衔接预测与最近值虚线，缺失区间不变成零', async () => {
+    const adapter: AxiosAdapter = async config => commonResponse(config) ?? ok(config, weeklyPrediction())
+    await mountAt(PredictionView, '/prediction?herb=1', adapter)
+    const option = chartMocks.setOption.mock.calls.at(-1)?.[0] as {
+      xAxis: { data: string[] }; series: Array<{ name: string; data: Array<number | null>; lineStyle: { type?: string } }>
+      tooltip: { formatter: (params: Array<{ axisValue: string; seriesName: string; data: number }>) => string }
+    }
+    expect(option.xAxis.data).toEqual(['2026-10-04', '2026-10-11', '2026-10-18'])
+    expect(option.series.map(item => item.name)).toEqual(['历史价格', '预测价格', '最近值基线'])
+    expect(option.series[0].data).toEqual([98, 100, null])
+    expect(option.series[1].data).toEqual([null, 100, 102.75])
+    expect(option.series[2].data).toEqual([null, 100, 100])
+    expect(option.series[2].lineStyle.type).toBe('dashed')
+    const tooltip = option.tooltip.formatter([{ axisValue: '2026-10-18', seriesName: '预测价格', data: 102.75 }])
+    expect(tooltip).toContain('102.75')
+    expect(tooltip).not.toContain('区间')
+  })
+
+  it('有效周预测与完整天气不显示过期或缺失提示', async () => {
+    const payload = weeklyPrediction()
+    payload.forecast.is_stale = false
+    payload.forecast.weather_complete = true
+    const adapter: AxiosAdapter = async config => commonResponse(config) ?? ok(config, payload)
+    const { wrapper } = await mountAt(PredictionView, '/prediction?herb=1', adapter)
+    expect(wrapper.text()).toContain('下一周预测价格')
+    expect(wrapper.text()).not.toContain('已过期')
+    expect(wrapper.text()).not.toContain('天气输入含缺失')
+  })
+
+  it('仅价格模型不会显示未使用的天气输入缺失提示', async () => {
+    const payload = weeklyPrediction()
+    payload.model_name = 'lstm_price'
+    payload.forecast.model_label = 'LSTM（价格）'
+    const adapter: AxiosAdapter = async config => commonResponse(config) ?? ok(config, payload)
+    const { wrapper } = await mountAt(PredictionView, '/prediction?herb=1', adapter)
+    expect(wrapper.text()).not.toContain('天气输入含缺失')
+  })
+
+  it('空药材目录显示可理解的空状态并不请求预测', async () => {
+    const requests: string[] = []
+    const { wrapper } = await mountAt(PredictionView, '/prediction', async config => {
+      requests.push(config.url ?? '')
+      return ok(config, [])
+    })
+    expect(wrapper.text()).toContain('暂无可查询药材')
+    expect(requests).toEqual(['/herbs'])
+  })
+
+  it('目录加载过程显示加载状态', async () => {
+    const { wrapper } = await mountAt(PredictionView, '/prediction', () => new Promise(() => {}))
+    expect(wrapper.get('[role="status"]').text()).toContain('预测数据加载中')
+  })
+
+  it('预测服务错误码转为中文并提供重试', async () => {
+    const adapter: AxiosAdapter = async config => {
+      const common = commonResponse(config)
+      if (common) return common
+      throw new AxiosError('private failure', 'ERR_BAD_RESPONSE', config, undefined, {
+        ...ok(config, { error: { code: 'PREDICTION_UNAVAILABLE' } }), status: 503,
+      })
+    }
+    const { wrapper } = await mountAt(PredictionView, '/prediction?herb=1', adapter)
+    expect(wrapper.get('[role="alert"]').text()).toContain('预测服务暂时不可用，请稍后重试')
+    expect(wrapper.find('button[name="重新加载价格预测"]').exists()).toBe(true)
+  })
+
   it('未启用时显示稳定准备状态和两个中文入口', async () => {
     const preparing: PredictionSeries = {
       enabled: false,
@@ -787,11 +883,9 @@ describe('价格预测页', () => {
     const { wrapper } = await mountAt(PredictionView, '/prediction?herb=1', adapter)
 
     expect(wrapper.text()).toContain('预测模型正在准备中')
-    expect(wrapper.text()).toContain('预测周期')
-    expect(wrapper.text()).toContain('预测曲线')
-    expect(wrapper.text()).toContain('可信区间')
+    expect(wrapper.text()).toContain('结果发布后，可按日期查看该药材的预测价格；预测区间以模型实际提供为准。')
     expect(wrapper.get('a[name="返回行情总览"]').attributes('href')).toBe('/')
-    expect(wrapper.get('a[name="查看历史价格"]').attributes('href')).toContain('/prices?herb=1')
+    expect(wrapper.get('a[name="查看历史价格"]').attributes('href')).toBe('/prices?herb=1&series=101')
     expect(chartMocks.initChart).not.toHaveBeenCalled()
   })
 

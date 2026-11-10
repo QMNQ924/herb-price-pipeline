@@ -2,6 +2,12 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 export const routes = [
   {
+    path: '/anomalies',
+    name: 'anomalies',
+    component: () => import('./views/AnomaliesView.vue'),
+    meta: { title: '异动检测' },
+  },
+  {
     path: '/',
     name: 'dashboard',
     component: () => import('./views/DashboardView.vue'),

@@ -39,14 +39,14 @@ function chartOption() {
     },
     xAxis: {
       type: 'value',
-      axisLabel: { color: '#665f56', formatter: (value: number) => `${value} 元` },
-      splitLine: { lineStyle: { color: '#eee9e1' } },
+      axisLabel: { color: '#857f72', formatter: (value: number) => `${value} 元` },
+      splitLine: { lineStyle: { color: '#f0eee6' } },
     },
     yAxis: {
       type: 'category',
       inverse: true,
       data: props.comparison.markets.map((market) => market.market_name),
-      axisLabel: { color: '#2f2b27' },
+      axisLabel: { color: '#3a362e' },
       axisLine: { show: false },
       axisTick: { show: false },
     },
@@ -54,10 +54,10 @@ function chartOption() {
       {
         type: 'bar',
         data: props.comparison.markets.map((market) => Number(market.price)),
-        barMaxWidth: 22,
+        barMaxWidth: 20,
         itemStyle: {
-          color: '#a94438',
-          borderRadius: [0, 6, 6, 0],
+          color: '#c15f3c',
+          borderRadius: [0, 5, 5, 0],
         },
       },
     ],

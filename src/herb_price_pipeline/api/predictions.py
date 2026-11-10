@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Path
@@ -10,6 +11,11 @@ from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.dependencies import get_db_session
 from herb_price_pipeline.api.errors import PublicErrorEnvelope
+from herb_price_pipeline.api.prediction_bundle import (
+    BundleValidation,
+    load_configured_bundle,
+    matching_bundle_series,
+)
 from herb_price_pipeline.api.pricing import _ensure_public_series, _format_price
 from herb_price_pipeline.database.models import PredictionRun, PricePrediction
 
@@ -41,8 +47,8 @@ class PredictionPoint(BaseModel):
 
     target_date: date
     predicted_price: str
-    lower_price: str
-    upper_price: str
+    lower_price: str | None
+    upper_price: str | None
 
 
 class PredictionSeriesPreparing(PredictionPreparingStatus):
@@ -55,8 +61,45 @@ class PredictionSeriesReady(PredictionReadyStatus):
     display_unit: Literal["元"] = "元"
 
 
+class ForecastHistoryPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    date: date
+    price: str
+
+
+class ForecastContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source: str
+    herb: str
+    market: str
+    origin: str
+    specification: str
+
+
+class PredictionForecast(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model_label: str
+    data_as_of: date
+    horizon_weeks: Literal[1] = 1
+    is_stale: bool
+    baseline_price: str
+    weather_complete: bool
+    history: list[ForecastHistoryPoint]
+    context: ForecastContext
+    validation: BundleValidation
+
+
+class PredictionBundleSeriesReady(PredictionSeriesReady):
+    forecast: PredictionForecast
+
+
 PredictionStatusResponse = PredictionPreparingStatus | PredictionReadyStatus
-PredictionSeriesResponse = PredictionSeriesPreparing | PredictionSeriesReady
+PredictionSeriesResponse = (
+    PredictionSeriesPreparing | PredictionSeriesReady | PredictionBundleSeriesReady
+)
 
 
 def _latest_successful_run(session: Session) -> PredictionRun | None:
@@ -76,6 +119,16 @@ def _preparing_series() -> PredictionSeriesPreparing:
 
 
 def get_prediction_status(session: Session) -> PredictionStatusResponse:
+    bundle = load_configured_bundle()
+    if bundle is not None:
+        if not matching_bundle_series(session, bundle):
+            return PredictionPreparingStatus()
+        return PredictionReadyStatus(
+            model_name=bundle.model_name,
+            model_version=bundle.model_version,
+            trained_at=bundle.trained_at,
+            generated_at=bundle.generated_at,
+        )
     run = _latest_successful_run(session)
     if run is None:
         return PredictionPreparingStatus()
@@ -92,6 +145,49 @@ def get_series_prediction(
     series_id: int,
 ) -> PredictionSeriesResponse:
     _ensure_public_series(session, series_id)
+    bundle = load_configured_bundle()
+    if bundle is not None:
+        entry = matching_bundle_series(session, bundle, series_id).get(series_id)
+        if entry is None:
+            return _preparing_series()
+        # Shanghai uses UTC+08:00; a fixed zone avoids an OS tzdata dependency.
+        today = datetime.now(timezone(timedelta(hours=8))).date()
+        return PredictionBundleSeriesReady(
+            model_name=bundle.model_name,
+            model_version=bundle.model_version,
+            trained_at=bundle.trained_at,
+            generated_at=bundle.generated_at,
+            points=[
+                PredictionPoint(
+                    target_date=point.target_date,
+                    predicted_price=format(Decimal(point.predicted_price), ".4f"),
+                    lower_price=None,
+                    upper_price=None,
+                )
+                for point in entry.points
+            ],
+            forecast=PredictionForecast(
+                model_label=bundle.model_label,
+                data_as_of=entry.data_as_of,
+                is_stale=entry.points[0].target_date < today,
+                baseline_price=format(Decimal(entry.baseline_price), ".4f"),
+                weather_complete=entry.weather_complete,
+                history=[
+                    ForecastHistoryPoint(
+                        date=point.date, price=format(Decimal(point.price), ".4f"),
+                    )
+                    for point in entry.history
+                ],
+                context=ForecastContext(
+                    source=entry.source,
+                    herb=entry.herb,
+                    market=entry.market,
+                    origin=entry.origin,
+                    specification=entry.specification,
+                ),
+                validation=bundle.validation,
+            ),
+        )
     run = _latest_successful_run(session)
     if run is None:
         return _preparing_series()

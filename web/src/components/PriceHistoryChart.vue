@@ -5,6 +5,7 @@ import type { PriceTrend } from '../api/types'
 import { fillMissingMonths, monthLabel } from '../lib/exploration'
 import { initChart, type MarketChart } from '../lib/echarts'
 import { formatPrice } from '../lib/format-price'
+import { priceAxisBounds, priceRangeNote } from '../lib/trend-display'
 
 const props = withDefaults(defineProps<{
   trend: PriceTrend | null
@@ -24,6 +25,7 @@ const labels = computed(() => normalizedPoints.value.map((point, index) => (
 )))
 const hasData = computed(() => normalizedPoints.value.some((point) => point !== null))
 const showChart = computed(() => !props.loading && !props.error && hasData.value)
+const prices = computed(() => normalizedPoints.value.map(point => point === null ? null : Number(point.price)))
 let chart: MarketChart | null = null
 let resizeObserver: ResizeObserver | null = null
 
@@ -33,7 +35,7 @@ function option() {
   return {
     animation: !reducedMotion,
     legend: { show: false, data: [seriesName] },
-    grid: { top: 44, right: 18, bottom: 40, left: 52 },
+    grid: { top: 44, right: 18, bottom: 40, left: 16, containLabel: true },
     tooltip: {
       trigger: 'axis',
       formatter(params: Array<{ axisValue: string; data: number | null }>) {
@@ -47,23 +49,24 @@ function option() {
       type: 'category',
       boundaryGap: false,
       data: labels.value,
-      axisLabel: { color: '#665f56', hideOverlap: true },
-      axisLine: { lineStyle: { color: '#e4ded5' } },
+      axisLabel: { color: '#857f72', hideOverlap: true },
+      axisLine: { lineStyle: { color: '#e7e3d8' } },
     },
     yAxis: {
       type: 'value',
-      axisLabel: { color: '#665f56' },
-      splitLine: { lineStyle: { color: '#eee9e1' } },
+      scale: true,
+      ...priceAxisBounds(prices.value),
+      axisLabel: { color: '#857f72', formatter: (value: number) => formatPrice(value) },
+      splitLine: { lineStyle: { color: '#f0eee6' } },
     },
     series: [{
       name: seriesName,
       type: 'line',
       connectNulls: false,
-      smooth: props.granularity === 'day',
-      data: normalizedPoints.value.map((point) => point === null ? null : Number(point.price)),
-      lineStyle: { color: '#a94438', width: 3 },
-      itemStyle: { color: '#a94438' },
-      areaStyle: { color: 'rgba(169, 68, 56, 0.09)' },
+      smooth: false,
+      data: prices.value,
+      lineStyle: { color: '#c15f3c', width: 2.5 },
+      itemStyle: { color: '#c15f3c' },
     }],
   }
 }
@@ -123,6 +126,7 @@ onBeforeUnmount(() => {
     <div v-else-if="loading" class="chart-state" role="status">价格趋势加载中</div>
     <div v-else-if="!hasData" class="chart-state" role="status">当前范围暂无历史价格数据</div>
     <div class="chart-wrap" :class="{ 'is-hidden': !showChart }">
+      <p v-if="showChart" class="scale-note">纵轴按当前范围缩放。{{ priceRangeNote(prices, granularity === 'month' ? '月均' : '真实') }}</p>
       <p v-if="showChart" class="chart-legend">
         <span aria-hidden="true" />
         {{ granularity === 'month' ? '月均价格' : '价格' }}
@@ -158,6 +162,7 @@ h2 {
 }
 
 .chart-wrap { position: relative; }
+.scale-note { margin: var(--space-3) 0 0; color: var(--color-muted-strong); font-size: var(--text-sm); line-height: 1.7; }
 .chart-wrap.is-hidden { height: 0; overflow: hidden; visibility: hidden; }
 .chart-legend { display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin: var(--space-4) 0 0; color: var(--color-muted-strong); font-size: var(--text-sm); }
 .chart-legend span { width: 18px; height: 3px; border-radius: 999px; background: var(--color-primary); }

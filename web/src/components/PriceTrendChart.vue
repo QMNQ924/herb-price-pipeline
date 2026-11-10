@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DashboardTrend, TrendRange } from '../api/types'
 import { initChart, type MarketChart } from '../lib/echarts'
 import { formatPrice } from '../lib/format-price'
+import { createSeasonalDemoPoints, priceAxisBounds, priceRangeNote } from '../lib/trend-display'
 
 const props = withDefaults(
   defineProps<{
@@ -27,6 +28,12 @@ const ranges: Array<{ value: TrendRange; label: string }> = [
   { value: 'all', label: '全部' },
 ]
 const chartElement = ref<HTMLElement | null>(null)
+const mode = ref<'real' | 'demo'>('real')
+const simulationPoints = createSeasonalDemoPoints()
+const isSimulation = computed(() => mode.value === 'demo')
+const displayedPoints = computed(() => isSimulation.value ? simulationPoints : props.trend.points)
+const displayedPrices = computed(() => displayedPoints.value.map(point => Number(point.price)))
+const rangeNote = computed(() => priceRangeNote(displayedPrices.value, isSimulation.value ? '模拟' : '真实'))
 const hasCurrentRangeData = computed(
   () => props.trend.range === props.range && props.trend.points.length > 0,
 )
@@ -36,40 +43,47 @@ const showChart = computed(
 let chart: MarketChart | null = null
 let resizeObserver: ResizeObserver | null = null
 
+function selectRange(range: TrendRange): void {
+  mode.value = 'real'
+  emit('update:range', range)
+}
+
 function chartOption() {
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   return {
     animation: !reducedMotion,
-    grid: { top: 24, right: 18, bottom: 34, left: 48 },
+    grid: { top: 24, right: 18, bottom: 34, left: 16, containLabel: true },
     tooltip: {
       trigger: 'axis',
       formatter(params: Array<{ axisValue: string; data: number }>) {
         const point = params[0]
-        return point ? `${point.axisValue}<br/>价格：${formatPrice(point.data)} 元` : ''
+        return point ? `${isSimulation.value ? '模拟演示 · 非真实行情<br/>' : ''}${point.axisValue}<br/>${isSimulation.value ? '模拟价格' : '价格'}：${formatPrice(point.data)} 元` : ''
       },
     },
     xAxis: {
       type: 'category',
       boundaryGap: false,
-      data: props.trend.points.map((point) => point.date),
-      axisLabel: { color: '#665f56', hideOverlap: true },
-      axisLine: { lineStyle: { color: '#e4ded5' } },
+      data: displayedPoints.value.map((point) => point.date),
+      axisLabel: { color: '#857f72', hideOverlap: true },
+      axisLine: { lineStyle: { color: '#e7e3d8' } },
     },
     yAxis: {
       type: 'value',
-      axisLabel: { color: '#665f56' },
-      splitLine: { lineStyle: { color: '#eee9e1' } },
+      scale: true,
+      ...priceAxisBounds(displayedPrices.value),
+      axisLabel: { color: '#857f72', formatter: (value: number) => formatPrice(value) },
+      splitLine: { lineStyle: { color: '#f0eee6' } },
     },
     series: [
       {
         type: 'line',
-        data: props.trend.points.map((point) => Number(point.price)),
-        smooth: true,
+        name: isSimulation.value ? '模拟价格（非真实行情）' : '真实价格',
+        data: displayedPrices.value,
+        smooth: false,
         symbol: 'circle',
-        symbolSize: 7,
-        lineStyle: { color: '#a94438', width: 3 },
-        itemStyle: { color: '#a94438', borderColor: '#fff', borderWidth: 2 },
-        areaStyle: { color: 'rgba(169, 68, 56, 0.1)' },
+        symbolSize: 6,
+        lineStyle: { color: isSimulation.value ? '#987025' : '#c15f3c', width: 2.5, type: isSimulation.value ? 'dashed' : 'solid' },
+        itemStyle: { color: isSimulation.value ? '#987025' : '#c15f3c', borderColor: '#fff', borderWidth: 2 },
       },
     ],
   }
@@ -98,11 +112,17 @@ onMounted(async () => {
 watch(
   [() => props.trend, () => props.range, () => props.loading, () => props.error],
   async () => {
+    mode.value = 'real'
     await nextTick()
     renderChart()
   },
   { deep: true },
 )
+
+watch(mode, async () => {
+  await nextTick()
+  renderChart()
+})
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeChart)
@@ -117,8 +137,8 @@ onBeforeUnmount(() => {
   <section class="trend-card" aria-labelledby="trend-title">
     <header class="card-header">
       <div>
-        <p class="eyebrow">历史行情</p>
-        <h2 id="trend-title">历史价格趋势</h2>
+        <p class="eyebrow">{{ isSimulation ? '答辩演示' : '历史行情' }}</p>
+        <h2 id="trend-title">{{ isSimulation ? '季节波动模拟演示' : '历史价格趋势' }}</h2>
       </div>
       <div class="range-group" role="group" aria-label="选择趋势时间范围">
         <button
@@ -128,12 +148,22 @@ onBeforeUnmount(() => {
           :name="item.label"
           data-testid="trend-range"
           :aria-pressed="range === item.value"
-          @click="emit('update:range', item.value)"
+          @click="selectRange(item.value)"
         >
           {{ item.label }}
         </button>
       </div>
     </header>
+
+    <div class="mode-group" role="group" aria-label="选择真实行情或模拟演示">
+      <button type="button" name="真实行情" :aria-pressed="!isSimulation" @click="mode = 'real'">真实行情</button>
+      <button type="button" name="模拟演示" :aria-pressed="isSimulation" :disabled="!showChart" @click="mode = 'demo'">模拟演示</button>
+    </div>
+    <div v-if="isSimulation && showChart" class="simulation-banner" data-testid="simulation-banner" role="status">
+      <strong>模拟演示 · 非真实行情</strong>
+      <p>虚构价格，仅用于讲解季节波动；不表示所选药材走势，不参与预测或导出。横轴为演示期次，与上方真实时间范围无关。</p>
+    </div>
+    <p v-if="showChart" class="scale-note">纵轴按当前范围缩放，不从零起算时会放大视觉差异。{{ rangeNote }}</p>
 
     <div v-if="error" class="chart-message chart-error" role="alert">
       <span>{{ error }}</span>
@@ -146,16 +176,17 @@ onBeforeUnmount(() => {
       当前范围暂无历史价格数据
     </div>
     <div class="chart-wrap" :class="{ 'is-hidden': !showChart }">
+      <span v-if="isSimulation && showChart" class="simulation-watermark" data-testid="simulation-watermark" aria-hidden="true">模拟演示 · 非真实行情</span>
       <div
         ref="chartElement"
         class="chart"
         role="img"
-        aria-label="历史价格趋势图"
+        :aria-label="isSimulation ? '模拟演示价格趋势图，非真实行情' : '历史价格趋势图'"
         :aria-hidden="!showChart"
       />
-      <ul v-if="showChart" class="visually-hidden" aria-label="历史价格明细">
-        <li v-for="point in trend.points" :key="point.date">
-          {{ point.date }} {{ formatPrice(point.price) }} 元
+      <ul v-if="showChart" class="visually-hidden" :aria-label="isSimulation ? '模拟演示价格明细，非真实行情' : '历史价格明细'">
+        <li v-for="point in displayedPoints" :key="point.date">
+          {{ point.date }} {{ isSimulation ? '模拟价格 ' : '' }}{{ formatPrice(point.price) }} 元
         </li>
       </ul>
     </div>
@@ -218,6 +249,36 @@ h2 {
   background: var(--color-primary-dark);
   color: #fff;
 }
+
+.mode-group {
+  display: inline-flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.mode-group button {
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-muted-strong);
+  cursor: pointer;
+}
+
+.mode-group button[aria-pressed='true'] {
+  border-color: var(--color-primary-dark);
+  background: var(--color-canvas);
+  color: var(--color-primary-dark);
+  font-weight: var(--font-semibold);
+}
+
+.mode-group button:disabled { opacity: 0.5; cursor: not-allowed; }
+.scale-note { margin: var(--space-3) 0 0; color: var(--color-muted-strong); font-size: var(--text-sm); line-height: 1.7; }
+.simulation-banner { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid #c49b52; border-radius: var(--radius-control); background: #fff5dc; color: #71501f; }
+.simulation-banner strong { display: block; }
+.simulation-banner p { margin: var(--space-1) 0 0; font-size: var(--text-sm); line-height: 1.6; }
+.simulation-watermark { position: absolute; z-index: 1; top: 46%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg); color: rgba(113, 80, 31, 0.25); font-size: clamp(18px, 3vw, 28px); font-weight: var(--font-semibold); white-space: nowrap; pointer-events: none; }
 
 .chart-wrap {
   position: relative;

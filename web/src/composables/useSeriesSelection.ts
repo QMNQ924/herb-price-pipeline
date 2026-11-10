@@ -23,6 +23,8 @@ export function useSeriesSelection(options: SeriesSelectionOptions = {}) {
   const marketId = ref<number | null>(null)
   const originId = ref<number | null>(null)
   const specificationId = ref<number | null>(null)
+  const linkedCombination = ref<SeriesCombination | null>(null)
+  const linkedSeriesId = computed(() => linkedCombination.value?.series_id ?? null)
   const herbsLoading = ref(false)
   const filtersLoading = ref(false)
   const herbsError = ref<string | null>(null)
@@ -33,6 +35,7 @@ export function useSeriesSelection(options: SeriesSelectionOptions = {}) {
   let filterRequest = 0
 
   const selectedCombination = computed<SeriesCombination | null>(() => {
+    if (linkedCombination.value !== null) return linkedCombination.value
     if (herbId.value === null || originId.value === null || specificationId.value === null) {
       return null
     }
@@ -47,6 +50,7 @@ export function useSeriesSelection(options: SeriesSelectionOptions = {}) {
   const seriesId = computed(() => selectedCombination.value?.series_id ?? null)
 
   function clearDimensions(): void {
+    linkedCombination.value = null
     marketId.value = null
     originId.value = null
     specificationId.value = null
@@ -54,6 +58,20 @@ export function useSeriesSelection(options: SeriesSelectionOptions = {}) {
 
   function restoreDimensions(): void {
     const combinations = filters.value?.combinations ?? []
+    const requestedSeries = positiveInteger(route.query.series)
+    if (showMarket && requestedSeries !== null && positiveInteger(route.query.herb) === herbId.value) {
+      const primary = filters.value?.primary_combination
+      const linked = primary?.series_id === requestedSeries
+        ? primary
+        : combinations.find(item => item.series_id === requestedSeries)
+      if (linked) {
+        marketId.value = linked.market_id
+        originId.value = linked.origin_id
+        specificationId.value = linked.specification_id
+        linkedCombination.value = linked
+        return
+      }
+    }
     const requestedMarket = positiveInteger(route.query.market)
     const requestedOrigin = positiveInteger(route.query.origin)
     const requestedSpecification = positiveInteger(route.query.specification)
@@ -142,17 +160,20 @@ export function useSeriesSelection(options: SeriesSelectionOptions = {}) {
   }
 
   function selectMarket(value: number | null): void {
+    linkedCombination.value = null
     marketId.value = value
     originId.value = null
     specificationId.value = null
   }
 
   function selectOrigin(value: number | null): void {
+    linkedCombination.value = null
     originId.value = value
     specificationId.value = null
   }
 
   function selectSpecification(value: number | null): void {
+    linkedCombination.value = null
     specificationId.value = value
   }
 
@@ -185,6 +206,7 @@ export function useSeriesSelection(options: SeriesSelectionOptions = {}) {
     herbsError,
     filtersError,
     selectedCombination,
+    linkedSeriesId,
     seriesId,
     loadHerbs,
     retryFilters,

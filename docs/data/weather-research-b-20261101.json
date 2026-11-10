@@ -1,0 +1,16 @@
+{
+  "researched_at": "2026-11-01",
+  "scope_note": "县级地点仅为省级报价产地的代表性天气proxy，不能认定所有报价货源均产自该县；本文件没有坐标。",
+  "mappings": [
+    {"herb":"川芎","origin":"四川","province":"四川省","city":"成都市","county":"彭州市","source_url":"https://www.shjjjc.gov.cn/shsjjjcw/ywyla/content/9ee9811b-1677-4694-b99e-890d85e78021.html","source_title":"一线见闻丨携手同行共监督","published_at":"2024-03-22","evidence_quote":"彭州市敖平镇因出产的川芎产量大、品质优异"},
+    {"herb":"麦冬","origin":"四川","province":"四川省","city":"绵阳市","county":"三台县","source_url":"https://eu.china-mission.gov.cn/ssht/ddbz20210609/202212/t20221229_10998136.htm","source_title":"涪城麦冬：中欧地理标志协定产品推介（四十三）","published_at":"2022-12-29","evidence_quote":"产于四川省绵阳市三台县"},
+    {"herb":"泽泻","origin":"四川","province":"四川省","city":"眉山市","county":"彭山区","source_url":"https://www.agri.cn/zx/xxlb/202601/t20260120_8804110.htm","source_title":"四川彭山：标准化种植＋精深加工 把泽泻打造成四川中药第4大单品","published_at":"2026-01-22","evidence_quote":"目前，全区泽泻种植面积1.88万亩","date_note":"取页面可见日期2026-01-22；URL包含20260120，二者有差异。"},
+    {"herb":"白芷","origin":"四川","province":"四川省","city":"遂宁市","county":"船山区","source_url":"https://www.sctyzx.gov.cn/sn/202405/54305712.html","source_title":"【遂宁】抱团发展！遂宁市川白芷产业发展联合会成立","published_at":"2024-05-13","evidence_quote":"船山区白芷现代农业园区种植面积达8000余亩"},
+    {"herb":"川贝母","origin":"四川","province":"四川省","city":"阿坝藏族羌族自治州","county":"松潘县","source_url":"https://www.songpan.gov.cn/spxrmzf/c100050/202606/daf2f58db2bf43d9843e582a1fe28f8a.shtml","source_title":"壮大中药材种植产业 激活乡村发展新动能","published_at":"2026-06-12","evidence_quote":"建成川贝母标准化种植基地9处","identity_note":"县域高差大且报道亦含瓦布贝母个案；县行政中心天气只能用作地域proxy，不能代表具体高山药田或证明所有商品基源。"},
+    {"herb":"黄连","origin":"重庆","province":"重庆市","city":"重庆市","county":"石柱土家族自治县","source_url":"https://www.cq.gov.cn/ywdt/zwhd/qxdt/202402/t20240202_12893586.html","source_title":"“林地·黄连互利共生”模式入选全国林业发展改革典型案例 石柱用活林下空间实现生态经济双盈利","published_at":"2024-02-02","evidence_quote":"石柱土家族自治县沙子镇卧龙村，山上是茂密的树林，山脚的黄连种苗长势喜人。","verification_note":"已open完整正文核验；该报道10万亩是规模规划口径，不能当实测种植面积。"},
+    {"herb":"玄参","origin":"湖北","province":"湖北省","city":"恩施土家族苗族自治州","county":"巴东县","source_url":"https://wjw.hubei.gov.cn/bmdt/mtjj/mtgz/201910/t20191030_163486.shtml","source_title":"【湖北日报】推进道地药材“一县一品”建设","published_at":"2019-10-16","evidence_quote":"巴东玄参","date_note":"可见发布时间2019-10-16，URL有20191030迁移日期；原报道日期2019-10-12。"},
+    {"herb":"枸杞子","origin":"宁夏","province":"宁夏回族自治区","city":"中卫市","county":"中宁县","source_url":"https://www.znzf.gov.cn/zzb/gzdt_71163/202407/t20240705_4587354.html","source_title":"中宁全力推动枸杞产业高质量发展","published_at":"2024-07-04","evidence_quote":"中宁县枸杞种植面积稳定在18万亩","date_note":"取可见发布日期2024-07-04；URL日期20240705。"},
+    {"herb":"红花","origin":"新疆","province":"新疆维吾尔自治区","city":"塔城地区","county":"裕民县","source_url":"https://www.xjtc.gov.cn/ywdt/jrtc/xsdt/content_48969","source_title":"四季看塔城·夏观塔城之业 | 裕民：从田间到市场 构建红花产业完整“生态链”","published_at":"2024-07-22","evidence_quote":"裕民县作为新疆红花主产地"},
+    {"herb":"黄芩","origin":"甘肃","province":"甘肃省","city":"定西市","county":"陇西县","source_url":"https://zwfw.gansu.gov.cn/dingxi/tsfw/yshjzq/xxdt/art/2024/art_1714755e52744093b2b7d29796c8e7fb.html","source_title":"【省媒看陇西】推动中医药产业实现全链条高质量发展","published_at":"2024-12-09","evidence_quote":"黄芩达8.74万亩","identity_note":"此处为黄芩的甘肃产区，不能误用植物物种名“甘肃黄芩”的记录。"}
+  ]
+}

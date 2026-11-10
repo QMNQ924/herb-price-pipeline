@@ -1,0 +1,139 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-baizhu-anguo-anhui-tongge",
+      "herb": "白术",
+      "market": "安国药市",
+      "origin": "安徽",
+      "specification": "统个",
+      "unit": null,
+      "request": {
+        "tcmId": "34",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990000341000,
+        "mbsId": 3410
+      }
+    },
+    {
+      "series_id": "zyctd-baizhu-anguo-hebei-tongge",
+      "herb": "白术",
+      "market": "安国药市",
+      "origin": "河北",
+      "specification": "统个",
+      "unit": null,
+      "request": {
+        "tcmId": "34",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990000341100,
+        "mbsId": 3411
+      }
+    },
+    {
+      "series_id": "zyctd-dangshen-anguo-gansu-xiaotiao",
+      "herb": "党参",
+      "market": "安国药市",
+      "origin": "甘肃",
+      "specification": "小条",
+      "unit": null,
+      "request": {
+        "tcmId": "132",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990001320200,
+        "mbsId": 13202
+      }
+    },
+    {
+      "series_id": "zyctd-dangshen-anguo-gansu-zhongtiao",
+      "herb": "党参",
+      "market": "安国药市",
+      "origin": "甘肃",
+      "specification": "中条",
+      "unit": null,
+      "request": {
+        "tcmId": "132",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990001320100,
+        "mbsId": 13201
+      }
+    },
+    {
+      "series_id": "zyctd-huanglian-anguo-chongqing-jizhaotong",
+      "herb": "黄连",
+      "market": "安国药市",
+      "origin": "重庆",
+      "specification": "鸡爪统",
+      "unit": null,
+      "request": {
+        "tcmId": "282",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990002820100,
+        "mbsId": 28201
+      }
+    },
+    {
+      "series_id": "zyctd-maidong-anguo-sichuan-tong",
+      "herb": "麦冬",
+      "market": "安国药市",
+      "origin": "四川",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "396",
+        "productId": 7,
+        "areaId": 130699,
+        "mId": 11306990003960100,
+        "mbsId": 39601
+      }
+    },
+    {
+      "series_id": "zyctd-maidong-bozhou-sichuan-tong",
+      "herb": "麦冬",
+      "market": "亳州药市",
+      "origin": "四川",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "396",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990003960100,
+        "mbsId": 39601
+      }
+    },
+    {
+      "series_id": "zyctd-maidong-hehuachi-sichuan-tong",
+      "herb": "麦冬",
+      "market": "荷花池药市",
+      "origin": "四川",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "396",
+        "productId": 7,
+        "areaId": 510199,
+        "mId": 15101990003960100,
+        "mbsId": 39601
+      }
+    },
+    {
+      "series_id": "zyctd-maidong-yulin-sichuan-tong",
+      "herb": "麦冬",
+      "market": "玉林药市",
+      "origin": "四川",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "396",
+        "productId": 7,
+        "areaId": 450999,
+        "mId": 14509990003960100,
+        "mbsId": 39601
+      }
+    }
+  ]
+}

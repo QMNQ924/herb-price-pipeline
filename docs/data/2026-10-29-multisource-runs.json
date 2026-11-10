@@ -1,0 +1,35 @@
+{
+  "schema": "herb-price-multisource-delivery",
+  "date_local": "2026-10-29",
+  "collection": {
+    "run_id": "20261029T043300928765Z",
+    "path": "data\\multisource\\20261029T043300928765Z",
+    "manifest_sha256": "3a2af76d3f48ad98b21e1816eba783207b43f709b0fd43efdef3e994ae0871df",
+    "rows": 25415,
+    "herbs": 17,
+    "series": 51,
+    "full_requested_range_covered": false
+  },
+  "experiments": [
+    {
+      "run_id": "20261029T043944650466Z",
+      "path": "data\\multisource_models\\20261029T043944650466Z",
+      "availability_mode": "strict",
+      "manifest_sha256": "3d92a68afac4416d10f5a6242532d8f38973a3bf0594d12a8a6a0c5b1f3853c3",
+      "test_evaluated": false
+    },
+    {
+      "run_id": "20261029T043958920517Z",
+      "path": "data\\multisource_models\\20261029T043958920517Z",
+      "availability_mode": "retrospective_next_day",
+      "manifest_sha256": "c6968133e60b8e48f12663c27399c6801c4a58c6301ba63b4f486e363a45263a",
+      "test_evaluated": false
+    }
+  ],
+  "verification_file": "data/source_probes/multisource-final-verification-20261029.json",
+  "tests": {
+    "passed": 789,
+    "warnings": 1
+  },
+  "report": "docs\\data\\2026-10-29-multisource-collection.md"
+}

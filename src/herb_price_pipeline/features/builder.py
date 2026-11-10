@@ -611,9 +611,13 @@ def build_weekly_feature_batch(
     supply_signals_path: Path,
     output_root: Path,
     run_id: str | None = None,
+    *,
+    purpose: str = "training",
 ) -> FeatureBuildResult:
-    """Assemble one immutable, auditable weekly training-data batch."""
+    """Assemble an audited batch; inference batches have no training labels."""
 
+    if purpose not in ("training", "inference"):
+        raise ValueError("purpose must be training or inference")
     data_root = Path(data_root).resolve()
     output_root = Path(output_root).resolve()
     areas_path = Path(areas_path).resolve()
@@ -765,17 +769,21 @@ def build_weekly_feature_batch(
             raise AssertionError("feature assembly created duplicate series/week keys")
         if assembled.empty:
             raise ValueError("assembled feature batch contains no rows")
-        assembled["split"] = [
-            _split_for_week(value, row_number)
-            for row_number, value in enumerate(assembled["week_end"], start=2)
-        ]
-        _mask_cross_split_targets(assembled)
+        if purpose == "inference":
+            assembled["split"] = "inference"
+            assembled.loc[:, list(_TARGET_COLUMNS)] = np.nan
+        else:
+            assembled["split"] = [
+                _split_for_week(value, row_number)
+                for row_number, value in enumerate(assembled["week_end"], start=2)
+            ]
+            _mask_cross_split_targets(assembled)
 
         output_columns, feature_columns, audit_columns = _stable_output_columns(assembled)
         assembled = assembled.loc[:, output_columns].sort_values(
             ["series_id", "week_end"], kind="stable"
         ).reset_index(drop=True)
-        assert_no_future_information(assembled)
+        assert_no_future_information(assembled, inference=purpose == "inference")
         source_counts = Counter(signal.source_level for signal in supply_signals)
         series_last_price_dates = {
             str(series_id): latest.date()
@@ -800,6 +808,7 @@ def build_weekly_feature_batch(
             source_counts,
             series_last_price_dates=series_last_price_dates,
             external_last_dates=external_last_dates,
+            inference=purpose == "inference",
         )
 
         csv_bytes = _serialize_csv(assembled)
@@ -850,6 +859,8 @@ def build_weekly_feature_batch(
             "output_path": "weekly_features.csv",
             "output_sha256": output_sha256,
         }
+        if purpose == "inference":
+            manifest["purpose"] = "inference"
         _atomic_write(temporary_directory / "quality.json", _json_bytes(quality))
         if _source_tree_sha256() != initial_source_tree_sha256:
             raise ValueError("source tree changed during feature build")

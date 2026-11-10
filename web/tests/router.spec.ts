@@ -50,7 +50,7 @@ describe('公开页面路由', () => {
     ).toEqual(expectedRoutes)
   })
 
-  it.each(expectedRoutes)('$path 页面显示“$title”', async ({ path, title }) => {
+  it.each(expectedRoutes)('$path 页面显示对应中文标题', async ({ path, title }) => {
     const route = routes.find((candidate) => candidate.path === path)
     expect(route).toBeDefined()
 
@@ -58,13 +58,16 @@ describe('公开页面路由', () => {
     const view = await loader()
     const testRouter = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path, component: view.default }],
+      routes: expectedRoutes.map((item) => ({
+        path: item.path,
+        component: item.path === path ? view.default : { template: '<div />' },
+      })),
     })
     await testRouter.push(path)
     await testRouter.isReady()
     const wrapper = mount(view.default, { global: { plugins: [createPinia(), testRouter] } })
 
-    expect(wrapper.get('h1').text()).toBe(title)
+    expect(wrapper.get('h1').text()).toBe(path === '/' ? '中药材行情，一站看清。' : title)
   })
 
   it('导航后把中文页面标题写入文档标题', async () => {

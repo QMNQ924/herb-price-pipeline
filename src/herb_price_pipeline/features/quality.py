@@ -68,7 +68,7 @@ def _same_optional_number(actual: Any, expected: Any, field: str, row_number: in
     return left == right
 
 
-def assert_no_future_information(frame: pd.DataFrame) -> None:
+def assert_no_future_information(frame: pd.DataFrame, *, inference: bool = False) -> None:
     """Reject future-dated audit evidence and broken exact-week lag/target values."""
 
     if not isinstance(frame, pd.DataFrame):
@@ -95,9 +95,11 @@ def assert_no_future_information(frame: pd.DataFrame) -> None:
         if week_end.weekday() != 6:
             raise ValueError(f"row {row_number} week_end must be a Sunday")
         split = getattr(row, "split")
-        if split not in {"train", "validation", "test"}:
+        valid_splits = {"inference"} if inference else {"train", "validation", "test"}
+        if split not in valid_splits:
             raise ValueError(
-                f"row {row_number} split must be train, validation, or test"
+                f"row {row_number} split must be "
+                + ("inference" if inference else "train, validation, or test")
             )
         normalized_dates.append(week_end)
     normalized["_validated_week_end"] = normalized_dates
@@ -140,6 +142,10 @@ def assert_no_future_information(frame: pd.DataFrame) -> None:
                         f"row {row_number} {field} violates exact calendar lag for series {series_id!r}"
                     )
             for field, horizon in _TARGET_HORIZONS.items():
+                if inference:
+                    if not _missing(row[field]):
+                        raise ValueError(f"row {row_number} inference {field} must be missing")
+                    continue
                 future = by_date.get(current + pd.Timedelta(weeks=horizon))
                 same_split = future is not None and future["split"] == row["split"]
                 if future is not None and same_split:
@@ -157,10 +163,10 @@ def assert_no_future_information(frame: pd.DataFrame) -> None:
                     )
 
 
-def _target_counts(frame: pd.DataFrame, column: str) -> dict[str, Any]:
+def _target_counts(frame: pd.DataFrame, column: str, *, inference: bool = False) -> dict[str, Any]:
     available = int(frame[column].notna().sum())
     by_split: dict[str, dict[str, int]] = {}
-    for split in ("train", "validation", "test"):
+    for split in (("inference",) if inference else ("train", "validation", "test")):
         subset = frame.loc[frame["split"] == split, column]
         split_available = int(subset.notna().sum())
         by_split[split] = {
@@ -205,6 +211,7 @@ def build_feature_quality(
     *,
     series_last_price_dates: Mapping[str, date | datetime | pd.Timestamp] | None = None,
     external_last_dates: Mapping[str, date | datetime | pd.Timestamp | None] | None = None,
+    inference: bool = False,
 ) -> dict[str, Any]:
     """Build a JSON-safe, deterministic quality summary for a feature batch."""
 
@@ -225,7 +232,7 @@ def build_feature_quality(
     ]
     split_counts = {
         split: int((frame["split"] == split).sum())
-        for split in ("train", "validation", "test")
+        for split in (("inference",) if inference else ("train", "validation", "test"))
     }
     missing_rates = {
         column: float(frame[column].isna().sum() / len(frame)) if len(frame) else 0.0
@@ -294,7 +301,7 @@ def build_feature_quality(
         "row_count": int(len(frame)),
         "split_counts": split_counts,
         "target_availability": {
-            column: _target_counts(frame, column) for column in _TARGET_COLUMNS
+            column: _target_counts(frame, column, inference=inference) for column in _TARGET_COLUMNS
         },
         "missing_rates": missing_rates,
         "mapping_counts": mapping_counts,

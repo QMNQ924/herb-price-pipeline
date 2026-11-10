@@ -40,6 +40,7 @@ function syncUrl(): void {
     market: selection.marketId.value,
     origin: selection.originId.value,
     specification: selection.specificationId.value,
+    series: selection.linkedSeriesId.value,
     start_date: startDate.value,
     end_date: endDate.value,
     page: page.value,

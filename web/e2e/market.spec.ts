@@ -12,6 +12,26 @@ interface MockOptions {
   singleMarket?: boolean
 }
 
+function weeklyForecast(herbId: number) {
+  const herb = herbs.find(item => item.id === herbId) ?? herbs[0]
+  const history = Array.from({ length: 12 }, (_, index) => ({
+    date: new Date(Date.UTC(2026, 7, 16 + index * 7)).toISOString().slice(0, 10),
+    price: String(89 + index),
+  }))
+  return {
+    enabled: true, status: 'ready', model_name: 'lstm_price_weather',
+    model_version: '20261104T080245193771Z', trained_at: null, generated_at: '2026-11-06T00:00:00Z',
+    currency: 'CNY', display_unit: '元',
+    points: [{ target_date: '2026-11-08', predicted_price: '100.1200', lower_price: null, upper_price: null }],
+    forecast: {
+      model_label: 'LSTM（价格＋天气）', data_as_of: '2026-11-01', horizon_weeks: 1,
+      is_stale: herbId === 2, baseline_price: '100.0000', weather_complete: false, history,
+      context: { source: 'zyctd', herb: herb.name, market: '安国药市', origin: '甘肃', specification: '统货' },
+      validation: { sample_count: 6645, mae: 1.6855, baseline_mae: 1.6384, changed_mae: 13.3823, baseline_changed_mae: 13.4082 },
+    },
+  }
+}
+
 const herbs = [
   { id: 1, code: 'dangshen', name: '党参', primary_series_id: 101 },
   { id: 2, code: 'huangqi', name: '黄芪', primary_series_id: 201 },
@@ -19,6 +39,9 @@ const herbs = [
   { id: 4, code: 'gancao', name: '甘草', primary_series_id: 401 },
   { id: 5, code: 'baizhu', name: '白术', primary_series_id: 501 },
   { id: 6, code: 'fuling', name: '茯苓', primary_series_id: 601 },
+  { id: 7, code: 'danshen', name: '丹参', primary_series_id: 701 },
+  { id: 8, code: 'maidong', name: '麦冬', primary_series_id: 801 },
+  { id: 9, code: 'chuanxiong', name: '川芎', primary_series_id: 901 },
 ]
 
 const filters = {
@@ -139,6 +162,9 @@ function dashboard(herbId: number) {
       herb_code: item.code,
       herb_name: item.name,
       series_id: item.primary_series_id,
+      series_context: {
+        market_name: '亳州市场', origin_name: '甘肃', specification_name: '统货',
+      },
       latest_price: index === 5 ? null : `${30 + index}.00`,
       latest_date: index === 5 ? null : '2026-03-01',
       change_30d_percent: null,
@@ -168,6 +194,8 @@ async function mockPublicApi(page: Page, options: MockOptions = {}): Promise<Rec
       return
     }
     if (/^\/api\/v1\/herbs\/\d+\/filters$/u.test(url.pathname)) {
+      const herbId = Number(url.pathname.split('/')[4])
+      const primarySeriesId = herbs.find(herb => herb.id === herbId)?.primary_series_id
       await route.fulfill({
         json: options.singleMarket
           ? {
@@ -175,7 +203,9 @@ async function mockPublicApi(page: Page, options: MockOptions = {}): Promise<Rec
               markets: filters.markets.slice(0, 1),
               combinations: filters.combinations.slice(0, 1),
             }
-          : filters,
+          : primarySeriesId && primarySeriesId !== 101
+            ? { ...filters, primary_combination: { ...filters.combinations[0], series_id: primarySeriesId } }
+            : filters,
       })
       return
     }
@@ -289,6 +319,34 @@ async function expectVisibleLabelsAreChinese(page: Page): Promise<void> {
   expect(visibleText).not.toMatch(/[A-Za-z]+/u)
 }
 
+test('周预测展示真实点预测结构并支持切换药材与窄屏', async ({ page }) => {
+  await mockPublicApi(page)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/api/v1/predictions/*', async route => {
+    const series = new URL(route.request().url()).pathname.split('/').at(-1)
+    await route.fulfill({ json: weeklyForecast(series === '201' ? 2 : 1) })
+  })
+  await page.goto('/prediction?herb=1')
+  await expect(page.getByRole('heading', { name: '周度价格预测' })).toBeVisible()
+  await expect(page.getByText('中药材天地网', { exact: true })).toBeVisible()
+  await expect(page.getByText('该模型暂未提供预测区间。')).toBeVisible()
+  await expect(page.getByRole('region', { name: '预测数据明细' })).toContainText('100.12')
+  await expect(page.getByRole('img', { name: '周度历史与预测价格图' }).locator('canvas')).toBeVisible()
+  await expect(page.getByText('模型误差高于最近值基线，请同时参考基线结果。')).toBeVisible()
+  for (const width of [320, 375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  }
+  await page.getByLabel('选择药材').selectOption('2')
+  await expect(page).toHaveURL(/herb=2/u)
+  await expect(page.getByText('已过期 · 等待数据更新')).toBeVisible()
+  await expect(page.getByText('基于旧数据的推算，目标日期已过；等待数据更新后生成新预测。')).toBeVisible()
+  await expect(page.getByText('黄芪 · 安国药市')).toBeVisible()
+  await expect(page.getByRole('link', { name: '查看历史价格' })).toHaveAttribute('href', '/prices?herb=2&series=201')
+  expect(errors).toEqual([])
+})
+
 test('用户可以切换药材、查看月均价格并进入同条件明细', async ({ page }) => {
   const requests = await mockPublicApi(page)
 
@@ -302,7 +360,7 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
   ).toBeVisible()
   await expectVisibleLabelsAreChinese(page)
   await page.getByLabel('选择药材').selectOption('2')
-  await expect(page.getByText('黄芪行情概览')).toBeVisible()
+  await expect(page.getByText('黄芪 · 市场行情概览')).toBeVisible()
   await expect.poll(() => requests.some((request) => (
     request.pathname === '/api/v1/dashboard' && request.query.herb_id === '2'
   ))).toBe(true)
@@ -370,6 +428,86 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
   await expectVisibleLabelsAreChinese(page)
 })
 
+test('首页报价标明口径并打开同一条价格序列', async ({ page }) => {
+  const requests = await mockPublicApi(page)
+  await page.goto('/')
+  const card = page.getByRole('link', { name: '黄芪，查看行情' })
+  await expect(card).toContainText('亳州市场 · 甘肃 · 统货')
+  await card.click()
+  await expect(page.getByLabel('选择药材')).toHaveValue('2')
+  await expect(page.getByLabel('选择市场')).toHaveValue('10')
+  await expect(page.getByLabel('选择产地')).toHaveValue('30')
+  await expect(page.getByLabel('选择规格')).toHaveValue('50')
+  await page.getByRole('button', { name: '月度' }).click()
+  await expect.poll(() => requests.some(request => (
+    request.pathname === '/api/v1/prices/trend'
+    && request.query.series_id === '201' && request.query.granularity === 'month'
+  ))).toBe(true)
+  await page.getByRole('link', { name: '查看同条件数据明细' }).click()
+  await expect.poll(() => requests.some(request => (
+    request.pathname === '/api/v1/prices' && request.query.series_id === '201'
+  ))).toBe(true)
+})
+
+test('按药材名搜索并在历史价格页切换到另一味药材的走势', async ({ page }) => {
+  const requests = await mockPublicApi(page)
+  await page.goto('/prices?herb=1&market=10&origin=30&specification=50')
+  await expect(page.getByLabel('选择药材')).toHaveValue('1')
+  await page.getByRole('button', { name: '搜索药材' }).click()
+  const dialog = page.getByRole('dialog', { name: '搜索药材' })
+  const input = dialog.getByRole('searchbox')
+  await expect(input).toBeFocused()
+  await input.fill('不存在的药材')
+  await expect(dialog.getByText('未找到匹配的药材')).toBeVisible()
+  await input.fill('芪')
+  await expect(dialog.getByRole('link')).toHaveCount(1)
+  await input.press('Enter')
+  await expect(dialog).toBeHidden()
+  await expect(page.getByLabel('选择药材')).toHaveValue('2')
+  await expect.poll(() => requests.some(request => (
+    request.pathname === '/api/v1/prices/trend' && request.query.series_id === '201'
+  ))).toBe(true)
+})
+
+test('手机端从固定的全部药材入口找到快捷栏之外的药材', async ({ page }) => {
+  const requests = await mockPublicApi(page)
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/')
+  const dock = page.getByRole('navigation', { name: '药材快捷入口' })
+  await expect(dock.getByRole('link')).toHaveCount(8)
+  await expect(dock.getByRole('link', { name: '川芎' })).toHaveCount(0)
+  await dock.scrollIntoViewIfNeeded()
+  const allHerbs = dock.getByRole('button', { name: '全部药材' })
+  await expect(allHerbs).toBeInViewport({ ratio: 1 })
+  await dock.getByRole('link', { name: '麦冬' }).focus()
+  await expect(allHerbs).toBeInViewport({ ratio: 1 })
+  await allHerbs.click()
+
+  const catalog = page.getByRole('dialog', { name: '全部药材' })
+  const input = catalog.getByRole('searchbox')
+  await expect(input).toBeFocused()
+  await expect(catalog.getByRole('link')).toHaveCount(9)
+  await input.fill('芎')
+  await catalog.getByRole('link', { name: '川芎' }).click()
+  await expect(page.getByLabel('选择药材')).toHaveValue('9')
+  await expect.poll(() => requests.some(request => (
+    request.pathname === '/api/v1/prices/trend' && request.query.series_id === '901'
+  ))).toBe(true)
+})
+
+test('首页显示所选药材的预测状态并带入预测页', async ({ page }) => {
+  const requests = await mockPublicApi(page)
+  await page.goto('/')
+  await page.getByLabel('选择药材').selectOption('2')
+  const predictionLink = page.getByRole('link', { name: '了解价格预测 准备中' })
+  await expect(predictionLink).toHaveAttribute('href', '/prediction?herb=2')
+  await predictionLink.click()
+  await expect(page.getByLabel('选择药材')).toHaveValue('2')
+  await expect(page.getByRole('heading', { name: '预测模型正在准备中' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '查看历史价格' })).toHaveAttribute('href', '/prices?herb=2&series=201')
+  expect(requests.some(request => request.pathname === '/api/v1/predictions/201')).toBe(true)
+})
+
 test('同产地同规格仅一个市场系列时不请求多市场趋势', async ({ page }) => {
   const requests = await mockPublicApi(page, { emptyComparison: true, singleMarket: true })
 
@@ -396,7 +534,7 @@ test('无共同日期时展示真实空态且预测未启用时不展示虚假�
   await page.getByRole('link', { name: '价格预测', exact: true }).click()
   await expect(page.getByRole('heading', { name: '价格预测' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '预测模型正在准备中' })).toBeVisible()
-  await expect(page.getByText('不展示虚假数值')).toBeVisible()
+  await expect(page.getByText('结果发布后，可按日期查看该药材的预测价格；预测区间以模型实际提供为准。')).toBeVisible()
   await expect(page.getByLabel('预测价格读屏明细')).toHaveCount(0)
   await expectVisibleLabelsAreChinese(page)
 })
@@ -405,7 +543,7 @@ test('手机宽度下五个公开页面都没有页面级横向溢出', async ({
   await page.setViewportSize({ width: 375, height: 800 })
   await mockPublicApi(page)
   const pages = [
-    { path: '/', heading: '行情总览' },
+    { path: '/', heading: '中药材行情， 一站看清。' },
     { path: '/prices?herb=1&market=10&origin=30&specification=50', heading: '历史价格' },
     { path: '/comparison?herb=1&origin=30&specification=50', heading: '市场对比' },
     { path: '/data?herb=1&market=10&origin=30&specification=50', heading: '数据明细' },

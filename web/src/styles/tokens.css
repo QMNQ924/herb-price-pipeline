@@ -1,42 +1,171 @@
+﻿/* ============================================================
+   本草行情 · 设计令牌系统
+   风格：纯白底色 · 蓝色交互 · 居中展示 · 轻量留白
+   ============================================================ */
+
 :root {
-  --color-canvas: #f8f6f1;
-  --color-canvas-deep: #f1ede5;
-  --color-surface: #fff;
-  --color-ink: #242321;
-  --color-muted: #8a8378;
-  --color-muted-strong: #665f56;
-  --color-line: #e4ded5;
-  --color-primary: #a94438;
-  --color-primary-dark: #8f382f;
-  --color-primary-soft: #f6e9e6;
-  --color-gold: #c69857;
-  --color-gold-soft: #f5ede0;
-  --color-down: #41706d;
-  --radius-card: 12px;
-  --radius-control: 8px;
-  --shadow-card: 0 8px 24px rgba(35,31,26,.08);
-  --content-max: 1200px;
-  --z-page: 0;
+  /* --- 主色调：蓝色 --- */
+  --color-primary-50:  #f0f7ff;
+  --color-primary-100: #e1efff;
+  --color-primary-200: #c4dfff;
+  --color-primary-300: #96c6ff;
+  --color-primary-400: #5da6f5;
+  --color-primary-500: #2688ed;
+  --color-primary-600: #0071e3;
+  --color-primary-700: #005dbb;
+  --color-primary-800: #084e91;
+  --color-primary-900: #103e6c;
+
+  --color-primary:       var(--color-primary-600);
+  --color-primary-dark:  var(--color-primary-700);
+  --color-primary-light: var(--color-primary-400);
+  --color-primary-soft:  var(--color-primary-50);
+
+  /* --- 辅色：鼠尾草绿（上涨） --- */
+  --color-up-50:  #eef4ef;
+  --color-up-600: #4f7a5f;
+  --color-up-700: #3d6149;
+
+  /* --- 辅色：雾蓝灰（下跌） --- */
+  --color-down-50:  #eff2f6;
+  --color-down-600: #5a6b82;
+  --color-down-700: #46556a;
+
+  /* --- 金色点缀：陈砂 --- */
+  --color-gold-50:  #faf4e8;
+  --color-gold-400: #d9b87a;
+  --color-gold-500: #c9a25e;
+  --color-gold-600: #b08b49;
+
+  /* --- 中性色：冷灰 --- */
+  --color-neutral-0:   #ffffff;
+  --color-neutral-50:  #fafafb;
+  --color-neutral-100: #f5f5f7;
+  --color-neutral-150: #ededf0;
+  --color-neutral-200: #e7e7eb;
+  --color-neutral-300: #d4d4db;
+  --color-neutral-400: #afafb8;
+  --color-neutral-500: #8b8b95;
+  --color-neutral-600: #6e6e78;
+  --color-neutral-700: #50505a;
+  --color-neutral-800: #333339;
+  --color-neutral-900: #1d1d1f;
+
+  /* --- 浅色背景 --- */
+  --color-parchment-50:  #fafafb;
+  --color-parchment-100: #f5f5f7;
+  --color-parchment-200: #eeeef2;
+
+  /* --- 语义色 --- */
+  --color-canvas:       #ffffff;
+  --color-canvas-deep:  #f5f5f7;
+  --color-surface:      #ffffff;
+  --color-surface-soft: #fafafb;
+  --color-ink:          #1d1d1f;
+  --color-ink-2:        #35353b;
+  --color-muted:        #777780;
+  --color-muted-strong: #5f5f69;
+  --color-line:         #e7e7eb;
+  --color-line-strong:  #d5d5dc;
+
+  --color-up:   var(--color-up-600);
+  --color-down: var(--color-down-600);
+  --color-gold: var(--color-gold-500);
+  --color-gold-soft: var(--color-gold-50);
+
+  /* --- 圆角 --- */
+  --radius-xs:      4px;
+  --radius-sm:      6px;
+  --radius-md:      9px;
+  --radius-lg:      14px;
+  --radius-xl:      18px;
+  --radius-2xl:     26px;
+  --radius-full:    9999px;
+  --radius-card:    var(--radius-lg);
+  --radius-control: var(--radius-md);
+
+  /* --- 阴影（极轻，暖调） --- */
+  --shadow-xs:   0 1px 2px 0 rgba(35,31,25,.05);
+  --shadow-sm:   0 1px 3px 0 rgba(35,31,25,.06), 0 1px 2px -1px rgba(35,31,25,.04);
+  --shadow-md:   0 4px 14px -2px rgba(35,31,25,.07), 0 2px 6px -2px rgba(35,31,25,.04);
+  --shadow-lg:   0 14px 34px -6px rgba(35,31,25,.10), 0 4px 10px -4px rgba(35,31,25,.05);
+  --shadow-xl:   0 28px 60px -12px rgba(35,31,25,.14);
+  --shadow-card: var(--shadow-sm);
+  --shadow-hover: 0 8px 22px -6px rgba(0,113,227,.12);
+
+  /* --- 布局 --- */
+  --content-max: 1180px;
+  --sidebar-w:   260px;
+  --header-h:    56px;
+
+  /* --- z-index --- */
+  --z-page:   0;
+  --z-sticky: 10;
   --z-drawer: 30;
   --z-header: 40;
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
-  --space-10: 2.5rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.25rem;
-  --text-2xl: 1.5rem;
-  --line-height: 1.65;
-  --duration-fast: 160ms;
-  --font-sans: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-serif: "STSong", "Songti SC", "SimSun", serif;
+  --z-modal:  50;
+  --z-toast:  60;
+
+  /* --- 间距（4px 基准） --- */
+  --space-0-5: 0.125rem;  /* 2px  */
+  --space-1:   0.25rem;   /* 4px  */
+  --space-1-5: 0.375rem;  /* 6px  */
+  --space-2:   0.5rem;    /* 8px  */
+  --space-2-5: 0.625rem;  /* 10px */
+  --space-3:   0.75rem;   /* 12px */
+  --space-4:   1rem;      /* 16px */
+  --space-5:   1.25rem;   /* 20px */
+  --space-6:   1.5rem;    /* 24px */
+  --space-7:   1.75rem;   /* 28px */
+  --space-8:   2rem;      /* 32px */
+  --space-9:   2.25rem;   /* 36px */
+  --space-10:  2.5rem;    /* 40px */
+  --space-12:  3rem;      /* 48px */
+  --space-16:  4rem;      /* 64px */
+
+  /* --- 字号 --- */
+  --text-xs:   0.75rem;   /* 12px */
+  --text-sm:   0.875rem;  /* 14px */
+  --text-base: 1rem;      /* 16px */
+  --text-lg:   1.125rem;  /* 18px */
+  --text-xl:   1.25rem;   /* 20px */
+  --text-2xl:  1.5rem;    /* 24px */
+  --text-3xl:  1.875rem;  /* 30px */
+  --text-4xl:  2.25rem;   /* 36px */
+  --text-5xl:  3rem;      /* 48px */
+
+  /* --- 行高 --- */
+  --leading-tight:   1.2;
+  --leading-snug:    1.35;
+  --leading-normal:  1.5;
+  --leading-relaxed: 1.65;
+  --line-height:     var(--leading-relaxed);
+
+  /* --- 字重 --- */
+  --font-normal:   400;
+  --font-medium:   500;
+  --font-semibold: 600;
+  --font-bold:     700;
+
+  /* --- 字体族 --- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-serif: var(--font-sans);
+  --font-mono: "Cascadia Code", "Fira Code", "Consolas", monospace;
+
+  /* --- 动画 --- */
+  --duration-instant: 80ms;
+  --duration-fast:    160ms;
+  --duration-base:    260ms;
+  --duration-slow:    420ms;
+  --ease-in:    cubic-bezier(0.4, 0, 1, 1);
+  --ease-out:   cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
+
+/* ============================================================
+   全局重置与基础样式
+   ============================================================ */
 
 *,
 *::before,
@@ -51,6 +180,9 @@ html {
   font-size: 16px;
   line-height: var(--line-height);
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -65,6 +197,7 @@ input,
 select,
 textarea {
   font: inherit;
+  color: inherit;
 }
 
 button,
@@ -75,24 +208,53 @@ select {
 
 :focus-visible {
   outline: 3px solid var(--color-primary-dark);
-  outline-offset: 3px;
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
 }
+
+::selection {
+  background: var(--color-primary-200);
+  color: var(--color-ink);
+}
+
+/* ============================================================
+   应用布局容器
+   ============================================================ */
 
 .app-main {
   position: relative;
   z-index: var(--z-page);
-  width: min(calc(100% - 2 * var(--space-6)), var(--content-max));
+  width: min(calc(100% - 2 * var(--space-8)), var(--content-max));
   max-width: var(--content-max);
-  min-height: calc(100vh - 72px);
+  min-height: calc(100vh - var(--header-h));
   margin: 0 auto;
-  padding: var(--space-8) 0 var(--space-10);
+  padding: var(--space-10) 0 var(--space-16);
+}
+
+/* ============================================================
+   共享工具类
+   ============================================================ */
+
+.is-up   { color: var(--color-up) !important; }
+.is-down { color: var(--color-down) !important; }
+.is-neutral { color: var(--color-muted-strong) !important; }
+
+/* ============================================================
+   响应式断点
+   ============================================================ */
+
+@media (max-width: 1024px) {
+  .app-main {
+    padding: var(--space-8) 0 var(--space-12);
+  }
 }
 
 @media (max-width: 767px) {
   .app-main {
-    width: min(calc(100% - 2 * var(--space-4)), var(--content-max));
-    min-height: calc(100vh - 64px);
+    width: min(calc(100% - 2 * var(--space-5)), var(--content-max));
+    min-height: calc(100vh - var(--header-h));
     padding-top: var(--space-6);
+    padding-bottom: var(--space-10);
   }
 }
 
@@ -105,4 +267,10 @@ select {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.app-main.app-main--home {
+  width: 100%;
+  max-width: none;
+  padding: 0;
 }

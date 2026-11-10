@@ -22,7 +22,7 @@ function chartOption() {
     legend: {
       data: props.series.map((marketSeries) => marketSeries.market_name),
       top: 0,
-      textStyle: { color: '#665f56' },
+      textStyle: { color: '#6b6459' },
     },
     grid: { top: 52, right: 20, bottom: 40, left: 52 },
     tooltip: {
@@ -40,17 +40,17 @@ function chartOption() {
       type: 'category',
       boundaryGap: false,
       data: dates.value,
-      axisLabel: { color: '#665f56', hideOverlap: true },
-      axisLine: { lineStyle: { color: '#e4ded5' } },
+      axisLabel: { color: '#857f72', hideOverlap: true },
+      axisLine: { lineStyle: { color: '#e7e3d8' } },
     },
     yAxis: {
       type: 'value',
-      axisLabel: { color: '#665f56' },
-      splitLine: { lineStyle: { color: '#eee9e1' } },
+      axisLabel: { color: '#857f72' },
+      splitLine: { lineStyle: { color: '#f0eee6' } },
     },
     series: props.series.map((marketSeries, index) => {
       const values = new Map(marketSeries.points.map((point) => [point.date, Number(point.price)]))
-      const colors = ['#a94438', '#41706d', '#c69857', '#665f56', '#8f382f', '#315b58']
+      const colors = ['#c15f3c', '#4f7a5f', '#c9a25e', '#5a6b82', '#a34d30', '#3d6149']
       return {
         name: marketSeries.market_name,
         type: 'line',

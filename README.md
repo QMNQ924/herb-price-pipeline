@@ -122,6 +122,50 @@ data/
 - 合并后的完整自动化测试共收集 714 项，全部通过、0 失败。测试命令为计划指定的 `.venv\Scripts\python -m pytest -v`，使用 editable 安装后的当前源码。
 - 本机的 Anaconda 3.13 在中文路径内直接创建虚拟环境会出现 `_ctypes`/`_ssl` DLL 重定位失败；当前项目 `.venv` 使用指向英文路径环境的 Windows 目录联接规避该限制。已按计划用 `.venv\Scripts\python -m pip install -e ".[dev]"` 完成 editable 安装，并用 `.venv\Scripts\python -m pytest -v`、`.venv\Scripts\herb-price` 完成全量测试、真实天气采集和周特征构建。
 
+### 本地模型训练
+
+训练入口为 `herb-price train`，输入正式特征批次中的 `weekly_features.csv`，并自动读取同目录 `manifest.json` 校验哈希和时间切分。默认目标是下一周价格，默认只评估 2025 年验证集；2026 年测试集不参与拟合或默认指标计算。
+
+简单基线无需新增依赖，可以在 PowerShell 中运行：
+
+```powershell
+cd D:\毕设\herb-price-pipeline
+.venv\Scripts\herb-price train --features data/features/20261026T162849776462Z/weekly_features.csv --model baseline
+```
+
+`baseline` 包含最近值和 4/8/13 周移动平均。均值沿用特征层的日历窗口、包含当周、`min_periods=1`；不插值价格缺口。
+
+树模型使用 scikit-learn 的 HistGradientBoostingRegressor。标准安装方式是 `.venv\Scripts\python -m pip install -e ".[training]"`。本机项目虚拟环境尚未安装该依赖，但 **D:\anaconda 已有 scikit-learn 1.9.1**，本次实际训练使用以下不需安装的命令：
+
+```powershell
+cd D:\毕设\herb-price-pipeline
+$env:PYTHONPATH = (Resolve-Path .\src).Path
+$env:LOKY_MAX_CPU_COUNT = '1'
+$env:OMP_NUM_THREADS = '1'
+& D:\anaconda\python.exe -m herb_price_pipeline.cli train --features data/features/20261026T162849776462Z/weekly_features.csv --target target_price_1w --model all
+```
+
+- `--model all`：四种基线，加上仅价格、价格＋天气、全部特征三个树模型，共七组对照。
+- `--model hist-gradient-boosting --feature-set price|price_weather|all`：指定一组树模型，并保留最近值对照。
+- `--target target_price_4w`：改为四周后价格；标签缺失和跨切分边界的行不参与训练/评估。
+- `--evaluate-test`：明确启用最终测试评估。先冻结模型和参数，再运行一次；不要根据测试指标继续调参。默认不启用。
+- `--include-2025 --evaluate-test`：将2025年并入训练，仅评估2026年测试集。读取并验证原特征批次后，在内存合并 train/validation 并重建精确周标签；恢复2024/2025边界标签，继续屏蔽2025/2026边界标签。原特征文件不改写，manifest 记录有效训练切分及恢复标签数。
+- `--output-root data/models --seed 42`：可指定产物根目录和种子；每次生成独立批次，不覆盖历史结果。
+
+树模型只在 train 行拟合编码器和权重，关闭内部随机早停切分；数值缺失保留 NaN。训练期整列为空的数值特征被排除，并在 manifest 的 `dropped_all_missing_train` 中列出；相应缺失标记仍可用。所有组使用相同目标样本。类别只使用 `series_id`，未知类别按缺失处理。
+
+评估为固定训练模型、逐周使用已观测输入的历史回测，并非逐周重新训练或固定起点递归预测。天气为回溯历史输入，真实上线前还需检验各数据源的实际发布延迟。
+
+输出位于 `data/models/<run_id>/`：
+
+- `report.md`：中文结果摘要。
+- `metrics.json`：总体、品种、市场、序列、预测起点季度的 MAE、RMSE、sMAPE(%)、价格变动样本 MAE 和相对最近值的 MAE 提升率。
+- `predictions.csv`：每条预测的序列、预测起点、目标日期、真实价格和预测价格。
+- `manifest.json`：输入/产物哈希、训练行数、所用特征、排除列、模型参数、环境版本及源码标识。
+- `hgb_*.pkl`：树模型及类别编码器。只加载自己生成或其他可信来源的 pickle 文件；跨 scikit-learn 版本重载不保证兼容。
+
+目前是离线训练产物，不自动写入预测数据库或开启网页预测。HGB 没有原生 `feature_importances_`；首版提供三组消融，不生成虚构的重要性文件。
+
 ### 前端
 
 需要 Node.js 22 和 npm。进入 `web/` 后执行：
@@ -153,7 +197,7 @@ python -m pytest tests/test_compose_config.py
 
 ## 数据采集与入库
 
-现有配置覆盖党参、黄芪、当归、甘草、白术和茯苓。党参配置位于 `config/series.json`，其余五种药材位于 `config/herbs/`。采集命令示例：
+初始六药材配置覆盖党参、黄芪、当归、甘草、白术和茯苓。党参配置位于 `config/series.json`，其余五种药材位于 `config/herbs/`。采集命令示例：
 
 ```bash
 herb-price collect --config config/series.json --start-year 2020 --end-year 2026
@@ -166,6 +210,18 @@ herb-price collect --config config/herbs/huangqi.json --start-year 2020 --end-ye
 - [运行记录](docs/data/2026-10-15-five-herb-runs.json)
 
 导入前必须先执行数据库迁移；只导入已核验且配置、CSV、质量报告相互匹配的批次。不要把历史行数或本地运行记录当作目标服务器已经导入成功的证据。
+
+## 本地网站每日同步
+
+当前本地运行库覆盖 30 味药材、132 条价格序列。在项目根目录执行：
+
+```powershell
+& .\.venv\Scripts\python.exe -B -X utf8 scripts/run_daily_update.py
+```
+
+入口会按运行库中已验证的身份采集、保留证据、幂等入库，并刷新现有冻结模型的周预测。同日完整任务自动跳过，失败保留上一次预测。网站使用 `data/live/market.sqlite3`，API 可通过 `scripts/serve_live_api.py` 启动。
+
+每日 18:30 的本地应用任务已接入此入口；定时执行需要电脑开机且桌面应用运行。首页排名、主打概览、资讯和明确标注的模拟演示已接入。运行证据、测试和边界见[每日同步与页面验收说明](docs/data/2026-11-07-daily-market-and-demo.md)。
 
 ## 安全边界
 

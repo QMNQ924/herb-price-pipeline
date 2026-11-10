@@ -37,8 +37,11 @@ from herb_price_pipeline.api.predictions import (
 from herb_price_pipeline.database.models import (
     DataSource,
     Herb,
+    HerbSpecification,
+    Market,
     PriceObservation,
     PriceSeries,
+    Region,
 )
 
 
@@ -95,6 +98,14 @@ class DashboardTrendResponse(BaseModel):
     display_unit: Literal["元"] = "元"
 
 
+class QuoteSeriesContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_name: str
+    origin_name: str
+    specification_name: str
+
+
 class HerbOverviewItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -102,6 +113,7 @@ class HerbOverviewItem(BaseModel):
     herb_code: str
     herb_name: str
     series_id: int
+    series_context: QuoteSeriesContext | None
     latest_price: str | None
     latest_date: date | None
     change_30d_percent: str | None
@@ -119,7 +131,7 @@ class DashboardResponse(BaseModel):
     market_comparison: MarketComparisonResponse
     ranking: RankingResponse
     herb_overview: list[HerbOverviewItem]
-    prediction: PredictionSeriesResponse
+    prediction: PredictionSeriesResponse | None
     data_as_of: date | None
 
 
@@ -127,6 +139,7 @@ class DashboardResponse(BaseModel):
 class PrimarySeriesHistory:
     origin_id: int
     specification_id: int
+    context: QuoteSeriesContext
     points: tuple[ObservationPoint, ...]
 
 
@@ -143,9 +156,15 @@ def _load_primary_histories(
             PriceSeries.id,
             PriceSeries.origin_region_id,
             PriceSeries.specification_id,
+            Market.name.label("market_name"),
+            Region.name.label("origin_name"),
+            HerbSpecification.name.label("specification_name"),
         )
         .join(DataSource, DataSource.id == PriceSeries.source_id)
         .join(Herb, Herb.id == PriceSeries.herb_id)
+        .join(Market, Market.id == PriceSeries.market_id)
+        .join(Region, Region.id == PriceSeries.origin_region_id)
+        .join(HerbSpecification, HerbSpecification.id == PriceSeries.specification_id)
         .where(
             PriceSeries.id.in_(series_ids),
             PriceSeries.enabled.is_(True),
@@ -153,15 +172,11 @@ def _load_primary_histories(
             Herb.enabled.is_(True),
         )
     ).all()
-    dimensions = {
-        row.id: (row.origin_region_id, row.specification_id)
-        for row in series_rows
-    }
-    if not dimensions:
+    if not series_rows:
         return {}
 
     points_by_series: dict[int, list[ObservationPoint]] = {
-        series_id: [] for series_id in dimensions
+        row.id: [] for row in series_rows
     }
     rows = session.execute(
         select(
@@ -169,7 +184,7 @@ def _load_primary_histories(
             PriceObservation.quote_date,
             PriceObservation.source_price,
         )
-        .where(PriceObservation.series_id.in_(tuple(dimensions)))
+        .where(PriceObservation.series_id.in_(tuple(points_by_series)))
         .order_by(PriceObservation.series_id, PriceObservation.quote_date)
     ).all()
     for row in rows:
@@ -178,12 +193,17 @@ def _load_primary_histories(
         )
 
     return {
-        series_id: PrimarySeriesHistory(
-            origin_id=dimensions[series_id][0],
-            specification_id=dimensions[series_id][1],
-            points=tuple(points),
+        row.id: PrimarySeriesHistory(
+            origin_id=row.origin_region_id,
+            specification_id=row.specification_id,
+            context=QuoteSeriesContext(
+                market_name=row.market_name,
+                origin_name=row.origin_name,
+                specification_name=row.specification_name,
+            ),
+            points=tuple(points_by_series[row.id]),
         )
-        for series_id, points in points_by_series.items()
+        for row in series_rows
     }
 
 
@@ -292,6 +312,7 @@ def _build_overview(
                 herb_name=herb.name,
                 series_id=herb.primary_series_id,
                 latest_price=_format_price(latest.price if latest else None),
+                series_context=history.context if history is not None else None,
                 latest_date=latest.quote_date if latest else None,
                 change_30d_percent=_format_percent(change),
                 change_30d_baseline_date=(
@@ -362,6 +383,13 @@ def get_dashboard(
         herbs=herbs,
         histories=histories,
     )
+    try:
+        prediction = get_series_prediction(session, selected.primary_series_id)
+    except ApiError as error:
+        if error.code != "PREDICTION_UNAVAILABLE":
+            raise
+        # A missing model artifact must not hide otherwise available history.
+        prediction = None
     return DashboardResponse(
         herb=selected,
         summary=summary,
@@ -372,7 +400,7 @@ def get_dashboard(
         market_comparison=comparison,
         ranking=ranking,
         herb_overview=_build_overview(herbs, histories),
-        prediction=get_series_prediction(session, selected.primary_series_id),
+        prediction=prediction,
         data_as_of=data_as_of,
     )
 

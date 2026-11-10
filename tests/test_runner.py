@@ -113,7 +113,9 @@ def test_partial_failure_keeps_successful_csv_report_and_raw(tmp_path: Path) -> 
 def test_cross_drive_data_root_is_rejected_before_reservation_or_fetch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(storage, "PROJECT_ROOT", Path("D:/project"))
+    # Keep the test cross-drive even when pytest's base temp is on D:.
+    other_drive = "C:" if tmp_path.drive.upper() == "D:" else "D:"
+    monkeypatch.setattr(storage, "PROJECT_ROOT", Path(f"{other_drive}/project"))
     data_root = tmp_path / "cross-drive-data"
     client = FakeClient({"first": _response()})
 
@@ -131,7 +133,8 @@ def test_cross_drive_data_root_is_rejected_before_reservation_or_fetch(
 def test_relative_data_root_is_resolved_from_cwd_before_validation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    project_root = Path(storage.__file__).resolve().parents[2]
+    other_drive = "C:" if tmp_path.drive.upper() == "D:" else "D:"
+    project_root = Path(f"{other_drive}/project")
     monkeypatch.setattr(storage, "PROJECT_ROOT", project_root)
     monkeypatch.chdir(tmp_path)
     relative_name = f".test-relative-data-{tmp_path.name}"

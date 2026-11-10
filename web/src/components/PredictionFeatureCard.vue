@@ -3,7 +3,7 @@ import { RouterLink } from 'vue-router'
 
 import type { PredictionSeries } from '../api/types'
 
-defineProps<{ prediction: PredictionSeries | null }>()
+defineProps<{ prediction: PredictionSeries | null; herbId?: number | null }>()
 </script>
 
 <template>
@@ -13,7 +13,7 @@ defineProps<{ prediction: PredictionSeries | null }>()
       <h2 id="prediction-title">价格预测</h2>
       <p class="description">基于历史行情分析未来价格变化趋势</p>
     </div>
-    <RouterLink v-if="prediction?.enabled" class="prediction-action" to="/prediction">
+    <RouterLink v-if="prediction?.enabled" class="prediction-action" :to="herbId ? `/prediction?herb=${herbId}` : '/prediction'">
       查看预测
     </RouterLink>
     <button
@@ -67,20 +67,24 @@ h2 {
 
 .eyebrow {
   margin-bottom: var(--space-2);
-  color: #f9e8c8;
-  font-size: var(--text-sm);
+  color: #f7e3d8;
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
   letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 h2 {
   font-family: var(--font-serif);
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
-  line-height: 1.25;
+  font-size: clamp(1.75rem, 4vw, 2.4rem);
+  font-weight: 500;
+  letter-spacing: -.025em;
+  line-height: 1.2;
 }
 
 .description {
   margin-top: var(--space-3);
-  color: #fff7ef;
+  color: #fbece5;
 }
 
 .prediction-action {

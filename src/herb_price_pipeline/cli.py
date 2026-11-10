@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -118,6 +119,15 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/external/supply_signals.csv"),
     )
+    train = commands.add_parser("train", help="train and evaluate weekly price models locally")
+    train.add_argument("--features", type=Path, required=True)
+    train.add_argument("--target", choices=("target_price_1w", "target_price_4w"), default="target_price_1w")
+    train.add_argument("--model", choices=("baseline", "hist-gradient-boosting", "all"), default="all")
+    train.add_argument("--feature-set", choices=("price", "price_weather", "all"), default="all")
+    train.add_argument("--output-root", type=Path, default=Path("data/models"))
+    train.add_argument("--seed", type=int, default=42)
+    train.add_argument("--evaluate-test", action="store_true", help="explicitly evaluate the held-out test split after freezing the model choices")
+    train.add_argument("--include-2025", action="store_true", help="merge 2025 into training and evaluate only 2026; requires --evaluate-test")
     return parser
 
 
@@ -171,6 +181,18 @@ def _print_feature_summary(result: FeatureBuildResult) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "train":
+        from .training.runner import train
+        try:
+            result = train(args.features, target=args.target, model=args.model,
+                           feature_set=args.feature_set, output_root=args.output_root,
+                           seed=args.seed, evaluate_test=args.evaluate_test, include_2025=args.include_2025)
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"训练失败：{exc}", file=sys.stderr)
+            return 1
+        for path in (result.report_path, result.metrics_path, result.predictions_path, result.manifest_path):
+            print(path)
+        return 0
     if args.command == "collect":
         with ZyctdClient() as client:
             price_result = run_collection(

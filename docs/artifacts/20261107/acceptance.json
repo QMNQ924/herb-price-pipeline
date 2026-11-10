@@ -1,0 +1,42 @@
+{
+  "status": "passed",
+  "day": "2026-11-07",
+  "collection": {
+    "requested_series": 132,
+    "completed_series": 132,
+    "inserted_observations": 132,
+    "revised_observations": 0,
+    "database_observations": 317420,
+    "latest_quote_date": "2026-11-07",
+    "price_run_ids": [
+      "20261107T051704281611Z"
+    ]
+  },
+  "raw_sha256_verified": 132,
+  "forecast": {
+    "status": "published",
+    "current_path": "D:\\毕设\\herb-price-pipeline\\data\\forecasts\\current.json",
+    "issued_path": "D:\\毕设\\herb-price-pipeline\\data\\forecasts\\issued\\20261107T052918764635Z-9cd26d57.json",
+    "feature_path": "D:\\毕设\\herb-price-pipeline\\data\\features\\20261107T052604763775Z\\weekly_features.csv",
+    "series_count": 132,
+    "data_as_of": [
+      "2026-11-01"
+    ],
+    "weather_run_id": "20261104T073359172896Z",
+    "current_sha256": "a7f186676933473b105a5645d0e1608f94d5210f982adf5e3d6a8fec009758ba",
+    "target_date": "2026-11-08"
+  },
+  "live_api": {
+    "herbs": 30,
+    "ready_prediction_series": 132,
+    "latest_dates": [
+      "2026-11-07"
+    ]
+  },
+  "repeat": {
+    "collection": "already_complete",
+    "forecast": "already_refreshed",
+    "exit_code": 0,
+    "hash_unchanged": true
+  }
+}

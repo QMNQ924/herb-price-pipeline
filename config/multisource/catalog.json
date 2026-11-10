@@ -1,0 +1,55 @@
+{
+  "schema": "herb-price-public-source-catalog",
+  "schema_version": 1,
+  "selection": "Each source public page default variant; related quote, not equivalent specifications.",
+  "yt_pages": {
+    "丹参": "https://www.yt1998.com/pzxq81.html",
+    "麦冬": "https://www.yt1998.com/pzxq95.html",
+    "川芎": "https://www.yt1998.com/pzxq86.html",
+    "党参": "https://www.yt1998.com/pzxq74.html",
+    "当归": "https://www.yt1998.com/pzxq85.html",
+    "黄芪": "https://www.yt1998.com/pzxq91.html",
+    "甘草": "https://www.yt1998.com/pzxq84.html",
+    "白术": "https://www.yt1998.com/pzxq102.html",
+    "茯苓": "https://www.yt1998.com/pzxq345.html",
+    "白芍": "https://www.yt1998.com/pzxq103.html",
+    "板蓝根": "https://www.yt1998.com/pzxq153.html",
+    "连翘": "https://www.yt1998.com/pzxq120.html",
+    "金银花": "https://www.yt1998.com/pzxq249.html",
+    "黄芩": "https://www.yt1998.com/pzxq94.html",
+    "黄连": "https://www.yt1998.com/pzxq92.html",
+    "苍术": "https://www.yt1998.com/pzxq131.html",
+    "桔梗": "https://www.yt1998.com/pzxq125.html",
+    "白芷": "https://www.yt1998.com/pzxq104.html",
+    "牛膝": "https://www.yt1998.com/pzxq852.html",
+    "山药": "https://www.yt1998.com/pzxq112.html",
+    "山茱萸": "https://www.yt1998.com/pzxq59.html",
+    "泽泻": "https://www.yt1998.com/pzxq113.html",
+    "牡丹皮": "https://www.yt1998.com/pzxq291.html",
+    "玄参": "https://www.yt1998.com/pzxq79.html",
+    "天麻": "https://www.yt1998.com/pzxq114.html",
+    "砂仁": "https://www.yt1998.com/pzxq3.html",
+    "酸枣仁": "https://www.yt1998.com/pzxq52.html",
+    "枸杞子": "https://www.yt1998.com/pzxq1.html",
+    "红花": "https://www.yt1998.com/pzxq255.html",
+    "杜仲": "https://www.yt1998.com/pzxq289.html"
+  },
+  "discovery_evidence": {
+    "sidebar": "data/source_probes/20261028T215129808569Z/yt_danshen_page.html",
+    "search_discovered_pages": {
+      "茯苓": "https://www.yt1998.com/pzxq345.html",
+      "板蓝根": "https://www.yt1998.com/pzxq153.html",
+      "金银花": "https://www.yt1998.com/pzxq249.html",
+      "苍术": "https://www.yt1998.com/pzxq131.html"
+    },
+    "validation": "All pages must be fetched and identities verified again during collection; IDs are not inferred.",
+    "thirty_herb_expansion": {
+      "target": ".worktrees/three-herb-expansion/docs/data/2026-10-29-thirty-herb-local-verification.json",
+      "saved_public_pages": "data/source_probes/thirty-herb-expansion-20261029",
+      "linked_from_public_page": ["砂仁", "牡丹皮", "山茱萸", "天麻", "酸枣仁"],
+      "official_search_discovered": ["白芷", "牛膝", "山药", "泽泻", "玄参", "枸杞子", "红花", "杜仲"],
+      "niuxi_source_name": "怀牛膝",
+      "niuxi_botanical_evidence": "Official pzxq852.html declares Achyranthes bidentata; do not map 川牛膝 or 土牛膝."
+    }
+  }
+}

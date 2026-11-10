@@ -4,6 +4,36 @@ export type DecimalString = string
 export type Currency = 'CNY'
 export type DisplayUnit = '元'
 
+export interface AnomalyEvent {
+  date: string
+  price: string
+  previous_price: string
+  change_percent: string
+  reference_count: number
+  rules: Array<'3sigma' | 'iqr'>
+  sigma_lower: number
+  sigma_upper: number
+  iqr_lower: number
+  iqr_upper: number
+}
+
+export interface AnomalyResponse {
+  series_id: number
+  context: { herb: string; market: string; origin: string; specification: string }
+  start_date: string
+  end_date: string
+  data_as_of: string | null
+  rule_version: string
+  reference_days: number
+  min_reference_count: number
+  min_change_percent: number
+  evaluated_days: number
+  skipped_gap_days: number
+  skipped_reference_days: number
+  points: Array<{ date: string; price: string }>
+  items: AnomalyEvent[]
+}
+
 export interface Herb {
   id: number
   code: string
@@ -39,6 +69,7 @@ export interface HerbFilters {
   origins: DimensionOption[]
   specifications: SpecificationOption[]
   combinations: SeriesCombination[]
+  primary_combination?: SeriesCombination
 }
 
 export interface PricePoint {
@@ -131,6 +162,7 @@ export interface HerbOverviewItem {
   herb_code: string
   herb_name: string
   series_id: number
+  series_context?: Pick<SeriesCombination, 'market_name' | 'origin_name' | 'specification_name'> | null
   latest_price: DecimalString | null
   latest_date: DateString | null
   change_30d_percent: DecimalString | null
@@ -142,8 +174,26 @@ export interface HerbOverviewItem {
 export interface PredictionPoint {
   target_date: DateString
   predicted_price: DecimalString
-  lower_price: DecimalString
-  upper_price: DecimalString
+  lower_price: DecimalString | null
+  upper_price: DecimalString | null
+}
+
+export interface PredictionForecast {
+  model_label: string
+  data_as_of: DateString
+  horizon_weeks: 1
+  is_stale: boolean
+  baseline_price: DecimalString
+  weather_complete: boolean
+  history: Array<{ date: DateString; price: DecimalString }>
+  context: { source: string; herb: string; market: string; origin: string; specification: string }
+  validation: {
+    sample_count: number
+    mae: number
+    baseline_mae: number
+    changed_mae: number | null
+    baseline_changed_mae: number | null
+  }
 }
 
 export interface PredictionPreparingStatus {
@@ -169,6 +219,7 @@ export interface PredictionSeriesPreparing extends PredictionPreparingStatus {
 
 export interface PredictionSeriesReady extends PredictionReadyStatus {
   points: PredictionPoint[]
+  forecast?: PredictionForecast
   currency: Currency
   display_unit: DisplayUnit
 }
@@ -182,7 +233,7 @@ export interface DashboardPayload {
   market_comparison: MarketComparison
   ranking: RankingResponse
   herb_overview: HerbOverviewItem[]
-  prediction: PredictionSeries
+  prediction: PredictionSeries | null
   data_as_of: DateString | null
 }
 

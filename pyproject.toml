@@ -17,6 +17,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+monthly-lstm = [
+  "torch>=2.11,<3",
+]
+monthly-training = [
+  "scikit-learn>=1.6,<2",
+  "statsmodels>=0.14.5,<0.15",
+  "xgboost>=3,<4",
+]
+training = [
+  "scikit-learn>=1.6,<2",
+]
 dev = [
   "pytest>=8.4,<9",
   "PyYAML>=6,<7",

@@ -232,6 +232,11 @@ def test_filters_choose_lowest_series_id_for_duplicate_public_dimensions(
         session.add(duplicate_series)
         session.flush()
         duplicate_series_id = duplicate_series.id
+        session.execute(
+            update(HerbDisplayConfig)
+            .where(HerbDisplayConfig.herb_id == catalog_data.dangshen_id)
+            .values(primary_series_id=duplicate_series_id)
+        )
 
     response = client.get(f"/api/v1/herbs/{catalog_data.dangshen_id}/filters")
 
@@ -247,6 +252,7 @@ def test_filters_choose_lowest_series_id_for_duplicate_public_dimensions(
         min(catalog_data.anguo_series_id, duplicate_series_id)
     ]
     assert all("source_id" not in item and "source" not in item for item in matching)
+    assert response.json()["primary_combination"]["series_id"] == duplicate_series_id
 
 
 def test_filters_exclude_series_from_disabled_data_sources(
@@ -314,6 +320,7 @@ def test_catalog_openapi_uses_explicit_response_models(client) -> None:
         "origins",
         "specifications",
         "combinations",
+        "primary_combination",
     }
 
 

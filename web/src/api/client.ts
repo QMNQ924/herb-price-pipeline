@@ -16,6 +16,7 @@ const CANCELED_MESSAGE = '请求已取消'
 const PUBLIC_ERROR_MESSAGES = {
   HERB_NOT_FOUND: '未找到指定药材',
   PRICE_SERIES_NOT_FOUND: '未找到指定价格序列',
+  PREDICTION_UNAVAILABLE: '预测服务暂时不可用，请稍后重试',
   INVALID_DATE_RANGE: '开始日期不能晚于结束日期',
   VALIDATION_ERROR: '请求参数格式不正确',
   DATABASE_UNAVAILABLE: '数据库暂时不可用，请稍后重试',

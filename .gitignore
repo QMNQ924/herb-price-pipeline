@@ -19,4 +19,11 @@ data/external/processed/
 data/external/reports/
 data/external/.runs/
 data/features/
+data/models/
 .codex-tmp/
+data/source_probes/
+data/multisource/
+data/multisource_models/
+data/multisource_expanded/
+data/multisource_expanded_pilot/
+data/multisource_expansion_audits/

@@ -50,25 +50,25 @@ beforeAll(() => {
 afterAll(() => styleElement.remove())
 
 describe('全局视觉令牌', () => {
-  it('固定暖象牙、炭黑、朱砂与金色核心值', () => {
-    expect(token('--color-canvas')).toBe('#f8f6f1')
-    expect(token('--color-surface')).toBe('#fff')
-    expect(token('--color-ink')).toBe('#242321')
-    expect(token('--color-muted')).toBe('#8a8378')
-    expect(token('--color-line')).toBe('#e4ded5')
-    expect(token('--color-primary')).toBe('#a94438')
-    expect(token('--color-primary-dark')).toBe('#8f382f')
-    expect(token('--color-gold')).toBe('#c69857')
-    expect(token('--color-down')).toBe('#41706d')
-    expect(token('--radius-card')).toBe('12px')
-    expect(token('--shadow-card')).toBe('0 8px 24px rgba(35,31,26,.08)')
+  it('固定白底、深色文字与蓝色交互核心值', () => {
+    expect(token('--color-canvas')).toBe('#ffffff')
+    expect(token('--color-surface')).toBe('#ffffff')
+    expect(token('--color-ink')).toBe('#1d1d1f')
+    expect(token('--color-muted')).toBe('#777780')
+    expect(token('--color-line')).toBe('#e7e7eb')
+    expect(token('--color-primary-600')).toBe('#0071e3')
+    expect(token('--color-primary-700')).toBe('#005dbb')
+    expect(token('--color-gold-500')).toBe('#c9a25e')
+    expect(token('--color-down-600')).toBe('#5a6b82')
+    expect(token('--radius-card')).toBe('var(--radius-lg)')
+    expect(token('--shadow-card')).toBe('var(--shadow-sm)')
   })
 
   it('设置系统中文字体、内容宽度和减弱动效', () => {
     const mainSource = readText('../src/main.ts')
 
     expect(token('--font-sans')).toContain('Microsoft YaHei')
-    expect(token('--content-max')).toBe('1200px')
+    expect(token('--content-max')).toBe('1180px')
     expect(tokenCss).toContain('@media (prefers-reduced-motion: reduce)')
     expect(mainSource).toContain("import './styles/tokens.css'")
   })
@@ -80,8 +80,8 @@ describe('全局视觉令牌', () => {
     expect(Number(token('--z-page'))).toBeLessThan(Number(token('--z-drawer')))
     expect(Number(token('--z-drawer'))).toBeLessThan(Number(token('--z-header')))
     expect(rule('.app-main')?.style.getPropertyValue('z-index')).toBe('var(--z-page)')
-    expect(contrast(token('--color-primary-dark'), token('--color-surface'))).toBeGreaterThanOrEqual(3)
-    expect(contrast(token('--color-primary-dark'), token('--color-canvas'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--color-primary-700'), token('--color-surface'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--color-primary-700'), token('--color-canvas'))).toBeGreaterThanOrEqual(3)
 
     const headerSource = readText('../src/components/AppHeader.vue')
     expect(headerSource).toMatch(/\.app-header\s*\{[^}]*z-index:\s*var\(--z-header\)/su)

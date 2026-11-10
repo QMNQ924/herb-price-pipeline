@@ -438,6 +438,11 @@ def test_dashboard_returns_required_public_sections_and_primary_data(
     ]
     assert payload["herb_overview"][0]["latest_price"] is None
     assert payload["herb_overview"][0]["change_30d_percent"] is None
+    assert payload["herb_overview"][1]["series_context"] == {
+        "market_name": "安国药市",
+        "origin_name": "甘肃",
+        "specification_name": "中条",
+    }
 
     forbidden = {"record_count", "series_count", "quality", "import_count"}
 
@@ -710,3 +715,40 @@ def test_dashboard_uses_bounded_select_count_for_six_public_herbs(
     assert response.status_code == 200
     assert len(response.json()["herb_overview"]) == 6
     assert select_count <= 16
+
+
+@pytest.mark.parametrize("contents", [None, "corrupt prediction bundle"])
+def test_dashboard_preserves_history_when_prediction_bundle_is_unavailable(
+    client, catalog_data: CatalogData, tmp_path, monkeypatch, contents,
+) -> None:
+    monkeypatch.delenv("HERB_PREDICTION_BUNDLE", raising=False)
+    url = f"/api/v1/dashboard?herb_id={catalog_data.dangshen_id}"
+    original = client.get(url).json()
+    path = tmp_path / "predictions.json"
+    if contents is not None:
+        path.write_text(contents, encoding="utf-8")
+    monkeypatch.setenv("HERB_PREDICTION_BUNDLE", str(path))
+
+    response = client.get(url)
+
+    assert response.status_code == 200
+    assert response.json() == {**original, "prediction": None}
+    prediction = client.get(f"/api/v1/predictions/{catalog_data.anguo_series_id}")
+    assert prediction.status_code == 503
+    assert prediction.json()["error"]["code"] == "PREDICTION_UNAVAILABLE"
+
+
+def test_dashboard_does_not_hide_other_prediction_errors(
+    client, catalog_data: CatalogData, monkeypatch,
+) -> None:
+    from herb_price_pipeline.api.errors import ApiError
+
+    def fail(_session, _series_id):
+        raise ApiError(
+            status_code=503, code="DATABASE_UNAVAILABLE", message="数据库暂时不可用",
+        )
+
+    monkeypatch.setattr("herb_price_pipeline.api.dashboard.get_series_prediction", fail)
+    response = client.get(f"/api/v1/dashboard?herb_id={catalog_data.dangshen_id}")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "DATABASE_UNAVAILABLE"

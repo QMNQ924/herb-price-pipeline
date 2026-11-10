@@ -64,6 +64,7 @@ class HerbFilterPayload(BaseModel):
     origins: list[DimensionOption]
     specifications: list[SpecificationOption]
     combinations: list[SeriesCombination]
+    primary_combination: SeriesCombination | None = None
 
 
 def _catalog_entries(rows) -> list[HerbCatalogEntry]:
@@ -127,16 +128,16 @@ def get_herb_filters(session: Session, herb_id: int) -> HerbFilterPayload:
     enabled sources participate, and the lowest ``PriceSeries.id`` wins when two
     enabled sources provide the same market, origin, and specification.
     """
-    public_herb_id = session.scalar(
-        select(Herb.id)
-        .join(HerbDisplayConfig, HerbDisplayConfig.herb_id == Herb.id)
+    primary_series_id = session.scalar(
+        select(HerbDisplayConfig.primary_series_id)
+        .join(Herb, Herb.id == HerbDisplayConfig.herb_id)
         .where(
             Herb.id == herb_id,
             Herb.enabled.is_(True),
             HerbDisplayConfig.public_visible.is_(True),
         )
     )
-    if public_herb_id is None:
+    if primary_series_id is None:
         raise ApiError(
             status_code=404,
             code="HERB_NOT_FOUND",
@@ -179,6 +180,7 @@ def get_herb_filters(session: Session, herb_id: int) -> HerbFilterPayload:
     origins: dict[int, DimensionOption] = {}
     specifications: dict[int, SpecificationOption] = {}
     combinations: list[SeriesCombination] = []
+    primary_combination = None
     selected_dimensions: set[tuple[int, int, int]] = set()
     for row in rows:
         dimensions = (
@@ -186,7 +188,11 @@ def get_herb_filters(session: Session, herb_id: int) -> HerbFilterPayload:
             row.origin_id,
             row.specification_id,
         )
+        if dimensions in selected_dimensions and row.series_id != primary_series_id:
+            continue
+        combination = SeriesCombination.model_validate(row._mapping)
         if dimensions in selected_dimensions:
+            primary_combination = combination
             continue
         selected_dimensions.add(dimensions)
         markets.setdefault(
@@ -212,25 +218,14 @@ def get_herb_filters(session: Session, herb_id: int) -> HerbFilterPayload:
                 name=row.specification_name,
             ),
         )
-        combinations.append(
-            SeriesCombination(
-                series_id=row.series_id,
-                market_id=row.market_id,
-                market_code=row.market_code,
-                market_name=row.market_name,
-                origin_id=row.origin_id,
-                origin_code=row.origin_code,
-                origin_name=row.origin_name,
-                specification_id=row.specification_id,
-                specification_name=row.specification_name,
-            )
-        )
+        combinations.append(combination)
 
     return HerbFilterPayload(
         markets=list(markets.values()),
         origins=list(origins.values()),
         specifications=list(specifications.values()),
         combinations=combinations,
+        primary_combination=primary_combination,
     )
 
 
@@ -239,7 +234,11 @@ def herbs(session: Session = Depends(get_db_session)) -> list[HerbCatalogEntry]:
     return list_public_herbs(session)
 
 
-@router.get("/herbs/{herb_id}/filters", response_model=HerbFilterPayload)
+@router.get(
+    "/herbs/{herb_id}/filters",
+    response_model=HerbFilterPayload,
+    response_model_exclude_none=True,
+)
 def herb_filters(
     herb_id: int,
     session: Session = Depends(get_db_session),

@@ -68,19 +68,23 @@ function createTestRouter(initialPath = '/') {
 describe('AppHeader', () => {
   it('按产品顺序显示品牌与五个中文入口', async () => {
     const router = await createTestRouter()
-    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { global: { plugins: [router], stubs: { teleport: true } } })
     const links = wrapper.findAll('[data-nav-link]')
 
-    expect(wrapper.get('[data-brand-mark]').text()).toBe('药')
+    expect(wrapper.find('[data-brand-mark] svg').exists()).toBe(true)
+    expect(wrapper.get('[data-brand-mark]').attributes('aria-hidden')).toBe('true')
     expect(wrapper.get('[data-brand-name]').text()).toBe('本草行情')
     expect(links.map((link) => link.text())).toEqual(navItems.map(({ label }) => label))
     expect(links.map((link) => link.attributes('href'))).toEqual(navItems.map(({ path }) => path))
+    expect(wrapper.get('button[aria-label="搜索药材"]').attributes('aria-haspopup')).toBe('dialog')
+    expect(wrapper.get('a[aria-label="数据明细"]').attributes('href')).toBe('/data')
+    expect(wrapper.text()).not.toContain('实时行情')
     expect(wrapper.text()).not.toMatch(/[A-Za-z]{2,}/u)
   })
 
   it('为当前入口提供可感知的激活状态', async () => {
     const router = await createTestRouter('/prices')
-    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { global: { plugins: [router], stubs: { teleport: true } } })
     const activeLink = wrapper.get('[data-nav-link][aria-current="page"]')
 
     expect(activeLink.text()).toBe('历史价格')
@@ -89,7 +93,7 @@ describe('AppHeader', () => {
 
   it('通过中文标注的按钮开关移动导航并支持 Escape 关闭', async () => {
     const router = await createTestRouter()
-    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router], stubs: { teleport: true } } })
     const toggle = wrapper.get<HTMLButtonElement>('button[aria-controls="mobile-navigation"]')
 
     expect(toggle.attributes('aria-label')).toBe('打开导航菜单')
@@ -117,7 +121,7 @@ describe('AppHeader', () => {
 
   it('在菜单按钮和移动链接之间循环 Tab 焦点', async () => {
     const router = await createTestRouter()
-    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router], stubs: { teleport: true } } })
     const toggle = wrapper.get<HTMLButtonElement>('button[aria-controls="mobile-navigation"]')
 
     await toggle.trigger('click')
@@ -137,7 +141,7 @@ describe('AppHeader', () => {
 
   it('点击遮罩关闭后恢复菜单按钮焦点', async () => {
     const router = await createTestRouter()
-    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router], stubs: { teleport: true } } })
     const toggle = wrapper.get('button[aria-controls="mobile-navigation"]')
 
     await toggle.trigger('click')
@@ -155,7 +159,7 @@ describe('AppHeader', () => {
     document.body.append(main)
     document.body.style.overflow = 'auto'
     const router = await createTestRouter()
-    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router], stubs: { teleport: true } } })
 
     await wrapper.get('button[aria-controls="mobile-navigation"]').trigger('click')
     await flushPromises()
@@ -177,7 +181,7 @@ describe('AppHeader', () => {
     document.body.style.overflow = 'clip'
     const removeListener = vi.spyOn(document, 'removeEventListener')
     const router = await createTestRouter()
-    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router], stubs: { teleport: true } } })
 
     await wrapper.get('button[aria-controls="mobile-navigation"]').trigger('click')
     await flushPromises()
@@ -192,7 +196,7 @@ describe('AppHeader', () => {
 
   it('离开移动断点立即关闭，返回移动宽度不会重开', async () => {
     const router = await createTestRouter()
-    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router], stubs: { teleport: true } } })
     const toggle = wrapper.get('button[aria-controls="mobile-navigation"]')
 
     await toggle.trigger('click')
@@ -212,7 +216,7 @@ describe('AppHeader', () => {
 
   it('选择移动导航入口后关闭菜单', async () => {
     const router = await createTestRouter()
-    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router], stubs: { teleport: true } } })
     const toggle = wrapper.get('button[aria-controls="mobile-navigation"]')
 
     await toggle.trigger('click')
@@ -226,7 +230,7 @@ describe('AppHeader', () => {
 
   it('程序化路由变化后关闭移动导航', async () => {
     const router = await createTestRouter()
-    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router] } })
+    const wrapper = mount(AppHeader, { attachTo: document.body, global: { plugins: [router], stubs: { teleport: true } } })
     const toggle = wrapper.get('button[aria-controls="mobile-navigation"]')
 
     await toggle.trigger('click')
