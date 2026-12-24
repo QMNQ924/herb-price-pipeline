@@ -7,6 +7,7 @@ import type { PriceSummary, PriceTrend } from '../api/types'
 import PriceHistoryChart from '../components/PriceHistoryChart.vue'
 import PriceSummaryGrid from '../components/PriceSummaryGrid.vue'
 import SeriesFilters from '../components/SeriesFilters.vue'
+import SeriesAnalysis from '../components/SeriesAnalysis.vue'
 import SeriesProfile from '../components/SeriesProfile.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
 import { formatPrice } from '../lib/format-price'
@@ -237,6 +238,7 @@ onBeforeUnmount(cancelPriceRequests)
       </div>
       <PriceSummaryGrid v-else-if="summary" :summary="summary" />
 
+      <SeriesAnalysis :key="seriesId" :series-id="seriesId" />
       <PriceHistoryChart
         :trend="trend"
         :granularity="granularity"

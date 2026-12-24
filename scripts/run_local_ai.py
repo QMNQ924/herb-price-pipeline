@@ -81,6 +81,7 @@ def serve(port, demo):
                "--port", str(port)]
     if not (ROOT / "web/dist/index.html").is_file():
         raise SystemExit("请在 web 目录执行 npm run build")
+    print(f"单品种分析 http://127.0.0.1:{port}/prices?herb=9&series=47", flush=True)
     print(f"本地工作台 http://127.0.0.1:{port}/workspace", flush=True)
     if not demo:
         return subprocess.call(command, cwd=ROOT)

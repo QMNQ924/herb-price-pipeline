@@ -98,7 +98,33 @@ def configured_model():
     return os.getenv("HERB_LOCAL_MODEL", "").strip()
 
 
-def generate(day, message, context):
+def _matches_comparisons(context, reply):
+    """Allow grouped dates, but require every horizon and direction exactly once."""
+    periods = ("七天前", "三十天前", "九十天前")
+    directions = ("持平", "上涨", "下跌", "缺少对照报价")
+    tokens = re.compile("|".join(periods + directions))
+    remaining = tokens.sub("", reply)
+    if re.sub(r"最新报价|与|相比|同样|均|也|都|和|及|[，。、]", "", remaining):
+        return False
+    matches = {}
+    pending = []
+    for token in tokens.findall(reply):
+        if token in periods:
+            if token in matches or token in pending:
+                return False
+            pending.append(token)
+        elif pending:
+            for period in pending:
+                matches[period] = token
+            pending.clear()
+        else:
+            return False
+    return not pending and len(matches) == 3 and all(
+        f"与{period}相比{direction}" in context for period, direction in matches.items()
+    )
+
+
+def generate(day, message, context, *, single_series=False):
     """Only the computed public summary may leave this process, over loopback."""
     model = configured_model()
     result = dict(day=day, mode="template", text=message, notice="未启用本地模型，仅整理行情统计。")
@@ -107,6 +133,17 @@ def generate(day, message, context):
     if not re.fullmatch(r"[a-zA-Z0-9_./:-]+", model) or "cloud" in model.lower():
         result["notice"] = "请配置本机已下载的离线模型。"
         return result
+    if single_series:
+        instruction = (
+            "请将下列三个独立的时点比较合并成一句简洁的中文。以“最新报价”开头，保留所有时间和涨跌方向，"
+            "用中文数字。只比较时点，不描述期间过程，不做推断，不要建议。材料："
+        )
+    else:
+        instruction = (
+            "请为行情简报写一段简短的中文解读，严格遵循材料。"
+            "分别说明主品规当日表现和全部品规历史监测的口径，强调两者不能直接比较。"
+            "不添加数字、药名、原因、预测或建议，不写标题。材料："
+        )
     try:
         with httpx.Client(timeout=httpx.Timeout(120, connect=5), trust_env=False) as client:
             response = client.post(
@@ -115,11 +152,7 @@ def generate(day, message, context):
                     "model": model,
                     "stream": False,
                     "options": {"temperature": 0, "num_predict": 160, "num_ctx": 2048},
-                    "prompt": (
-                        "请为行情简报写一段简短的中文解读，严格遵循材料。"
-                        "分别说明主品规当日表现和全部品规历史监测的口径，强调两者不能直接比较。"
-                        "不添加数字、药名、原因、预测或建议，不写标题。材料：" + context
-                    ),
+                    "prompt": instruction + context,
                 },
             )
             response.raise_for_status()
@@ -133,6 +166,10 @@ def generate(day, message, context):
             raise ValueError("invalid commentary")
         if "全部持平" in context and any(term in extra for term in ("上涨", "下跌", "走高", "走低")):
             raise ValueError("unexpected direction")
+        if single_series:
+            if not _matches_comparisons(context, extra):
+                raise ValueError("inconsistent comparisons")
+            return dict(day=day, mode="local", text=extra, notice=f"本地模型 {model} · 请结合下方数据核对")
         return dict(day=day, mode="local", text=message + "\n模型解读：" + extra,
                     notice=f"由本地模型 {model} 辅助生成，请核对后发布。")
     except httpx.TimeoutException:
