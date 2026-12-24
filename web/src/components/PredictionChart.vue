@@ -46,7 +46,7 @@ function option() {
   }
   series.push({ name: '预测价格', type: 'line', smooth: false, symbolSize: 7,
     data: dates.map(date => predicted.has(date) ? Number(predicted.get(date)!.predicted_price) : date === anchor?.date ? Number(anchor.price) : null),
-    lineStyle: { color: '#c15f3c', width: 2.5 }, itemStyle: { color: '#c15f3c' } })
+    lineStyle: { color: '#1f4d3a', width: 2.5 }, itemStyle: { color: '#1f4d3a' } })
   if (props.forecast) {
     series.push({ name: '最近值基线', type: 'line', symbol: 'none',
       data: dates.map(date => predicted.has(date) || date === anchor?.date ? Number(props.forecast!.baseline_price) : null),
@@ -68,8 +68,8 @@ function option() {
           + (hasInterval(point) ? `<br/>可信区间：${formatPrice(point.lower_price)} 至 ${formatPrice(point.upper_price)} 元` : '')
       },
     },
-    xAxis: { type: 'category', boundaryGap: false, data: dates, axisLabel: { color: '#857f72', hideOverlap: true } },
-    yAxis: { type: 'value', scale: true, ...priceAxisBounds(axisPrices), axisLabel: { color: '#857f72', formatter: (value: number) => formatPrice(value) }, splitLine: { lineStyle: { color: '#f0eee6' } } },
+    xAxis: { type: 'category', boundaryGap: false, data: dates, axisLabel: { color: '#5f5f69', hideOverlap: true } },
+    yAxis: { type: 'value', scale: true, ...priceAxisBounds(axisPrices), axisLabel: { color: '#5f5f69', formatter: (value: number) => formatPrice(value) }, splitLine: { lineStyle: { color: '#ededf0' } } },
     series,
   }
 }

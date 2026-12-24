@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useRoute } from 'vue-router'
+import leaf from '../market-leaf.svg?raw'
 import HerbSearch from './HerbSearch.vue'
 
 const route = useRoute()
@@ -135,11 +136,7 @@ onBeforeUnmount(() => {
   <header class="app-header" :class="{ 'is-scrolled': isScrolled }">
     <div class="header-inner">
       <RouterLink class="brand" to="/" aria-label="本草行情首页" @click="closeMenu()">
-        <span class="brand-mark" data-brand-mark aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 21V11M12 15C5.6 15 3 11.4 3 6c5.6 0 9 3.1 9 9ZM12 11c0-5.2 3.2-8 9-8 0 5.5-3.2 8-9 8Z" />
-          </svg>
-        </span>
+        <span class="brand-mark" data-brand-mark aria-hidden="true" v-html="leaf"></span>
         <span class="brand-name" data-brand-name>本草行情</span>
       </RouterLink>
 
@@ -159,11 +156,6 @@ onBeforeUnmount(() => {
 
       <div class="header-actions">
         <HerbSearch @open="closeMenu(false)" />
-        <RouterLink class="utility-link" to="/data" aria-label="数据明细" title="数据明细">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M6 3.5h9l3 3v14H6zM15 3.5V7h3M9 11h6M9 15h6" />
-          </svg>
-        </RouterLink>
         <button
           ref="menuButton"
           class="menu-toggle"
@@ -213,7 +205,6 @@ onBeforeUnmount(() => {
               </RouterLink>
             </li>
           </ul>
-          <p class="mobile-foot">基于公开数据挖掘的中药材行情分析</p>
         </nav>
       </div>
     </Transition>
@@ -225,7 +216,7 @@ onBeforeUnmount(() => {
   position: sticky;
   z-index: var(--z-header);
   top: 0;
-  border-bottom: 1px solid transparent;
+  border-bottom: 1px solid var(--color-line);
   background: rgba(255, 255, 255, .96);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -242,7 +233,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 32px;
+  gap: 24px;
   width: min(calc(100% - 48px), var(--content-max));
   height: var(--header-h);
   margin: 0 auto;
@@ -257,21 +248,10 @@ onBeforeUnmount(() => {
   color: var(--color-ink);
   text-decoration: none;
 }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 28px;
-  color: var(--color-ink);
-  transition: color var(--duration-fast) var(--ease-out);
-}
-.brand-mark svg { width: 24px; height: 24px; }
-.brand:hover .brand-mark { color: var(--color-primary); }
+.brand-mark { display: flex; width: 38px; height: 38px; }
 .brand-name {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -.03em;
-  line-height: 1.4;
+  font: 700 34px/1.2 var(--font-serif);
+  letter-spacing: .08em;
   white-space: nowrap;
   color: var(--color-ink);
 }
@@ -280,17 +260,18 @@ onBeforeUnmount(() => {
 .desktop-nav {
   display: flex;
   align-items: center;
-  gap: 34px;
+  gap: 28px;
 }
 .nav-link {
   padding: 18px 0;
   color: var(--color-ink);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 400;
   text-decoration: none;
   white-space: nowrap;
   transition: color var(--duration-fast) var(--ease-out);
 }
+.nav-link--active { font-weight: 650; box-shadow: inset 0 -2px var(--color-primary); }
 .nav-link:hover,
 .nav-link--active {
   color: var(--color-primary);
@@ -303,19 +284,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
 }
-.utility-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 36px;
-  color: var(--color-ink);
-  text-decoration: none;
-  transition: color var(--duration-fast) var(--ease-out);
-}
-.utility-link svg { width: 18px; height: 18px; }
-.utility-link:hover { color: var(--color-primary); }
-
 .menu-toggle {
   display: none;
   width: 40px;
@@ -372,7 +340,7 @@ onBeforeUnmount(() => {
   padding: 0 var(--space-2);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
-  letter-spacing: .12em;
+  letter-spacing: normal;
   text-transform: uppercase;
   color: var(--color-muted);
 }
@@ -406,14 +374,7 @@ onBeforeUnmount(() => {
   transition: transform var(--duration-fast) var(--ease-out);
 }
 .mobile-link:hover .mobile-arrow { transform: translateX(3px); }
-.mobile-foot {
-  margin: 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line);
-  font-size: var(--text-xs);
-  color: var(--color-muted);
-  text-align: center;
-}
+
 
 .mobile-enter-active { transition: opacity var(--duration-base) var(--ease-out); }
 .mobile-leave-active { transition: opacity var(--duration-fast) var(--ease-in); }
@@ -421,17 +382,20 @@ onBeforeUnmount(() => {
 .mobile-leave-to { opacity: 0; }
 
 @media (max-width: 1000px) {
-  .header-inner { gap: 24px; }
+  .header-inner { grid-template-columns: auto 1fr auto; gap: 20px; }
+  .desktop-nav { justify-content: center; }
+  .brand-name { font-size: 28px; }
   .desktop-nav { gap: 24px; }
 }
 @media (max-width: 840px) {
   .header-inner { gap: 16px; }
-  .desktop-nav { gap: 18px; }
+  .desktop-nav { gap: 12px; }
 }
 @media (max-width: 767px) {
   .header-inner { grid-template-columns: 1fr auto; width: calc(100% - 32px); }
   .desktop-nav { display: none; }
-  .utility-link { display: none; }
+  .brand-name { font-size: 26px; }
+  .brand-mark { width: 32px; height: 32px; }
   .menu-toggle { display: flex; }
 }
 </style>

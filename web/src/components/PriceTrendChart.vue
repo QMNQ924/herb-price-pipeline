@@ -64,15 +64,22 @@ function chartOption() {
       type: 'category',
       boundaryGap: false,
       data: displayedPoints.value.map((point) => point.date),
-      axisLabel: { color: '#857f72', hideOverlap: true },
-      axisLine: { lineStyle: { color: '#e7e3d8' } },
+      axisLabel: {
+        color: '#5f5f69',
+        hideOverlap: true,
+        formatter: (date: string) => {
+          if (isSimulation.value) return date
+          return props.range === 'all' ? date.slice(0, 7) : date.slice(5)
+        },
+      },
+      axisLine: { lineStyle: { color: '#e7e7eb' } },
     },
     yAxis: {
       type: 'value',
       scale: true,
       ...priceAxisBounds(displayedPrices.value),
-      axisLabel: { color: '#857f72', formatter: (value: number) => formatPrice(value) },
-      splitLine: { lineStyle: { color: '#f0eee6' } },
+      axisLabel: { color: '#5f5f69', formatter: (value: number) => formatPrice(value) },
+      splitLine: { lineStyle: { color: '#ededf0' } },
     },
     series: [
       {
@@ -82,8 +89,8 @@ function chartOption() {
         smooth: false,
         symbol: 'circle',
         symbolSize: 6,
-        lineStyle: { color: isSimulation.value ? '#987025' : '#c15f3c', width: 2.5, type: isSimulation.value ? 'dashed' : 'solid' },
-        itemStyle: { color: isSimulation.value ? '#987025' : '#c15f3c', borderColor: '#fff', borderWidth: 2 },
+        lineStyle: { color: isSimulation.value ? '#987025' : '#1f4d3a', width: 2.5, type: isSimulation.value ? 'dashed' : 'solid' },
+        itemStyle: { color: isSimulation.value ? '#987025' : '#1f4d3a', borderColor: '#fff', borderWidth: 2 },
       },
     ],
   }
@@ -137,7 +144,6 @@ onBeforeUnmount(() => {
   <section class="trend-card" aria-labelledby="trend-title">
     <header class="card-header">
       <div>
-        <p class="eyebrow">{{ isSimulation ? '答辩演示' : '历史行情' }}</p>
         <h2 id="trend-title">{{ isSimulation ? '季节波动模拟演示' : '历史价格趋势' }}</h2>
       </div>
       <div class="range-group" role="group" aria-label="选择趋势时间范围">
@@ -163,7 +169,7 @@ onBeforeUnmount(() => {
       <strong>模拟演示 · 非真实行情</strong>
       <p>虚构价格，仅用于讲解季节波动；不表示所选药材走势，不参与预测或导出。横轴为演示期次，与上方真实时间范围无关。</p>
     </div>
-    <p v-if="showChart" class="scale-note">纵轴按当前范围缩放，不从零起算时会放大视觉差异。{{ rangeNote }}</p>
+    <p v-if="showChart" class="scale-note">纵轴按当前范围缩放。<span class="visually-hidden">{{ rangeNote }}</span></p>
 
     <div v-if="error" class="chart-message chart-error" role="alert">
       <span>{{ error }}</span>
@@ -194,15 +200,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.trend-card {
-  min-width: 0;
-  height: 100%;
-  padding: var(--space-6);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
+.trend-card { min-width: 0; }
 
 .card-header {
   display: flex;
@@ -211,26 +209,13 @@ onBeforeUnmount(() => {
   gap: var(--space-4);
 }
 
-.eyebrow,
-h2 {
-  margin: 0;
-}
-
-.eyebrow {
-  color: var(--color-muted-strong);
-  font-size: var(--text-sm);
-}
-
-h2 {
-  font-family: var(--font-serif);
-  font-size: var(--text-xl);
-}
+h2 { margin: 0; font: 700 24px/1.4 var(--font-serif); }
 
 .range-group {
   display: flex;
   padding: 3px;
   border: 1px solid var(--color-line);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--color-canvas);
 }
 
@@ -239,7 +224,7 @@ h2 {
   min-height: 34px;
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-muted-strong);
   cursor: pointer;
@@ -274,7 +259,7 @@ h2 {
 }
 
 .mode-group button:disabled { opacity: 0.5; cursor: not-allowed; }
-.scale-note { margin: var(--space-3) 0 0; color: var(--color-muted-strong); font-size: var(--text-sm); line-height: 1.7; }
+.scale-note { margin: var(--space-3) 0 0; font-size: var(--text-sm); line-height: 1.7; }
 .simulation-banner { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid #c49b52; border-radius: var(--radius-control); background: #fff5dc; color: #71501f; }
 .simulation-banner strong { display: block; }
 .simulation-banner p { margin: var(--space-1) 0 0; font-size: var(--text-sm); line-height: 1.6; }

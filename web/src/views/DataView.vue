@@ -190,7 +190,7 @@ onBeforeUnmount(cancelRequest)
 .page-heading h1, .page-heading p { margin: 0; }
 .page-heading h1 { margin-top: var(--space-1); font-family: var(--font-serif); font-size: clamp(1.8rem, 5vw, 2.6rem); }
 .page-heading p:last-child { margin-top: var(--space-2); color: var(--color-muted-strong); }
-.eyebrow { color: var(--color-primary-dark); font-size: var(--text-sm); letter-spacing: .08em; }
+.eyebrow { color: var(--color-primary-dark); font-size: var(--text-sm); letter-spacing: normal; }
 .data-tools { display: flex; align-items: end; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
 .data-tools label { display: grid; gap: var(--space-2); color: var(--color-muted-strong); font-size: var(--text-sm); font-weight: 600; }
 .data-tools input { min-height: 42px; padding: 0 var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-control); }

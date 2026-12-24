@@ -351,7 +351,7 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
   const requests = await mockPublicApi(page)
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: '行情总览' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '党参 · 核心指标' })).toBeVisible()
   await expect(
     page.locator('[data-testid="price-metric"]').filter({ hasText: '近7日涨跌' }).getByText('暂无数据'),
   ).toBeVisible()
@@ -360,7 +360,7 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
   ).toBeVisible()
   await expectVisibleLabelsAreChinese(page)
   await page.getByLabel('选择药材').selectOption('2')
-  await expect(page.getByText('黄芪 · 市场行情概览')).toBeVisible()
+  await expect(page.getByText('黄芪 · 核心指标')).toBeVisible()
   await expect.poll(() => requests.some((request) => (
     request.pathname === '/api/v1/dashboard' && request.query.herb_id === '2'
   ))).toBe(true)
@@ -431,8 +431,12 @@ test('用户可以切换药材、查看月均价格并进入同条件明细', as
 test('首页报价标明口径并打开同一条价格序列', async ({ page }) => {
   const requests = await mockPublicApi(page)
   await page.goto('/')
+  await page.locator('.herb-pass.next').waitFor()
+  const stage = (await page.locator('.card-stage').boundingBox())!
+  await page.mouse.click(stage.x + stage.width - 25, stage.y + stage.height / 2)
+  await expect(page.getByLabel('选择药材')).toHaveValue('2')
   const card = page.getByRole('link', { name: '黄芪，查看行情' })
-  await expect(card).toContainText('亳州市场 · 甘肃 · 统货')
+  await expect(page.locator('.herb-pass.current')).toContainText('亳州市场 · 甘肃 · 统货')
   await card.click()
   await expect(page.getByLabel('选择药材')).toHaveValue('2')
   await expect(page.getByLabel('选择市场')).toHaveValue('10')
@@ -469,26 +473,56 @@ test('按药材名搜索并在历史价格页切换到另一味药材的走势',
   ))).toBe(true)
 })
 
-test('手机端从固定的全部药材入口找到快捷栏之外的药材', async ({ page }) => {
+test('拖拽和触屏横滑切换报价，同步下方指标且不误入详情', async ({ page }) => {
+  await mockPublicApi(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const card = page.locator('.herb-pass.current')
+  await expect(card).toContainText('党参')
+  const box = (await card.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 100, y, { steps: 6 })
+  await page.mouse.up()
+  await expect(page.getByRole('heading', { name: '黄芪 · 核心指标' })).toBeVisible()
+  await expect(card).toContainText('黄芪')
+  const client = await page.context().newCDPSession(page)
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  for (const dx of [20, 50, 100]) {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y }] })
+  }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(card).toContainText('党参')
+  await expect(page.getByLabel('选择药材')).toHaveValue('1')
+  await expect(page.locator('.market-pulse h2').first()).toBeInViewport()
+})
+
+test('手机端从固定的全部药材入口找到目标药材', async ({ page }) => {
   const requests = await mockPublicApi(page)
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/')
   const dock = page.getByRole('navigation', { name: '药材快捷入口' })
-  await expect(dock.getByRole('link')).toHaveCount(8)
-  await expect(dock.getByRole('link', { name: '川芎' })).toHaveCount(0)
+  await expect(dock.locator('[aria-pressed]')).toHaveCount(9)
+  await dock.getByRole('button', { name: '黄芪' }).click()
+  await expect(page.getByLabel('选择药材')).toHaveValue('2')
   await dock.scrollIntoViewIfNeeded()
   const allHerbs = dock.getByRole('button', { name: '全部药材' })
   await expect(allHerbs).toBeInViewport({ ratio: 1 })
-  await dock.getByRole('link', { name: '麦冬' }).focus()
+  await dock.getByRole('button', { name: '麦冬' }).focus()
   await expect(allHerbs).toBeInViewport({ ratio: 1 })
   await allHerbs.click()
 
   const catalog = page.getByRole('dialog', { name: '全部药材' })
   const input = catalog.getByRole('searchbox')
   await expect(input).toBeFocused()
-  await expect(catalog.getByRole('link')).toHaveCount(9)
+  await expect(catalog.locator('.search-results button')).toHaveCount(9)
   await input.fill('芎')
-  await catalog.getByRole('link', { name: '川芎' }).click()
+  await catalog.getByRole('button', { name: '川芎' }).click()
+  await expect(page.locator('.herb-pass.current')).toContainText('川芎')
+  await page.locator('.primary-action').click()
   await expect(page.getByLabel('选择药材')).toHaveValue('9')
   await expect.poll(() => requests.some(request => (
     request.pathname === '/api/v1/prices/trend' && request.query.series_id === '901'
@@ -499,7 +533,7 @@ test('首页显示所选药材的预测状态并带入预测页', async ({ page 
   const requests = await mockPublicApi(page)
   await page.goto('/')
   await page.getByLabel('选择药材').selectOption('2')
-  const predictionLink = page.getByRole('link', { name: '了解价格预测 准备中' })
+  const predictionLink = page.locator('.secondary-action')
   await expect(predictionLink).toHaveAttribute('href', '/prediction?herb=2')
   await predictionLink.click()
   await expect(page.getByLabel('选择药材')).toHaveValue('2')
@@ -543,7 +577,7 @@ test('手机宽度下五个公开页面都没有页面级横向溢出', async ({
   await page.setViewportSize({ width: 375, height: 800 })
   await mockPublicApi(page)
   const pages = [
-    { path: '/', heading: '中药材行情， 一站看清。' },
+    { path: '/', heading: '中药材行情，一站看清。' },
     { path: '/prices?herb=1&market=10&origin=30&specification=50', heading: '历史价格' },
     { path: '/comparison?herb=1&origin=30&specification=50', heading: '市场对比' },
     { path: '/data?herb=1&market=10&origin=30&specification=50', heading: '数据明细' },

@@ -249,9 +249,7 @@ onBeforeUnmount(() => {
   padding: clamp(var(--space-7), 5vw, var(--space-10));
   border: 1px solid var(--color-line);
   border-radius: var(--radius-2xl);
-  background:
-    radial-gradient(ellipse 60% 90% at 100% 0%, rgba(193,95,60,.10) 0%, transparent 70%),
-    var(--color-surface);
+  background: var(--color-surface);
   color: var(--color-ink);
   position: relative;
   overflow: hidden;
@@ -272,7 +270,7 @@ onBeforeUnmount(() => {
   right: -10%;
   width: 420px;
   height: 420px;
-  border: 1px solid rgba(193,95,60,.10);
+  border: 1px solid var(--color-line);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -283,10 +281,10 @@ onBeforeUnmount(() => {
   margin-bottom: var(--space-4);
   padding: 5px 10px;
   border: 1px solid var(--color-primary-100);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
-  letter-spacing: .08em;
+  letter-spacing: normal;
   background: var(--color-primary-50);
   color: var(--color-primary-dark);
 }
@@ -295,7 +293,7 @@ onBeforeUnmount(() => {
   font-family: var(--font-serif);
   font-size: clamp(2.2rem, 4vw, 3.35rem);
   font-weight: 500;
-  letter-spacing: -.035em;
+  letter-spacing: normal;
   line-height: 1.12;
 }
 .hero-left p {
@@ -356,9 +354,7 @@ onBeforeUnmount(() => {
   padding: clamp(var(--space-6), 4vw, var(--space-8));
   border: 1px solid var(--color-line);
   border-radius: var(--radius-2xl);
-  background:
-    radial-gradient(ellipse 70% 120% at 100% 0%, rgba(193,95,60,.09) 0%, transparent 65%),
-    var(--color-surface);
+  background: var(--color-surface);
   color: var(--color-ink);
   box-shadow: var(--shadow-sm);
   position: relative;
@@ -383,7 +379,7 @@ onBeforeUnmount(() => {
   margin: 0 0 var(--space-2);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
-  letter-spacing: .12em;
+  letter-spacing: normal;
   color: var(--color-primary-700);
   text-transform: uppercase;
 }
@@ -393,7 +389,7 @@ onBeforeUnmount(() => {
   font-size: var(--text-2xl);
   font-weight: 500;
   line-height: 1.3;
-  letter-spacing: -.02em;
+  letter-spacing: normal;
 }
 .preparing-desc {
   margin: 0;
@@ -439,7 +435,7 @@ dd { margin: 0; font-size: var(--text-sm); font-weight: var(--font-medium); colo
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
   color: var(--color-primary);
-  letter-spacing: .1em;
+  letter-spacing: normal;
   text-transform: uppercase;
 }
 .ready-header h2 {
@@ -456,7 +452,7 @@ dd { margin: 0; font-size: var(--text-sm); font-weight: var(--font-medium); colo
 .model-heading { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: baseline; margin-bottom: var(--space-5); }
 .model-heading h3 { margin: 0; font-size: var(--text-lg); color: var(--color-ink); }
 .model-heading span { font-size: var(--text-xs); color: var(--color-muted-strong); overflow-wrap: anywhere; }
-.forecast-status { flex-shrink: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-full); background: var(--color-primary-50); color: var(--color-primary-dark); font-size: var(--text-xs); }
+.forecast-status { flex-shrink: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-primary-50); color: var(--color-primary-dark); font-size: var(--text-xs); }
 .forecast-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 var(--space-6); gap: var(--space-5); }
 .forecast-meta > div { min-width: 0; }
 .forecast-meta dt { margin-bottom: var(--space-2); font-size: var(--text-xs); }

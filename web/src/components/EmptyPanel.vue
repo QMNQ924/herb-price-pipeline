@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 interface Props {
   message?: string
 }
@@ -31,11 +31,7 @@ withDefaults(defineProps<Props>(), {
   padding: var(--space-10) var(--space-6);
   border: 1.5px dashed var(--color-line-strong);
   border-radius: var(--radius-xl);
-  background: linear-gradient(
-    135deg,
-    var(--color-parchment-50, var(--color-canvas)) 0%,
-    var(--color-surface) 100%
-  );
+  background: var(--color-surface-soft);
   text-align: center;
 }
 
