@@ -1,0 +1,52 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Sync release to server
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SHA: ${{ github.sha }}
+        run: |
+          RELEASE="/opt/herb-price-releases/$SHA"
+          ssh -i ~/.ssh/deploy_key "root@$HOST" "mkdir -p $RELEASE"
+          rsync -az --delete \
+            --exclude .git --exclude .env --exclude node_modules \
+            -e "ssh -i ~/.ssh/deploy_key" \
+            ./ "root@$HOST:$RELEASE/"
+          ssh -i ~/.ssh/deploy_key "root@$HOST" \
+            "cp /opt/herb-price-releases/20261108-candidate/.env $RELEASE/.env && chmod 600 $RELEASE/.env"
+
+      - name: Build and restart
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SHA: ${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "root@$HOST" "
+            set -e
+            cd /opt/herb-price-releases/$SHA
+            docker compose -p herb-price-pipeline --env-file .env build api nginx
+            docker compose -p herb-price-pipeline --env-file .env up -d --wait mysql api nginx
+            curl -fsS http://127.0.0.1/healthz
+            curl -fsS 'http://127.0.0.1/api/v1/prices/summary?series_id=1' > /dev/null
+            echo deploy-ok $SHA
+          "
