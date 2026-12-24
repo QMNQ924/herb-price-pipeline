@@ -16,6 +16,9 @@ interface Dashboard {
   jobs:{id:number;state:string;started:number}[];allow_collection:boolean
   alerts:Alert[]; watch:Record<string,number>;brief:{text:string;mode:string}|null
 }
+type Draft = {draft_id:string; mode:'local'|'template'; text:string; notice:string}
+const draft=ref<Draft|null>(null)
+const previewing=ref(false)
 const data=ref<Dashboard|null>(null)
 const busy=ref(false),message=ref(''),register=ref(false),name=ref(''),password=ref(''),old=ref(''),newPass=ref('')
 const selected=ref(Number(new URLSearchParams(window.location.search).get('series'))),threshold=ref(5),category=ref(''),memo=ref('')
@@ -36,14 +39,22 @@ async function submit(path='',body:unknown={},success='已保存'){
   if(busy.value)return
   busy.value=true
   message.value=''
+  previewing.value=path==='brief/preview'
+  if(previewing.value || path==='logout'||path==='password')draft.value=null
   try {
     if(path){
       const r=await fetch('/api/v1/workspace/'+path,{method:'POST',headers:{'X-Herb-Client':'web','Content-Type':'application/json'},body:JSON.stringify(body)})
       if(!r.ok){
-        if(r.status===401 && path!=='login')data.value=null
+        if(r.status===401 && path!=='login'){data.value=null;draft.value=null}
+        if(path==='brief' && r.status===409)draft.value=null
         const error=await r.json()
         throw Error(error.detail||error.error?.message||'提交失败')
       }
+      if(previewing.value){
+        draft.value=await r.json()
+        return
+      }
+      if(path==='brief')draft.value=null
       message.value=success
       password.value=old.value=newPass.value=focus.value=note.value=''
       if(path==='logout'||path==='password'){
@@ -54,12 +65,14 @@ async function submit(path='',body:unknown={},success='已保存'){
       }
     }
     const r=await fetch('/api/v1/workspace',{cache:'no-store'})
-    if(r.status===401){data.value=null;return}
+    if(r.status===401){data.value=null;draft.value=null;return}
     if(!r.ok)throw Error('工作台不可用，请使用本地服务启动入口。')
-    data.value=await r.json()
+    const fresh:Dashboard=await r.json()
+    if(fresh.user.id!==data.value?.user.id||fresh.user.role!=='analyst')draft.value=null
+    data.value=fresh
     if(!item.value)selected.value=data.value?.catalog[0]?.series_id??0
   }catch(e){message.value=e instanceof Error?e.message:'请求失败'}
-  finally{busy.value=false}
+  finally{busy.value=false;previewing.value=false}
 }
 function collect(){
   if(confirm('将执行真实行情采集、入库与分析更新，是否继续？'))void submit('collect',{},'已提交采集任务，请稍后刷新。')
@@ -133,9 +146,24 @@ onMounted(()=>submit())
       </form>
     </section>
     <section class="box">
-      <div class="row between"><h2>行情简报</h2><button v-if="role==='analyst'" :disabled="busy" @click="submit('brief',{},'简报已更新')">生成并发布简报</button></div>
-      <p v-if="data.brief">{{data.brief.text}}</p>
-      <small>{{!data.brief?'暂无已发布简报':data.brief.mode==='local'?'本地模型辅助生成':'按统计数据自动整理，未使用大模型'}}</small>
+      <div class="row between">
+        <h2>行情简报</h2>
+        <button v-if="role==='analyst'" :disabled="busy" @click="submit('brief/preview')">
+          {{previewing?'正在生成预览…':draft?'重新生成':'生成简报预览'}}
+        </button>
+      </div>
+      <p v-if="previewing" role="status">正在整理行情并检查模型回复，首次加载可能需要一到两分钟。</p>
+      <div v-if="role==='analyst' && draft" class="draft box">
+        <div class="row"><b>待核对 · 尚未发布</b><span class="pill">{{draft.mode==='local'?'本地模型辅助':'统计模板'}}</span></div>
+        <p class="brief">{{draft.text}}</p>
+        <small>{{draft.notice}}</small>
+        <div class="row">
+          <button class="primary" :disabled="busy" @click="submit('brief',{draft_id:draft.draft_id},'已发布核对后的简报')">确认发布</button>
+          <button :disabled="busy" @click="draft=null">关闭预览</button>
+        </div>
+      </div>
+      <small>{{!data.brief?'暂无已发布简报':data.brief.mode==='local'?'已发布 · 本地模型辅助生成':'已发布 · 按统计数据整理，未使用大模型'}}</small>
+      <p v-if="data.brief" class="brief">{{data.brief.text}}</p>
     </section>
     <section class="box">
       <div class="row between"><h2>异动预警中心 · {{visible.length}} 条</h2>
@@ -169,6 +197,8 @@ onMounted(()=>submit())
 </section>
 </template>
 <style scoped>
+.brief {white-space:pre-line;overflow-wrap:anywhere}
+.draft {background:#f4f8fb;border-color:#bdd7e9}
 .auth {width:min(100%,440px);margin:4vh auto;box-shadow:0 18px 70px #1745700d}
 summary {cursor:pointer}
 </style>

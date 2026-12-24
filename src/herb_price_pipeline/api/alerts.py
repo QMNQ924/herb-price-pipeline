@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -62,8 +63,8 @@ def validate(session, key):
         raise HTTPException(409, "异动已过期或报价有修订，请刷新")
 
 
-def generate(session, root):
-    result = research(session, root.parent)
+def facts(session, data_root):
+    result = research(session, data_root)
     summary = result["summary"]
     alerts = events(session, catalog(session))
     day = str(summary["day"] or "暂无报价")
@@ -77,26 +78,67 @@ def generate(session, root):
         message += f" 最近一条为 {first['date']} {first['herb']}（{first['market']}），日涨跌 {first['change_percent']}%。"
     if result["monthly"]:
         message += f" 月度预测基于 {result['month']} 及以前的完整月份，覆盖 {len(result['monthly']) // 2} 个品规。"
-    model = os.environ.get("HERB_LOCAL_MODEL")
-    if model:
-        try:
-            with httpx.Client(timeout=45, trust_env=False) as client:
-                r = client.post(
-                    "http://127.0.0.1:11434/api/generate",
-                    json={
-                        "model": model,
-                        "stream": False,
-                        "options": {"temperature": 0},
-                        "prompt": "基于以下行情事实用简体中文写一段简短提示，不添加数字、原因或交易建议。"
-                        + message,
-                    },
-                )
-                r.raise_for_status()
-                extra = r.json()["response"].strip()
-                if extra:
-                    return dict(
-                        day=day, mode="local", text=message + " 模型解读（待核实）" + extra[:600]
-                    )
-        except (httpx.HTTPError, KeyError, ValueError, AttributeError, TypeError):
-            pass
-    return dict(day=day, mode="template", text=message)
+    # Keep exact values in the verified text and give the model only qualitative facts.
+    directions = [label for key, label in (("up", "上涨"), ("down", "下跌"), ("flat", "持平"))
+                  if summary[key]]
+    if not directions:
+        trend = "主品规均缺少可比报价"
+    elif len(directions) == 1:
+        trend = "可比较的主品规全部" + directions[0]
+    else:
+        trend = "主品规中存在" + "、".join(directions) + "的报价"
+    if summary["missing"] and directions:
+        trend += "，部分主品规缺少可比报价"
+    history = "有统计异动" if alerts else "未检出统计异动"
+    context = f"今日：{trend}。近九十天：全部公开品规的监测范围内{history}。"
+    return day, message, context
+
+
+def configured_model():
+    return os.getenv("HERB_LOCAL_MODEL", "").strip()
+
+
+def generate(day, message, context):
+    """Only the computed public summary may leave this process, over loopback."""
+    model = configured_model()
+    result = dict(day=day, mode="template", text=message, notice="未启用本地模型，仅整理行情统计。")
+    if not model:
+        return result
+    if not re.fullmatch(r"[a-zA-Z0-9_./:-]+", model) or "cloud" in model.lower():
+        result["notice"] = "请配置本机已下载的离线模型。"
+        return result
+    try:
+        with httpx.Client(timeout=httpx.Timeout(120, connect=5), trust_env=False) as client:
+            response = client.post(
+                "http://127.0.0.1:11434/api/generate",
+                json={
+                    "model": model,
+                    "stream": False,
+                    "options": {"temperature": 0, "num_predict": 160, "num_ctx": 2048},
+                    "prompt": (
+                        "请为行情简报写一段简短的中文解读，严格遵循材料。"
+                        "分别说明主品规当日表现和全部品规历史监测的口径，强调两者不能直接比较。"
+                        "不添加数字、药名、原因、预测或建议，不写标题。材料：" + context
+                    ),
+                },
+            )
+            response.raise_for_status()
+            payload = response.json()
+        extra = payload["response"].strip()
+        if (
+            payload.get("done") is not True or payload.get("done_reason") == "length"
+            or not 6 <= len(extra) <= 200 or not re.search(r"[一-龥]", extra)
+            or re.search(r"\d|[%％<>]|买入|卖出|抄底|建仓|加仓|减仓|投资建议|买进|获利|预计|导致|由于", extra)
+        ):
+            raise ValueError("invalid commentary")
+        if "全部持平" in context and any(term in extra for term in ("上涨", "下跌", "走高", "走低")):
+            raise ValueError("unexpected direction")
+        return dict(day=day, mode="local", text=message + "\n模型解读：" + extra,
+                    notice=f"由本地模型 {model} 辅助生成，请核对后发布。")
+    except httpx.TimeoutException:
+        result["notice"] = "本地模型响应超时，已保留统计摘要。"
+    except httpx.HTTPError:
+        result["notice"] = "本地模型不可用，请检查服务和模型名称。已保留统计摘要。"
+    except (KeyError, ValueError, AttributeError, TypeError):
+        result["notice"] = "模型回复不完整或未通过内容检查，已保留统计摘要。"
+    return result

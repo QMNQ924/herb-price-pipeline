@@ -386,7 +386,7 @@ onBeforeUnmount(() => {
 .mobile-enter-from,
 .mobile-leave-to { opacity: 0; }
 
-@media (max-width: 1060px) {
+@media (max-width: 1160px) {
   .brand-name { font-size: 28px; }
   .header-inner { grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px; }
   .desktop-nav { justify-content: center; gap: 20px; }

@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS reviews(
  event TEXT PRIMARY KEY, status TEXT, note TEXT, actor INTEGER REFERENCES users(id));
 CREATE TABLE IF NOT EXISTS feedback(
  event TEXT, owner INTEGER REFERENCES users(id), note TEXT, PRIMARY KEY(event,owner));
+CREATE TABLE IF NOT EXISTS brief_drafts(
+ owner INTEGER PRIMARY KEY REFERENCES users(id), draft_id TEXT UNIQUE NOT NULL,
+ facts TEXT NOT NULL, mode TEXT NOT NULL, text TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS briefs(
  id INTEGER PRIMARY KEY, day TEXT, mode TEXT, text TEXT);
 """
@@ -331,16 +334,52 @@ def feedback(
     return {"ok": True}
 
 
-@router.post("/brief")
-def brief(
+class PublishBrief(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    draft_id: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/brief/preview")
+def preview_brief(
     request: Request,
     user=Depends(only("analyst")),
     db=Depends(operations),
     session=Depends(get_db_session),
 ):
-    result = alerts.generate(session, request.app.state.workspace)
+    day, facts, context = alerts.facts(session, request.app.state.data_root)
+    result = alerts.generate(day, facts, context)
+    draft_id = secrets.token_hex(16)
+    db.execute(
+        "INSERT OR REPLACE INTO brief_drafts(owner,draft_id,facts,mode,text) VALUES(?,?,?,?,?)",
+        (user["id"], draft_id, facts, result["mode"], result["text"]),
+    )
+    return dict(result, draft_id=draft_id)
+
+
+@router.post("/brief")
+def brief(
+    request: Request,
+    body: PublishBrief | None = None,
+    user=Depends(only("analyst")),
+    db=Depends(operations),
+    session=Depends(get_db_session),
+):
+    day, facts, _ = alerts.facts(session, request.app.state.data_root)
+    if body:
+        draft = db.execute(
+            "DELETE FROM brief_drafts WHERE owner=? AND draft_id=? AND facts=? RETURNING mode,text",
+            (user["id"], body.draft_id, facts),
+        ).fetchone()
+        if not draft:
+            raise HTTPException(409, "草稿已失效或行情有更新，请重新生成预览")
+        result = dict(day=day, **dict(draft))
+    elif alerts.configured_model():
+        raise HTTPException(409, "请先生成预览并核对内容")
+    else:
+        # Preserve the original template-only API for offline clients.
+        result = dict(day=day, mode="template", text=facts)
     db.execute("INSERT INTO briefs(day,mode,text) VALUES(:day,:mode,:text)", result)
-    audit(db, user["name"], "生成简报 · " + result["mode"])
+    audit(db, user["name"], "发布简报 · " + result["mode"])
     return result
 
 

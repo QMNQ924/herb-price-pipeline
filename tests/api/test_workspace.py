@@ -18,6 +18,81 @@ def site(tmp_path, session_factory, catalog_data):
         yield client
 
 
+@pytest.fixture(autouse=True)
+def offline_by_default(monkeypatch):
+    monkeypatch.delenv("HERB_LOCAL_MODEL", raising=False)
+
+
+@pytest.fixture
+def analyst(site, tmp_path):
+    from herb_price_pipeline.api.workspace import grant_admin
+
+    assert site.post(BASE + "/register", json=USER).is_success
+    assert site.post(BASE + "/brief/preview").status_code == 403
+    grant_admin(tmp_path, USER["name"])
+    account = dict(USER, name="分析人员")
+    site.post(BASE + "/register", json=account)
+    site.post(BASE + "/login", json=USER)
+    assert site.post(BASE + "/users/2", json={"role": "analyst", "enabled": True}).is_success
+    assert site.post(BASE + "/login", json=account).is_success
+    return site
+
+
+def test_local_brief_requires_review(analyst, monkeypatch):
+    import httpx
+
+    calls = []
+    monkeypatch.setenv("HERB_LOCAL_MODEL", "qwen2.5:3b")
+
+    def generate(client, url, *, json):
+        calls.append(url)
+        assert json["model"] == "qwen2.5:3b"
+        assert "主品规" in json["prompt"] and USER["name"] not in json["prompt"]
+        return httpx.Response(200, request=httpx.Request("POST", url),
+                              json={"done": True, "response": "部分品规缺报，解读时需留意样本范围。"})
+
+    monkeypatch.setattr(httpx.Client, "post", generate)
+    draft = analyst.request("POST", BASE + "/brief/preview").json()
+    assert draft["mode"] == "local" and "样本范围" in draft["text"]
+    assert analyst.get(BASE).json()["brief"] is None
+    assert analyst.request("POST", BASE + "/brief").status_code == 409
+    body = {"draft_id": draft["draft_id"]}
+    assert analyst.request("POST", BASE + "/brief", json=body).is_success
+    assert analyst.get(BASE).json()["brief"]["text"] == draft["text"]
+    assert analyst.request("POST", BASE + "/brief", json=body).status_code == 409
+    assert calls == ["http://127.0.0.1:11434/api/generate"]
+
+
+@pytest.mark.parametrize("reply", [None, {}, {"response": "预计涨幅为80%"}, {"response": "  "},
+                                    {"response": "建议买入"}, {"response": "观察报价", "done": False}])
+def test_model_failure_keeps_facts_private_until_review(analyst, monkeypatch, reply):
+    import httpx
+
+    monkeypatch.setenv("HERB_LOCAL_MODEL", "qwen2.5:3b")
+
+    def fail(client, url, *, json):
+        if reply is None:
+            raise httpx.ReadTimeout("timeout")
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"done": True, **reply})
+
+    monkeypatch.setattr(httpx.Client, "post", fail)
+    draft = analyst.request("POST", BASE + "/brief/preview").json()
+    assert draft["mode"] == "template" and draft["notice"]
+    assert "主品规" in draft["text"] and "80%" not in draft["text"]
+    assert analyst.get(BASE).json()["brief"] is None
+
+
+def test_superseded_or_stale_preview_cannot_publish(analyst, monkeypatch):
+    from herb_price_pipeline.api import alerts
+
+    old, new = [analyst.post(BASE + "/brief/preview").json() for _ in range(2)]
+    assert old["mode"] == new["mode"] == "template"
+    assert analyst.post(BASE + "/brief", json={"draft_id": old["draft_id"]}).status_code == 409
+    monkeypatch.setattr(alerts, "facts", lambda *_: ("2027-01-01", "行情已更新", "新摘要"))
+    assert analyst.post(BASE + "/brief", json={"draft_id": new["draft_id"]}).status_code == 409
+    assert analyst.get(BASE).json()["brief"] is None
+
+
 def test_public_quality(session_factory, catalog_data):
     from herb_price_pipeline.api.quality import quality
 
@@ -246,3 +321,29 @@ def test_overlapping_requests_have_independent_read_only_connections(tmp_path):
             assert first.exec_driver_sql("select count(*) from prices").scalar_one() == 0
     finally:
         engine.dispose()
+
+def test_flat_primary_quotes_and_historical_events_remain_distinct(monkeypatch):
+    import httpx
+    from herb_price_pipeline.api import alerts
+
+    monkeypatch.setenv("HERB_LOCAL_MODEL", "qwen2.5:3b")
+    monkeypatch.setattr(alerts, "research", lambda *_: {
+        "summary": dict(day="2026-12-24", up=0, down=0, flat=30, missing=0),
+        "monthly": [],
+    })
+    monkeypatch.setattr(alerts, "catalog", lambda *_: [])
+    monkeypatch.setattr(alerts, "events", lambda *_: [
+        dict(date="2026-12-24", herb="白芷", market="荷花池药市", change_percent="-16.67")
+    ])
+    day, message, context = alerts.facts(None, None)
+    assert "30 味持平" in message and "-16.67%" in message
+    assert "全部持平" in context and "有统计异动" in context
+
+    def respond(client, url, *, json):
+        assert "白芷" not in json["prompt"] and "16.67" not in json["prompt"]
+        return httpx.Response(200, request=httpx.Request("POST", url),
+                              json={"done": True, "response": "主品规普遍下跌。"})
+    monkeypatch.setattr(httpx.Client, "post", respond)
+    result = alerts.generate(day, message, context)
+    assert result["mode"] == "template"
+    assert result["text"] == message

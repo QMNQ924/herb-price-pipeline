@@ -238,6 +238,7 @@ def test_docker_context_excludes_all_secret_environment_variants() -> None:
 
     assert ".env*" in ignore_lines
     assert "!.env.example" in ignore_lines
+    assert ".codex-tmp" in ignore_lines
 
 
 def test_nginx_preserves_api_uri_and_supports_spa_routes() -> None:
