@@ -49,15 +49,15 @@ function option() {
       type: 'category',
       boundaryGap: false,
       data: labels.value,
-      axisLabel: { color: '#857f72', hideOverlap: true },
-      axisLine: { lineStyle: { color: '#e7e3d8' } },
+      axisLabel: { color: '#5f5f69', hideOverlap: true },
+      axisLine: { lineStyle: { color: '#e7e7eb' } },
     },
     yAxis: {
       type: 'value',
       scale: true,
       ...priceAxisBounds(prices.value),
-      axisLabel: { color: '#857f72', formatter: (value: number) => formatPrice(value) },
-      splitLine: { lineStyle: { color: '#f0eee6' } },
+      axisLabel: { color: '#5f5f69', formatter: (value: number) => formatPrice(value) },
+      splitLine: { lineStyle: { color: '#ededf0' } },
     },
     series: [{
       name: seriesName,
@@ -65,8 +65,8 @@ function option() {
       connectNulls: false,
       smooth: false,
       data: prices.value,
-      lineStyle: { color: '#c15f3c', width: 2.5 },
-      itemStyle: { color: '#c15f3c' },
+      lineStyle: { color: '#1f4d3a', width: 2.5 },
+      itemStyle: { color: '#1f4d3a' },
     }],
   }
 }

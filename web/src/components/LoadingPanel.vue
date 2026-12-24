@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 interface Props {
   message?: string
 }
@@ -30,7 +30,7 @@ withDefaults(defineProps<Props>(), {
   min-height: 220px;
   padding: var(--space-10) var(--space-6);
   border-radius: var(--radius-xl);
-  background: linear-gradient(135deg, var(--color-canvas) 0%, var(--color-surface) 100%);
+  background: var(--color-surface-soft);
   text-align: center;
 }
 
@@ -68,7 +68,7 @@ withDefaults(defineProps<Props>(), {
 
 .ring-3 {
   inset: 16px;
-  border-top-color: var(--color-primary-300, #ff9d93);
+  border-top-color: var(--color-primary-300, #96bea9);
   animation-duration: 0.7s;
 }
 
@@ -98,6 +98,6 @@ withDefaults(defineProps<Props>(), {
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
   color: var(--color-muted);
-  letter-spacing: 0.04em;
+  letter-spacing: normal;
 }
 </style>

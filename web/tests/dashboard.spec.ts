@@ -210,15 +210,15 @@ describe('首页仪表盘', () => {
     await flushPromises()
 
     expect(wrapper.text()).not.toContain('行情数据加载中')
-    expect(wrapper.text()).toContain('党参 · 市场行情概览')
+    expect(wrapper.text()).toContain('党参 · 核心指标')
   })
 
-  it('展示预测主卡、四项指标、趋势、市场、排行、六种药材与数据截止日期', async () => {
+  it('展示预测入口、四项指标、趋势、市场、排行、六种药材与数据截止日期', async () => {
     const { wrapper } = await mountDashboard(dashboardAdapter())
 
     expect(wrapper.get('h1').text()).toBe('中药材行情，一站看清。')
     expect(wrapper.text()).toContain('价格预测')
-    expect(wrapper.text()).toContain('基于历史行情分析未来价格变化趋势')
+    expect(wrapper.find('.showcase-footnote').exists()).toBe(false)
     expect(wrapper.get('button[name="模型准备中"]').attributes('disabled')).toBeDefined()
     expect(wrapper.findAll('[data-testid="price-metric"]')).toHaveLength(4)
     expect(wrapper.text()).toContain('最新参考价格')
@@ -230,25 +230,42 @@ describe('首页仪表盘', () => {
     expect(wrapper.text()).toContain('成都市场')
     expect(wrapper.text()).toContain('近期涨跌排名')
     expect(wrapper.text()).toContain('药材行情概览')
-    expect(wrapper.findAll('.overview-item h3').map((item) => item.text())).toEqual([
-      '党参',
-      '黄芪',
-      '当归',
-      '甘草',
-      '白术',
-      '茯苓',
-    ])
+    expect(wrapper.get('.herb-pass.current').text()).toContain('党参')
+    expect(wrapper.get('.dock-item[aria-pressed="true"]').text()).toBe('党参')
     expect(wrapper.text()).toContain('数据截至 2026年3月1日')
   })
 
-  it('首屏最新报价日期取全部药材的最近日期并忽略缺失日期', async () => {
+  it('按接口显示实际市场、产地、规格及元报价', async () => {
+    const payload = dashboardFixture()
+    payload.herb_overview[0].series_context = {
+      market_name: '安国药市', origin_name: '甘肃', specification_name: '中条',
+    }
+    const { wrapper } = await mountDashboard(dashboardAdapter(payload))
+    const card = wrapper.get('.herb-pass.current')
+    expect(card.get('.pass-context').text()).toBe('安国药市 · 甘肃 · 中条')
+    expect(card.get('.pass-price').text()).toBe('30.00 元')
+    expect(wrapper.get('.source').text()).toContain('单位为元')
+    expect(wrapper.text()).not.toMatch(/元\/kg|统货/)
+  })
+
+  it('卡片只展示当前品规的报价日期，页脚显示数据截止日期', async () => {
     const payload = dashboardFixture()
     payload.herb_overview[1].latest_date = '2026-03-05'
     payload.herb_overview[2].latest_date = null
     const { wrapper } = await mountDashboard(dashboardAdapter(payload))
 
-    expect(wrapper.get('.showcase-footnote').text()).toContain('最新报价日期 2026-03-05')
+    expect(wrapper.get('.card-stage').text()).toContain('2026-03-01')
+    expect(wrapper.get('.card-stage').text()).not.toContain('2026-03-05')
     expect(wrapper.get('.market-details').text()).toContain('数据截至 2026年3月1日')
+  })
+
+  it('合并零涨跌品种且不隐藏跌幅榜', async () => {
+    const payload = dashboardFixture()
+    payload.ranking.items.splice(1, 0, { ...payload.ranking.items[0], herb_id: 1, herb_name: '党参', change_percent: '0.00' })
+    const { wrapper } = await mountDashboard(dashboardAdapter(payload))
+    expect(wrapper.findAll('.rank-name').map(node => node.text())).toEqual(['黄芪', '当归'])
+    expect(wrapper.get('.flat-count').text()).toContain('1 味持平')
+    expect(wrapper.get('.market-pulse').text()).toContain('-6.25%')
   })
 
   it('涨跌排名只展示接口顺序中的前十五味药材', async () => {
@@ -267,7 +284,7 @@ describe('首页仪表盘', () => {
       payload.ranking.items.slice(0, 15).map((item) => item.herb_name),
     )
     expect(ranking.text()).toContain('近30日')
-    expect(ranking.text()).toContain('最多展示15种')
+    expect(ranking.find('.flat-count').exists()).toBe(false)
   })
 
   it('行情概览展示八味主打药材并保留对应序列和全部行情入口', async () => {
@@ -422,7 +439,7 @@ describe('首页仪表盘', () => {
     expect(dashboardSignals).toHaveLength(2)
     expect(dashboardSignals[0].aborted).toBe(true)
     expect(dashboardSignals[1].aborted).toBe(false)
-    expect(wrapper.text()).toContain('黄芪 · 市场行情概览')
+    expect(wrapper.text()).toContain('黄芪 · 核心指标')
   })
 
   it('趋势请求失败时保留新范围但隐藏旧图，重试成功后才展示新数据', async () => {
@@ -488,7 +505,7 @@ describe('首页仪表盘', () => {
 
     expect(dashboardAttempts).toBe(2)
     expect(wrapper.text()).not.toContain('请求失败，请稍后重试')
-    expect(wrapper.text()).toContain('党参 · 市场行情概览')
+    expect(wrapper.text()).toContain('党参 · 核心指标')
   })
 
   it('涨跌值缺失时显示中文空态而不渲染空值字样', async () => {
@@ -543,7 +560,7 @@ describe('首页卡片', () => {
     const { wrapper, router } = await mountDashboard(dashboardAdapter(dashboardFixture({ prediction: ready })))
     const link = wrapper.get('.showcase-actions a[href^="/prediction"]')
 
-    expect(link.text()).toContain('查看价格预测')
+    expect(link.text()).toContain('价格预测')
     expect(link.text()).not.toContain('准备中')
     expect(wrapper.get('a.prediction-action').text()).toBe('查看预测')
     expect(wrapper.get('a.prediction-action').attributes('href')).toBe('/prediction?herb=1')
@@ -699,11 +716,19 @@ describe('市场对比图生命周期', () => {
       }
       xAxis: { type: string }
       yAxis: { type: string; data: string[] }
-      series: Array<{ type: string; data: number[] }>
+      series: Array<{
+        type: string
+        data: number[]
+        itemStyle: { color: (params: { value: number }) => string }
+      }>
     }
     expect(option.xAxis.type).toBe('value')
     expect(option.yAxis).toMatchObject({ type: 'category', data: ['亳州市场', '成都市场'] })
     expect(option.series[0]).toMatchObject({ type: 'bar', data: [120, 116] })
+    const color = option.series[0].itemStyle.color
+    expect(color({ value: 120 })).toBe('#1f4d3a')
+    expect(color({ value: 116 })).toBe('#95603b')
+    expect(color({ value: 118 })).toBe('#b9c9c1')
     expect(option.tooltip.renderMode).toBe('richText')
     expect(option.tooltip.formatter({ name: '亳州市场', value: 120 })).toBe(
       '2026年3月1日\n亳州市场：120.00 元',

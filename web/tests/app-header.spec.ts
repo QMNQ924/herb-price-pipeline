@@ -10,6 +10,7 @@ const navItems = [
   { label: '历史价格', path: '/prices' },
   { label: '市场对比', path: '/comparison' },
   { label: '价格预测', path: '/prediction' },
+  { label: '异动检测', path: '/anomalies' },
   { label: '数据明细', path: '/data' },
 ] as const
 
@@ -66,7 +67,7 @@ function createTestRouter(initialPath = '/') {
 }
 
 describe('AppHeader', () => {
-  it('按产品顺序显示品牌与五个中文入口', async () => {
+  it('按产品顺序显示品牌与六个中文入口', async () => {
     const router = await createTestRouter()
     const wrapper = mount(AppHeader, { global: { plugins: [router], stubs: { teleport: true } } })
     const links = wrapper.findAll('[data-nav-link]')
@@ -77,7 +78,7 @@ describe('AppHeader', () => {
     expect(links.map((link) => link.text())).toEqual(navItems.map(({ label }) => label))
     expect(links.map((link) => link.attributes('href'))).toEqual(navItems.map(({ path }) => path))
     expect(wrapper.get('button[aria-label="搜索药材"]').attributes('aria-haspopup')).toBe('dialog')
-    expect(wrapper.get('a[aria-label="数据明细"]').attributes('href')).toBe('/data')
+    expect(wrapper.get('[data-nav-link][href="/data"]').attributes('href')).toBe('/data')
     expect(wrapper.text()).not.toContain('实时行情')
     expect(wrapper.text()).not.toMatch(/[A-Za-z]{2,}/u)
   })

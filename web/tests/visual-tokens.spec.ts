@@ -50,25 +50,26 @@ beforeAll(() => {
 afterAll(() => styleElement.remove())
 
 describe('全局视觉令牌', () => {
-  it('固定白底、深色文字与蓝色交互核心值', () => {
+  it('固定白底、深色文字与墨绿交互核心值', () => {
     expect(token('--color-canvas')).toBe('#ffffff')
     expect(token('--color-surface')).toBe('#ffffff')
     expect(token('--color-ink')).toBe('#1d1d1f')
     expect(token('--color-muted')).toBe('#777780')
     expect(token('--color-line')).toBe('#e7e7eb')
-    expect(token('--color-primary-600')).toBe('#0071e3')
-    expect(token('--color-primary-700')).toBe('#005dbb')
+    expect(token('--color-primary-600')).toBe('#1f4d3a')
+    expect(token('--color-primary-700')).toBe('#173e2e')
     expect(token('--color-gold-500')).toBe('#c9a25e')
-    expect(token('--color-down-600')).toBe('#5a6b82')
+    expect(token('--color-down-600')).toBe('#19704b')
     expect(token('--radius-card')).toBe('var(--radius-lg)')
-    expect(token('--shadow-card')).toBe('var(--shadow-sm)')
+    expect(token('--shadow-card')).toBe('none')
+    expect(token('--radius-lg')).toBe('8px')
   })
 
   it('设置系统中文字体、内容宽度和减弱动效', () => {
     const mainSource = readText('../src/main.ts')
 
     expect(token('--font-sans')).toContain('Microsoft YaHei')
-    expect(token('--content-max')).toBe('1180px')
+    expect(token('--content-max')).toBe('1120px')
     expect(tokenCss).toContain('@media (prefers-reduced-motion: reduce)')
     expect(mainSource).toContain("import './styles/tokens.css'")
   })

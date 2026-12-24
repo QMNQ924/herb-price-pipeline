@@ -32,6 +32,7 @@ afterEach(() => {
 })
 
 const expectedRoutes = [
+  { path: '/anomalies', name: 'anomalies', title: '异动检测' },
   { path: '/', name: 'dashboard', title: '行情总览' },
   { path: '/prices', name: 'prices', title: '历史价格' },
   { path: '/comparison', name: 'comparison', title: '市场对比' },
@@ -40,7 +41,7 @@ const expectedRoutes = [
 ] as const
 
 describe('公开页面路由', () => {
-  it('只包含五条指定路由及对应中文标题', () => {
+  it('只包含六条指定路由及对应中文标题', () => {
     expect(
       routes.map((route) => ({
         path: route.path,

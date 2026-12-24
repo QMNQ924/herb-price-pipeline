@@ -33,7 +33,17 @@ const emptyComparison: MarketComparisonData = {
 }
 
 const featuredHerbNames = ['党参', '黄芪', '当归', '甘草', '白术', '茯苓', '麦冬', '金银花']
-const rankingItems = computed(() => dashboard.value?.ranking.items.slice(0, 15) ?? [])
+// The overview covers the full catalog. Keep it during selection changes to avoid flashing empty cards.
+const overview = ref<HerbOverviewItem[]>([])
+const ranked = computed(() => dashboard.value?.ranking.items ?? [])
+const rankingItems = computed(() => ranked.value.filter(r => Number(r.change_percent) !== 0).slice(0, 15))
+const flatCount = computed(() => ranked.value.filter(r => Number(r.change_percent) === 0).length)
+const leaders = computed(() => [
+  { title: '涨幅榜', items: ranked.value.filter(r => Number(r.change_percent) > 0).slice(0, 3) },
+  { title: '跌幅榜', items: ranked.value.filter(r => Number(r.change_percent) < 0).reverse().slice(0, 3) },
+])
+const markets = computed(() => [...(dashboard.value?.market_comparison.markets ?? [])]
+  .sort((a, b) => Number(b.price) - Number(a.price)))
 const featuredOverview = computed(() => featuredHerbNames
   .map(name => dashboard.value?.herb_overview.find(item => item.herb_name === name && item.latest_price !== null))
   .filter((item): item is HerbOverviewItem => item !== undefined))
@@ -47,28 +57,24 @@ const metrics = computed(() => {
       value: summary?.latest_price == null ? null : formatPrice(summary.latest_price),
       suffix: summary?.latest_price == null ? '' : '元',
       tone: 'neutral' as const,
-      note: summary?.latest_date ? '更新于 ' + formatDate(summary.latest_date) : null,
     },
     {
       label: '近7日涨跌',
       value: formatPercent(summary?.change_7d_percent ?? null),
       suffix: '',
       tone: percentTone(summary?.change_7d_percent ?? null),
-      note: summary?.change_7d_baseline_date ? '对比 ' + formatDate(summary.change_7d_baseline_date) : null,
     },
     {
       label: '近30日涨跌',
       value: formatPercent(summary?.change_30d_percent ?? null),
       suffix: '',
       tone: percentTone(summary?.change_30d_percent ?? null),
-      note: summary?.change_30d_baseline_date ? '对比 ' + formatDate(summary.change_30d_baseline_date) : null,
     },
     {
       label: '市场最高价差',
       value: comparison?.spread == null ? null : formatPrice(comparison.spread),
       suffix: comparison?.spread == null ? '' : '元',
       tone: 'neutral' as const,
-      note: comparison?.comparison_date ? '共同日期 ' + formatDate(comparison.comparison_date) : null,
     },
   ]
 })
@@ -110,6 +116,7 @@ async function loadDashboard(options: { preserveSections: boolean } = { preserve
     if (options.preserveSections && dashboard.value) {
       dashboard.value = { ...dashboard.value, trend: response.data.trend }
     } else {
+      overview.value = response.data.herb_overview
       dashboard.value = response.data
     }
   } catch (requestError: unknown) {
@@ -164,219 +171,142 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="dashboard-page">
-    <HomeShowcase
-      :herbs="market.herbs"
-      :overview="dashboard?.herb_overview ?? []"
-      :prediction-status="dashboard?.prediction?.status ?? null"
-      :prediction-herb-id="market.currentHerbId"
-    />
-    <div id="market-details" class="market-details">
-      <header class="market-heading">
-        <div class="hero-content">
-          <p class="market-eyebrow">从价格变化，了解市场</p>
-          <h2 class="market-title">行情总览</h2>
-          <p class="market-description">
-            {{ dashboard ? dashboard.herb.name + ' · 市场行情概览' : '查看公开药材的价格变化与市场走势' }}
-          </p>
-        </div>
-        <div class="hero-selector-wrap">
-          <HerbSelector
-            :model-value="market.currentHerbId"
-            :herbs="market.herbs"
-            :loading="market.loading"
-            @update:model-value="selectHerb"
-          />
-        </div>
-      </header>
+    <HomeShowcase :herbs="market.herbs" :overview="overview" :active-id="market.currentHerbId" @select="selectHerb" />
 
+    <div id="market-details" class="market-details">
       <LoadingPanel v-if="(market.loading || pageLoading) && !dashboard" message="行情数据加载中" />
       <EmptyPanel v-else-if="market.error || pageError" :message="market.error ?? pageError ?? '暂无数据'">
-        <button class="btn-retry" name="重新加载首页" type="button" @click="retryPage">重新加载</button>
+        <button class="btn-retry" name="重新加载首页" @click="retryPage">重新加载</button>
       </EmptyPanel>
-      <EmptyPanel v-else-if="!market.loading && market.herbs.length === 0" message="暂无公开药材" />
+      <EmptyPanel v-else-if="!market.loading && !market.herbs.length" message="暂无公开药材" />
+
+      <section v-if="dashboard" class="market-pulse" aria-label="涨跌榜与市场价差">
+        <article v-for="board in leaders" :key="board.title">
+          <h2>近30日{{ board.title }}</h2>
+          <ol>
+            <li v-for="item in board.items" :key="item.herb_id">
+              <button class="name" @click="selectHerb(item.herb_id)">{{ item.herb_name }}</button>
+              <span>{{ formatPrice(item.latest_price) }} 元</span>
+              <strong :class="'is-' + percentTone(item.change_percent)">{{ formatPercent(item.change_percent) }}</strong>
+            </li>
+            <li v-if="!board.items.length">暂无上榜药材</li>
+          </ol>
+        </article>
+        <article class="spreads">
+          <h2>{{ dashboard.herb.name }}市场价差</h2>
+          <ul v-if="markets.length > 1 && dashboard.market_comparison.spread !== null">
+            <li>最高 · {{ markets[0].market_name }}<span>{{ formatPrice(markets[0].price) }} 元</span></li>
+            <li>最低 · {{ markets[markets.length - 1].market_name }}<span>{{ formatPrice(markets[markets.length - 1].price) }} 元</span></li>
+            <li>相差<strong>{{ formatPrice(dashboard.market_comparison.spread) }} 元</strong></li>
+          </ul>
+          <p v-else>暂无同规格跨市场数据</p>
+        </article>
+      </section>
+
+      <section class="metrics-section" aria-label="核心价格指标">
+        <header class="section-heading">
+          <h2>{{ market.currentHerb?.name ? market.currentHerb.name + ' · 核心指标' : '核心指标' }}</h2>
+          <HerbSelector :model-value="market.currentHerbId" :herbs="market.herbs" :loading="market.loading"
+            @update:model-value="selectHerb" />
+        </header>
+        <div v-if="dashboard || market.error || pageError" class="metrics-grid" data-testid="metrics">
+          <PriceMetricCard v-for="metric in metrics" :key="metric.label" v-bind="metric" />
+        </div>
+      </section>
 
       <template v-if="dashboard || market.error || pageError">
-        <PredictionFeatureCard :prediction="dashboard?.prediction ?? null" :herb-id="market.currentHerbId" />
-
-        <section class="metrics-section" aria-label="核心价格指标">
-          <div class="section-header">
-            <h2 class="section-title">核心指标</h2>
-            <span v-if="dashboard?.data_as_of" class="data-freshness">
-              数据截至 {{ formatDate(dashboard.data_as_of) }}
-            </span>
-          </div>
-          <div class="metrics-grid" data-testid="metrics">
-            <PriceMetricCard
-              v-for="metric in metrics"
-              :key="metric.label"
-              :label="metric.label"
-              :value="metric.value"
-              :suffix="metric.suffix"
-              :tone="metric.tone"
-              :note="metric.note"
-            />
-          </div>
-        </section>
-
         <section class="charts-section" aria-label="行情图表">
-          <PriceTrendChart
-            :trend="dashboard?.trend ?? emptyTrend"
-            :range="range"
-            :loading="trendLoading"
-            :error="trendError"
-            @update:range="selectRange"
-            @retry="retryTrend"
-          />
+          <PriceTrendChart :trend="dashboard?.trend ?? emptyTrend" :range="range" :loading="trendLoading"
+            :error="trendError" @update:range="selectRange" @retry="retryTrend" />
           <MarketComparison :comparison="dashboard?.market_comparison ?? emptyComparison" />
+          <PredictionFeatureCard :prediction="dashboard?.prediction ?? null" :herb-id="market.currentHerbId" />
         </section>
 
         <section class="lower-section">
-          <article class="data-card ranking-card" aria-labelledby="ranking-title">
-            <div class="card-header">
-              <div class="card-header-text">
-                <p class="card-eyebrow">近30日</p>
-                <h2 id="ranking-title" class="card-title">近期涨跌排名</h2>
-              </div>
-              <div class="ranking-badge" aria-hidden="true">榜</div>
-            </div>
-            <p class="card-description ranking-description">按近30日涨跌幅排序 · 最多展示15种</p>
-            <ol v-if="rankingItems.length" class="ranking-list">
-              <li
-                v-for="(item, index) in rankingItems"
-                :key="item.herb_id"
-                class="ranking-item"
-              >
-                <span class="rank-num" :class="index < 3 ? 'rank-top-' + (index + 1) : ''">
-                  {{ index + 1 }}
-                </span>
+          <article aria-labelledby="ranking-title">
+            <h2 id="ranking-title">近期涨跌排名</h2>
+            <div class="table-head"><span>药材</span><span>报价（元）</span><span>近30日涨跌</span></div>
+            <ol v-if="ranked.length">
+              <li v-for="item in rankingItems" :key="item.herb_id" class="ranking-item">
                 <RouterLink class="rank-name" :to="'/prices?herb=' + item.herb_id + '&series=' + item.series_id">{{ item.herb_name }}</RouterLink>
-                <div class="rank-right">
-                  <strong class="rank-change" :class="'is-' + percentTone(item.change_percent)">
-                    {{ formatPercent(item.change_percent) }}
-                  </strong>
-                  <div
-                    class="rank-bar"
-                    :class="'is-' + percentTone(item.change_percent)"
-                    :style="{ width: Math.min(Math.abs(Number(item.change_percent)) * 3, 80) + 'px' }"
-                    aria-hidden="true"
-                  ></div>
-                </div>
+                <span>{{ formatPrice(item.latest_price) }}</span>
+                <strong :class="'is-' + percentTone(item.change_percent)">{{ formatPercent(item.change_percent) }}</strong>
               </li>
+              <li v-if="flatCount" class="flat-count">{{ flatCount }} 味持平</li>
             </ol>
-            <p v-else class="card-empty">暂无可排行数据</p>
+            <p v-else>暂无可排行数据</p>
           </article>
-
           <div class="market-sidebar">
-            <article class="data-card overview-card" aria-labelledby="overview-title">
-              <div class="card-header">
-                <div class="card-header-text">
-                  <p class="card-eyebrow">主打药材 · 近30日涨跌</p>
-                  <h2 id="overview-title" class="card-title">药材行情概览</h2>
-                </div>
-                <RouterLink class="overview-all" to="/prices">全部行情 <span aria-hidden="true">↗</span></RouterLink>
-              </div>
+            <article aria-labelledby="overview-title">
+              <header class="section-heading">
+                <h2 id="overview-title">主打药材行情概览</h2>
+                <RouterLink class="overview-all" to="/prices">全部行情 →</RouterLink>
+              </header>
               <div v-if="featuredOverview.length" class="overview-grid">
-              <RouterLink
-                v-for="item in featuredOverview"
-                :key="item.herb_id"
-                :to="'/prices?herb=' + item.herb_id + '&series=' + item.series_id"
-                class="overview-item"
-                :class="{ 'is-current': item.herb_id === market.currentHerbId }"
-              >
-                <div class="overview-item-left">
-                  <span class="overview-dot" aria-hidden="true"></span>
-                  <div>
-                    <h3 class="overview-name">{{ item.herb_name }}</h3>
-                    <p class="overview-date">{{ item.latest_date ? formatDate(item.latest_date) : '暂无更新日期' }}</p>
-                  </div>
-                </div>
-                <div class="overview-price-block">
-                  <strong class="overview-price">
-                    {{ item.latest_price === null ? '—' : formatPrice(item.latest_price) + ' 元' }}
-                  </strong>
-                  <span
-                    v-if="item.change_30d_percent !== null"
-                    class="overview-change"
-                    :class="'is-' + percentTone(item.change_30d_percent)"
-                  >
-                    {{ formatPercent(item.change_30d_percent) }}
-                  </span>
-                </div>
-              </RouterLink>
+                <RouterLink v-for="item in featuredOverview" :key="item.herb_id"
+                  :to="'/prices?herb=' + item.herb_id + '&series=' + item.series_id" class="overview-item">
+                  <span class="overview-name">{{ item.herb_name }}</span>
+                  <span>{{ formatPrice(item.latest_price!) }} 元</span>
+                </RouterLink>
               </div>
-              <p v-else class="card-empty">暂无主打药材报价，可查看全部行情</p>
+              <p v-else>暂无主打药材报价</p>
             </article>
             <MarketNewsPanel :items="marketNews" />
           </div>
         </section>
       </template>
+      <footer class="source">
+        <p>数据来源：中药材天地网<span v-if="dashboard?.data_as_of"> · 数据截至 {{ formatDate(dashboard.data_as_of) }}</span></p>
+        <p>价格口径：按所列市场、产地和规格展示原始报价，单位为元。</p>
+        <p>行情与预测仅供研究参考，不构成交易建议。</p>
+      </footer>
     </div>
   </section>
 </template>
 
 <style scoped>
-.dashboard-page { display: grid; grid-template-columns: minmax(0, 1fr); }
-.market-details { display: grid; gap: var(--space-8); width: min(calc(100% - 64px), var(--content-max)); margin: 0 auto; padding: 64px 0 80px; scroll-margin-top: calc(var(--header-h) + 24px); }
-.market-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 8px; }
-.market-eyebrow { margin: 0 0 8px; color: var(--color-muted); font-size: 13px; }
-.market-title { margin: 0; color: var(--color-ink); font-size: 32px; letter-spacing: -1px; }
-.market-description { margin: 8px 0 0; color: var(--color-muted); font-size: 14px; }
-@media (max-width: 620px) { .market-details { width: calc(100% - 40px); padding-top: 40px; } .market-heading { align-items: stretch; flex-direction: column; } }
-.hero-selector-wrap { position: relative; z-index: 1; flex-shrink: 0; }
-.section-header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-4); }
-.section-title { margin: 0; font-family: var(--font-serif); font-size: var(--text-2xl); font-weight: 500; letter-spacing: -.02em; color: var(--color-ink); }
-.data-freshness { font-size: var(--text-xs); color: var(--color-muted-strong); background: var(--color-surface); padding: 5px 11px; border-radius: var(--radius-full); border: 1px solid var(--color-line); }
-.metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
-.charts-section { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: var(--space-5); }
-.lower-section { display: grid; grid-template-columns: minmax(280px, 0.7fr) minmax(0, 1.3fr); gap: var(--space-5); align-items: start; }
-.market-sidebar { display: grid; min-width: 0; gap: var(--space-5); }
-.data-card { padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-card); transition: box-shadow var(--duration-base) var(--ease-out), border-color var(--duration-base) var(--ease-out); }
-.data-card:hover { box-shadow: var(--shadow-md); border-color: var(--color-line-strong); }
-.card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
-.card-header-text { flex: 1; }
-.card-eyebrow { margin: 0 0 var(--space-2); font-size: var(--text-xs); font-weight: var(--font-semibold); color: var(--color-primary-700); letter-spacing: .12em; text-transform: uppercase; }
-.card-title { margin: 0; font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 500; letter-spacing: -.01em; color: var(--color-ink); }
-.card-description { color: var(--color-muted); font-size: var(--text-xs); line-height: 1.5; }
-.ranking-description { margin: -4px 0 12px; }
-.card-empty { display: grid; place-items: center; min-height: 120px; margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
-.ranking-badge { width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--color-gold-50); border: 1px solid var(--color-line); font-family: var(--font-serif); font-size: var(--text-sm); font-weight: 600; color: var(--color-gold-600); flex-shrink: 0; }
-.ranking-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.ranking-item { display: flex; align-items: center; gap: var(--space-3); padding: 9px 0; border-bottom: 1px solid var(--color-line); }
-.ranking-item:last-child { border-bottom: 0; }
-.rank-num { display: grid; width: 24px; height: 24px; flex-shrink: 0; place-items: center; border-radius: var(--radius-sm); background: var(--color-canvas-deep); color: var(--color-muted-strong); font-size: var(--text-xs); font-weight: var(--font-semibold); font-variant-numeric: tabular-nums; }
-.rank-top-1 { background: var(--color-primary-600); color: #fff; }
-.rank-top-2 { background: var(--color-neutral-300); color: var(--color-ink); }
-.rank-top-3 { background: var(--color-gold-400); color: #fff; }
-.rank-name { flex: 1; font-size: var(--text-sm); font-weight: var(--font-semibold); color: var(--color-ink); text-decoration: none; }
-.rank-name:hover { color: var(--color-primary-dark); }
-.rank-right { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
-.rank-change { font-size: var(--text-sm); font-weight: var(--font-bold); min-width: 56px; text-align: right; }
-.rank-bar { height: 4px; border-radius: var(--radius-full); min-width: 20px; transition: width var(--duration-slow) var(--ease-out); }
-.rank-bar.is-up { background: var(--color-up); }
-.rank-bar.is-down { background: var(--color-down); }
-.rank-bar.is-neutral { background: var(--color-neutral-300); }
-.overview-all { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; padding-top: 3px; color: var(--color-primary-dark); font-size: var(--text-xs); font-weight: var(--font-semibold); text-decoration: none; }
-.overview-all:hover { text-decoration: underline; text-underline-offset: 4px; }
-.overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-4); }
-.overview-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-line); text-decoration: none; color: inherit; transition: background var(--duration-fast), padding var(--duration-fast); }
-.overview-item:last-child, .overview-item:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
-.overview-item:hover { background: var(--color-primary-soft); padding-left: var(--space-2); padding-right: var(--space-2); border-radius: var(--radius-md); }
-.overview-item.is-current { background: var(--color-primary-soft); padding-left: var(--space-2); padding-right: var(--space-2); border-radius: var(--radius-md); }
-.overview-item-left { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.overview-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); flex-shrink: 0; opacity: .5; }
-.is-current .overview-dot { opacity: 1; }
-.overview-name { margin: 0; font-size: var(--text-sm); font-weight: var(--font-semibold); color: var(--color-ink); white-space: nowrap; }
-.overview-date { margin: 2px 0 0; font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
-.overview-price-block { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
-.overview-price { font-size: var(--text-sm); font-weight: var(--font-bold); color: var(--color-ink); white-space: nowrap; }
-.overview-change { font-size: var(--text-xs); font-weight: var(--font-semibold); margin-top: 2px; }
-.is-up { color: var(--color-up) !important; }
-.is-down { color: var(--color-down) !important; }
-.is-neutral { color: var(--color-muted-strong) !important; }
-.btn-retry { padding: var(--space-2) var(--space-6); border: 1.5px solid var(--color-primary); border-radius: var(--radius-md); background: transparent; color: var(--color-primary-dark); font-size: var(--text-sm); font-weight: var(--font-semibold); cursor: pointer; transition: background var(--duration-fast), color var(--duration-fast); }
-.btn-retry:hover { background: var(--color-primary); color: #fff; }
-@media (max-width: 1024px) { .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 920px) { .charts-section { grid-template-columns: minmax(0, 1fr); } .lower-section { grid-template-columns: minmax(0, 1fr); } .market-sidebar { order: -1; } }
-@media (max-width: 620px) { .overview-grid { grid-template-columns: minmax(0, 1fr); } .overview-item:nth-last-child(2):nth-child(odd) { border-bottom: 1px solid var(--color-line); } .hero-selector-wrap { width: 100%; } .data-card { padding: var(--space-5); } }
-@media (max-width: 480px) { .metrics-grid { grid-template-columns: minmax(0, 1fr); } }
+.market-details { max-width: var(--content-max); width: calc(100% - 48px); margin: 56px auto 0; display: grid; gap: 64px; font-variant-numeric: tabular-nums; }
+.market-details > *, article, .market-sidebar { min-width: 0; }
+h2 { font: 700 24px/1.4 var(--font-serif); margin: 0; }
+a, .name { text-decoration: none; color: inherit; }
+.name { text-align: left; background: none; border: none; padding: 0; font: inherit; cursor: pointer; }
+a:hover, .name:hover { text-decoration: underline; color: var(--color-primary); }
+.market-pulse { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; border-top: 2px solid var(--color-primary); padding-top: 20px; }
+ul, ol { padding: 0; margin: 0; list-style: none; }
+.market-pulse h2 { margin-bottom: 12px; font-size: 22px; }
+li, .table-head { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--color-line); font-size: 15px; }
+li span, li strong, .table-head span:not(:first-child) { text-align: right; }
+.spreads li { grid-template-columns: 2fr 1fr; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.section-heading :deep(.herb-selector) { display: flex; align-items: center; gap: 12px; width: auto; min-width: 0; }
+.section-heading :deep(.selector-label) { color: var(--color-ink); font-size: 14px; letter-spacing: normal; }
+.metrics-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: 20px 0; background: var(--color-surface-soft); border-radius: 6px; }
+.charts-section, .lower-section { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0,1fr); gap: 24px 56px; }
+.charts-section .prediction-card { grid-column: 1 / -1; }
+.table-head { margin-top: 16px; color: var(--color-muted-strong); font-size: 14px; }
+.flat-count { display: block; }
+.market-sidebar { display: grid; align-content: start; gap: 48px; }
+.overview-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 28px; }
+.overview-item { display: flex; justify-content: space-between; border-bottom: 1px solid var(--color-line); padding: 10px 0; font-size: 14px; }
+.overview-all { color: var(--color-primary); font-size: 14px; }
+.source { border-top: 1px solid var(--color-line); padding: 28px 0 40px; color: var(--color-muted-strong); font-size: 13px; }
+.source p { margin: 4px 0; }
+@media (max-width: 960px) {
+  .market-pulse { gap: 24px; }
+  .charts-section, .lower-section { grid-template-columns: 1fr; gap: 36px; }
+}
+@media (max-width: 767px) {
+  .market-details { width: calc(100% - 36px); margin-top: 40px; gap: 48px; }
+  h2 { font-size: 21px; }
+  .market-pulse { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 18px; }
+  .market-pulse h2 { font-size: 18px; }
+  .market-pulse li { font-size: 14px; grid-template-columns: 1fr auto; }
+  .market-pulse ol li span { display: none; }
+  .spreads { grid-column: 1 / -1; }
+  .metrics-grid { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 20px; }
+  .table-head { font-size: 13px; }
+  .section-heading :deep(.selector-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .overview-grid { column-gap: 16px; }
+  .overview-item { font-size: 13px; }
+}
 </style>
