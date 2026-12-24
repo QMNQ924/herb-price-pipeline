@@ -19,69 +19,33 @@ jobs:
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           HOST: ${{ secrets.DEPLOY_HOST }}
+          HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
         run: |
           umask 077
           mkdir -p ~/.ssh
-          python3 - <<'PY'
-          import base64
-          import binascii
-          import os
-          import re
-          from pathlib import Path
-
-          key = os.environ.pop("DEPLOY_SSH_KEY").strip().lstrip("\ufeff")
-          if not key:
-              raise SystemExit("::error::DEPLOY_SSH_KEY is empty")
-          if key.startswith(("ssh-", "ecdsa-", "sk-")):
-              raise SystemExit("::error::DEPLOY_SSH_KEY contains a public key")
-          if key.startswith("PuTTY-User-Key-File-"):
-              raise SystemExit("::error::Export the PuTTY private key in OpenSSH format")
-          if not key.startswith("-----BEGIN "):
-              try:
-                  key = base64.b64decode("".join(key.split()), validate=True).decode("utf-8-sig")
-              except (ValueError, binascii.Error):
-                  raise SystemExit("::error::Expected an OpenSSH or PEM private key, optionally Base64 encoded")
-              print("Decoded Base64 key file")
-
-          if r"\n" in key:
-              key = key.replace(r"\r\n", "\n").replace(r"\n", "\n")
-              print("Restored escaped line breaks")
-          if "\r" in key:
-              key = key.replace("\r\n", "\n").replace("\r", "\n")
-              print("Normalized line endings")
-          key = key.strip()
-          match = re.fullmatch(r"(-----BEGIN ((?:[A-Z0-9]+ )*PRIVATE KEY)-----)(.+)(-----END \2-----)", key, re.S)
-          if not match:
-              raise SystemExit("::error::Missing or mismatched private key header and footer")
-          header, _, body, footer = match.groups()
-          if not body.startswith("\n") or not body.endswith("\n"):
-              print("Restored private key line boundaries")
-          body = "\n".join(line.strip() for line in body.strip().splitlines())
-          if "\n" not in body:
-              body = body.replace(" ", "")
-          Path("~/.ssh/deploy_key").expanduser().write_bytes(f"{header}\n{body}\n{footer}\n".encode())
-          PY
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           unset DEPLOY_SSH_KEY
           chmod 600 ~/.ssh/deploy_key
           if ! ssh-keygen -y -P '' -f ~/.ssh/deploy_key > /dev/null 2>&1; then
-            echo "::error::DEPLOY_SSH_KEY failed validation. Check for truncation or passphrase protection."
+            echo "::error::DEPLOY_SSH_KEY must contain a complete, unencrypted OpenSSH or PEM private key."
             exit 1
           fi
-          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+          printf '%s %s\n' "$HOST" "$HOST_KEY" > ~/.ssh/known_hosts
+          printf '%s\n' 'Host *' '  BatchMode yes' '  StrictHostKeyChecking yes' '  IdentitiesOnly yes' > ~/.ssh/config
 
       - name: Sync release to server
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
           SHA: ${{ github.sha }}
         run: |
+          set -o pipefail
           RELEASE="/opt/herb-price-releases/$SHA"
-          ssh -i ~/.ssh/deploy_key "root@$HOST" "mkdir -p $RELEASE"
-          rsync -az --delete \
-            --exclude .git --exclude .env --exclude node_modules \
-            -e "ssh -i ~/.ssh/deploy_key" \
-            ./ "root@$HOST:$RELEASE/"
-          ssh -i ~/.ssh/deploy_key "root@$HOST" \
-            "cp /opt/herb-price-releases/20261108-candidate/.env $RELEASE/.env && chmod 600 $RELEASE/.env"
+          git archive --format=tar.gz "$SHA" -- . ':(exclude).env' ':(exclude)**/.env' ':(exclude)**/node_modules/**' |
+            ssh -i ~/.ssh/deploy_key "root@$HOST" \
+              "set -e
+               mkdir -p $RELEASE
+               tar -xzf - -C $RELEASE
+               install -m 600 /opt/herb-price-releases/20261108-candidate/.env $RELEASE/.env"
 
       - name: Build and restart
         env:
