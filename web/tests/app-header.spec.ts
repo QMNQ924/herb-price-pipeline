@@ -79,7 +79,7 @@ describe('AppHeader', () => {
     expect(links.map((link) => link.text())).toEqual(navItems.map(({ label }) => label))
     expect(links.map((link) => link.attributes('href'))).toEqual(navItems.map(({ path }) => path))
     expect(wrapper.get('button[aria-label="搜索药材"]').attributes('aria-haspopup')).toBe('dialog')
-    expect(wrapper.get('a[aria-label="数据明细"]').attributes('href')).toBe('/data')
+    expect(wrapper.get('[data-nav-link][href="/data"]').attributes('href')).toBe('/data')
     expect(wrapper.get('a[aria-label="个人工作台"]').attributes('href')).toBe('/workspace')
     expect(wrapper.text()).not.toContain('实时行情')
     expect(wrapper.text()).not.toMatch(/[A-Za-z]{2,}/u)

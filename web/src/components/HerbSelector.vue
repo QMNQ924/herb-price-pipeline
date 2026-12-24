@@ -35,7 +35,6 @@ function selectHerb(event: Event) {
   <div class="herb-selector">
     <label :for="inputId" class="selector-label">选择药材</label>
     <div class="select-wrap" :class="{ 'is-loading': loading, 'is-disabled': isDisabled }">
-      <span class="select-prefix" aria-hidden="true">🌿</span>
       <select
         :id="inputId"
         :value="displayValue"
@@ -72,7 +71,7 @@ function selectHerb(event: Event) {
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
   color: var(--color-muted-strong);
-  letter-spacing: 0.06em;
+  letter-spacing: normal;
   text-transform: uppercase;
 }
 .select-wrap {
@@ -84,13 +83,12 @@ function selectHerb(event: Event) {
   background: var(--color-surface);
   transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
 }
-.select-wrap:not(.is-disabled):hover { border-color: var(--color-primary-300, #ff9d93); }
+.select-wrap:not(.is-disabled):hover { border-color: var(--color-primary-300); }
 .select-wrap:not(.is-disabled):focus-within {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 .select-wrap.is-disabled { background: var(--color-neutral-50); border-color: var(--color-neutral-200); }
-.select-prefix { padding-left: var(--space-3); font-size: 0.9rem; pointer-events: none; flex-shrink: 0; line-height: 1; }
 select { flex: 1; min-height: 42px; padding: 0 var(--space-8) 0 var(--space-2); appearance: none; border: 0; background: transparent; color: var(--color-ink); cursor: pointer; font: inherit; font-size: var(--text-sm); font-weight: var(--font-semibold); outline: none; }
 select:disabled { color: var(--color-muted-strong); cursor: not-allowed; }
 .select-arrow { position: absolute; right: var(--space-4); top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--color-primary); border-bottom: 2px solid var(--color-primary); pointer-events: none; transform: translateY(-70%) rotate(45deg); }

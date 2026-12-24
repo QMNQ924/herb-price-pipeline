@@ -5,7 +5,7 @@ import type { MarketComparison } from '../api/types'
 import { initChart, type MarketChart } from '../lib/echarts'
 import { formatPrice } from '../lib/format-price'
 
-const props = defineProps<{ comparison: MarketComparison }>()
+const props = defineProps<{ comparison: MarketComparison; showDate?: boolean }>()
 
 const chartElement = ref<HTMLElement | null>(null)
 const hasComparableData = computed(
@@ -39,14 +39,14 @@ function chartOption() {
     },
     xAxis: {
       type: 'value',
-      axisLabel: { color: '#857f72', formatter: (value: number) => `${value} 元` },
-      splitLine: { lineStyle: { color: '#f0eee6' } },
+      axisLabel: { color: '#5f5f69', formatter: (value: number) => `${value} 元` },
+      splitLine: { lineStyle: { color: '#ededf0' } },
     },
     yAxis: {
       type: 'category',
       inverse: true,
       data: props.comparison.markets.map((market) => market.market_name),
-      axisLabel: { color: '#3a362e' },
+      axisLabel: { color: '#333339' },
       axisLine: { show: false },
       axisTick: { show: false },
     },
@@ -56,7 +56,11 @@ function chartOption() {
         data: props.comparison.markets.map((market) => Number(market.price)),
         barMaxWidth: 20,
         itemStyle: {
-          color: '#c15f3c',
+          color: ({ value }: { value: number }) => {
+            if (value === Number(props.comparison.highest_price)) return '#1f4d3a'
+            if (value === Number(props.comparison.lowest_price)) return '#95603b'
+            return '#b9c9c1'
+          },
           borderRadius: [0, 5, 5, 0],
         },
       },
@@ -104,15 +108,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="comparison-card" aria-labelledby="comparison-title">
-    <header class="card-header">
-      <div>
-        <p class="eyebrow">同日行情</p>
-        <h2 id="comparison-title">市场对比</h2>
-      </div>
-      <p v-if="comparison.comparison_date" class="date-note">
-        共同日期 {{ formatDate(comparison.comparison_date) }}
-      </p>
-    </header>
+    <h2 id="comparison-title">市场对比</h2>
 
     <div class="comparison-content" :class="{ 'is-hidden': !hasComparableData }">
       <div
@@ -128,6 +124,7 @@ onBeforeUnmount(() => {
         </li>
       </ul>
       <p v-if="hasComparableData && comparison.spread !== null" class="spread">
+        <span v-if="showDate && comparison.comparison_date">共同日期 {{ formatDate(comparison.comparison_date) }} · </span>
         市场价差 {{ formatPrice(comparison.spread) }} 元
       </p>
     </div>
@@ -139,41 +136,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.comparison-card {
-  min-width: 0;
-  height: 100%;
-  padding: var(--space-6);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.card-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.eyebrow,
-h2,
-.date-note,
-.spread {
-  margin: 0;
-}
-
-.eyebrow,
-.date-note,
-.spread {
-  color: var(--color-muted-strong);
-  font-size: var(--text-sm);
-}
-
-h2 {
-  font-family: var(--font-serif);
-  font-size: var(--text-xl);
-}
+.comparison-card { min-width: 0; }
+h2 { margin: 0; font: 700 24px/1.4 var(--font-serif); }
+.spread { margin: 0; }
 
 .comparison-content {
   position: relative;
@@ -222,10 +187,4 @@ h2 {
   white-space: nowrap;
 }
 
-@media (max-width: 480px) {
-  .card-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
 </style>

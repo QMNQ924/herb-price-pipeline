@@ -1,35 +1,35 @@
-﻿/* ============================================================
+/* ============================================================
    本草行情 · 设计令牌系统
-   风格：纯白底色 · 蓝色交互 · 居中展示 · 轻量留白
+   风格：纯白底色 · 墨绿交互 · 居中展示 · 轻量留白
    ============================================================ */
 
 :root {
-  /* --- 主色调：蓝色 --- */
-  --color-primary-50:  #f0f7ff;
-  --color-primary-100: #e1efff;
-  --color-primary-200: #c4dfff;
-  --color-primary-300: #96c6ff;
-  --color-primary-400: #5da6f5;
-  --color-primary-500: #2688ed;
-  --color-primary-600: #0071e3;
-  --color-primary-700: #005dbb;
-  --color-primary-800: #084e91;
-  --color-primary-900: #103e6c;
+  /* --- 主色调：墨绿 --- */
+  --color-primary-50: #f1f6f3;
+  --color-primary-100: #e3eee7;
+  --color-primary-200: #c8ded1;
+  --color-primary-300: #96bea9;
+  --color-primary-400: #679b81;
+  --color-primary-500: #37785b;
+  --color-primary-600: #1f4d3a;
+  --color-primary-700: #173e2e;
+  --color-primary-800: #123426;
+  --color-primary-900: #0e281e;
 
   --color-primary:       var(--color-primary-600);
   --color-primary-dark:  var(--color-primary-700);
   --color-primary-light: var(--color-primary-400);
   --color-primary-soft:  var(--color-primary-50);
 
-  /* --- 辅色：鼠尾草绿（上涨） --- */
-  --color-up-50:  #eef4ef;
-  --color-up-600: #4f7a5f;
-  --color-up-700: #3d6149;
+  /* --- 辅色：朱砂红（上涨） --- */
+  --color-up-50:  #fdf2ef;
+  --color-up-600: #b33629;
+  --color-up-700: #a53225;
 
-  /* --- 辅色：雾蓝灰（下跌） --- */
-  --color-down-50:  #eff2f6;
-  --color-down-600: #5a6b82;
-  --color-down-700: #46556a;
+  /* --- 辅色：松绿（下跌） --- */
+  --color-down-50:  #eff6f2;
+  --color-down-600: #19704b;
+  --color-down-700: #165e40;
 
   /* --- 金色点缀：陈砂 --- */
   --color-gold-50:  #faf4e8;
@@ -76,27 +76,27 @@
   /* --- 圆角 --- */
   --radius-xs:      4px;
   --radius-sm:      6px;
-  --radius-md:      9px;
-  --radius-lg:      14px;
-  --radius-xl:      18px;
-  --radius-2xl:     26px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
   --radius-full:    9999px;
   --radius-card:    var(--radius-lg);
   --radius-control: var(--radius-md);
 
-  /* --- 阴影（极轻，暖调） --- */
-  --shadow-xs:   0 1px 2px 0 rgba(35,31,25,.05);
-  --shadow-sm:   0 1px 3px 0 rgba(35,31,25,.06), 0 1px 2px -1px rgba(35,31,25,.04);
-  --shadow-md:   0 4px 14px -2px rgba(35,31,25,.07), 0 2px 6px -2px rgba(35,31,25,.04);
-  --shadow-lg:   0 14px 34px -6px rgba(35,31,25,.10), 0 4px 10px -4px rgba(35,31,25,.05);
-  --shadow-xl:   0 28px 60px -12px rgba(35,31,25,.14);
-  --shadow-card: var(--shadow-sm);
-  --shadow-hover: 0 8px 22px -6px rgba(0,113,227,.12);
+  /* --- 阴影 --- */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: 0 3px 10px rgb(20 32 24 / 5%);
+  --shadow-lg: 0 8px 24px rgb(20 32 24 / 10%);
+  --shadow-xl: var(--shadow-lg);
+  --shadow-card: none;
+  --shadow-hover: var(--shadow-md);
 
   /* --- 布局 --- */
-  --content-max: 1180px;
+  --content-max: 1120px;
   --sidebar-w:   260px;
-  --header-h:    56px;
+  --header-h:    76px;
 
   /* --- z-index --- */
   --z-page:   0;
@@ -149,7 +149,7 @@
 
   /* --- 字体族 --- */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-serif: var(--font-sans);
+  --font-serif: "Songti SC", "STSong", "SimSun", serif;
   --font-mono: "Cascadia Code", "Fira Code", "Consolas", monospace;
 
   /* --- 动画 --- */
@@ -237,7 +237,7 @@ select {
 
 .is-up   { color: var(--color-up) !important; }
 .is-down { color: var(--color-down) !important; }
-.is-neutral { color: var(--color-muted-strong) !important; }
+.is-neutral { color: var(--color-ink) !important; }
 
 /* ============================================================
    响应式断点
@@ -250,6 +250,7 @@ select {
 }
 
 @media (max-width: 767px) {
+  :root { --header-h: 60px; }
   .app-main {
     width: min(calc(100% - 2 * var(--space-5)), var(--content-max));
     min-height: calc(100vh - var(--header-h));

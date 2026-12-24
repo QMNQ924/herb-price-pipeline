@@ -40,17 +40,17 @@ function chartOption() {
       type: 'category',
       boundaryGap: false,
       data: dates.value,
-      axisLabel: { color: '#857f72', hideOverlap: true },
-      axisLine: { lineStyle: { color: '#e7e3d8' } },
+      axisLabel: { color: '#5f5f69', hideOverlap: true },
+      axisLine: { lineStyle: { color: '#e7e7eb' } },
     },
     yAxis: {
       type: 'value',
-      axisLabel: { color: '#857f72' },
-      splitLine: { lineStyle: { color: '#f0eee6' } },
+      axisLabel: { color: '#5f5f69' },
+      splitLine: { lineStyle: { color: '#ededf0' } },
     },
     series: props.series.map((marketSeries, index) => {
       const values = new Map(marketSeries.points.map((point) => [point.date, Number(point.price)]))
-      const colors = ['#c15f3c', '#4f7a5f', '#c9a25e', '#5a6b82', '#a34d30', '#3d6149']
+      const colors = ['#1f4d3a', '#4f7a5f', '#c9a25e', '#5a6b82', '#a34d30', '#3d6149']
       return {
         name: marketSeries.market_name,
         type: 'line',

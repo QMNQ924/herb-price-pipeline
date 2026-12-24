@@ -1,0 +1,79 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build release images
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          docker build -t "herb-price-api:$SHA" .
+          docker build -t "herb-price-web:$SHA" -f web/Dockerfile .
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          unset DEPLOY_SSH_KEY
+          chmod 600 ~/.ssh/deploy_key
+          if ! ssh-keygen -y -P '' -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo "::error::DEPLOY_SSH_KEY must contain a complete, unencrypted OpenSSH or PEM private key."
+            exit 1
+          fi
+          printf '%s %s\n' "$HOST" "$HOST_KEY" > ~/.ssh/known_hosts
+          printf '%s\n' 'Host *' '  BatchMode yes' '  StrictHostKeyChecking yes' '  IdentitiesOnly yes' > ~/.ssh/config
+
+      - name: Sync release to server
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -o pipefail
+          RELEASE="/opt/herb-price-releases/$SHA"
+          git archive --format=tar.gz "$SHA" -- . ':(exclude).env' ':(exclude)**/.env' ':(exclude)**/node_modules/**' |
+            ssh -i ~/.ssh/deploy_key "root@$HOST" \
+              "set -e
+               mkdir -p $RELEASE
+               tar -xzf - -C $RELEASE
+               install -m 600 /opt/herb-price-releases/20261108-candidate/.env $RELEASE/.env"
+
+      - name: Load images and restart
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -o pipefail
+          docker save "herb-price-api:$SHA" "herb-price-web:$SHA" | gzip -1 |
+            ssh -i ~/.ssh/deploy_key "root@$HOST" "docker load"
+          ssh -i ~/.ssh/deploy_key "root@$HOST" "bash -se -- $SHA" <<'REMOTE'
+            cd "/opt/herb-price-releases/$1"
+            test -s /opt/herb-price-releases/20261108-candidate/data/forecasts/current.json
+            printf '\nRELEASE_SHA=%s\n' "$1" >> .env
+            cp deploy/compose.production.yaml compose.override.yaml
+            compose() { docker compose -p herb-price-pipeline --env-file .env "$@"; }
+            compose config --quiet
+            test "$(docker inspect -f '{{.State.Health.Status}}' herb-price-pipeline-mysql-1)" = healthy
+            compose up -d --no-build --no-deps --wait api nginx
+            curl -fsS http://127.0.0.1/healthz
+            curl -fsS 'http://127.0.0.1/api/v1/prices/summary?series_id=1' > /dev/null
+            curl -fsS 'http://127.0.0.1/api/v1/dashboard?herb_id=1&trend_range=all' > /dev/null
+            curl -fsS 'http://127.0.0.1/api/v1/predictions/1' > /dev/null
+            echo "deploy-ok $1"
+          REMOTE

@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
         <article><span>最低价</span><strong>{{ formatPrice(comparison.lowest_price) }} 元</strong></article>
         <article><span>价差</span><strong>{{ formatPrice(comparison.spread) }} 元</strong></article>
       </section>
-      <MarketComparison :comparison="comparison" />
+      <MarketComparison :comparison="comparison" show-date />
     </template>
 
     <article v-if="seriesId !== null && !invalidDateRange" class="trend-card" aria-labelledby="market-trend-title">
@@ -242,7 +242,7 @@ onBeforeUnmount(() => {
 .page-heading h1, .page-heading p { margin: 0; }
 .page-heading h1 { margin-top: var(--space-1); font-family: var(--font-serif); font-size: clamp(1.8rem, 5vw, 2.6rem); }
 .page-heading p:last-child { margin-top: var(--space-2); color: var(--color-muted-strong); }
-.eyebrow { color: var(--color-primary-dark); font-size: var(--text-sm); letter-spacing: .08em; }
+.eyebrow { color: var(--color-primary-dark); font-size: var(--text-sm); letter-spacing: normal; }
 .date-tools { display: flex; gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
 .date-tools label { display: grid; gap: var(--space-2); color: var(--color-muted-strong); font-size: var(--text-sm); font-weight: 600; }
 .date-tools input { min-height: 42px; padding: 0 var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-control); }
