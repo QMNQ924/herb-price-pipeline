@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, expect, it, vi } from 'vitest'
+import type { Router } from 'vue-router'
 import { apiClient } from '../src/api/client'
 import AnomaliesView from '../src/views/AnomaliesView.vue'
 
@@ -16,6 +17,21 @@ const payload = { series_id: 101, context: { herb: '党参', market: '亳州', o
   skipped_gap_days: 0, skipped_reference_days: 0,
   points: [{ date: '2026-10-01', price: '100' }, { date: '2026-10-02', price: '110' }], items: [event] }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => { resolve = done })
+  return { promise, resolve }
+}
+
+async function mountAt(url: string) {
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/anomalies', component: AnomaliesView }] })
+  await router.push(url)
+  await router.isReady()
+  const wrapper = mount(AnomaliesView, { global: { plugins: [router] } })
+  await flushPromises()
+  return wrapper
+}
+
 async function page(data = payload, fail = false) {
   vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
     if (url === '/herbs') return { data: [{ id: 1, code: 'dangshen', name: '党参', primary_series_id: 101 }] }
@@ -23,12 +39,11 @@ async function page(data = payload, fail = false) {
     if (fail) throw new Error('failed')
     return { data }
   })
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/anomalies', component: AnomaliesView }] })
-  await router.push('/anomalies?herb=1&series=101')
-  await router.isReady()
-  const wrapper = mount(AnomaliesView, { global: { plugins: [router] } })
-  await flushPromises()
-  return wrapper
+  return mountAt('/anomalies?herb=1&series=101')
+}
+
+function pageRouter(wrapper: Awaited<ReturnType<typeof page>>): Router {
+  return wrapper.vm.$router
 }
 
 it('shows source identity and selects a real anomaly point with its thresholds', async () => {
@@ -52,6 +67,105 @@ it('clears stale results immediately when selection becomes incomplete', async (
   await flushPromises()
   expect(wrapper.findAll('circle[data-anomaly]')).toHaveLength(0)
   expect(wrapper.text()).toContain('请选择完整的市场、产地和规格')
+  expect(pageRouter(wrapper).currentRoute.value.query).toEqual({ herb: '1' })
+})
+
+it('keeps partial selections in the URL so refreshing can restore them', async () => {
+  const wrapper = await page()
+  await wrapper.get('select[name="市场"]').setValue('')
+  await wrapper.get('select[name="市场"]').setValue('10')
+  await flushPromises()
+  expect(pageRouter(wrapper).currentRoute.value.query).toEqual({ herb: '1', market: '10' })
+  await wrapper.get('select[name="产地"]').setValue('20')
+  await flushPromises()
+  expect(pageRouter(wrapper).currentRoute.value.query).toEqual({ herb: '1', market: '10', origin: '20' })
+})
+
+it('restores dates when navigating to another query on the same route', async () => {
+  const wrapper = await page()
+  await pageRouter(wrapper).push('/anomalies?herb=1&series=101&start_date=2026-09-01&end_date=2026-09-30')
+  await flushPromises()
+  expect((wrapper.get('input[name="开始日期"]').element as HTMLInputElement).value).toBe('2026-09-01')
+  expect((wrapper.get('input[name="结束日期"]').element as HTMLInputElement).value).toBe('2026-09-30')
+  expect(apiClient.get).toHaveBeenLastCalledWith('/anomalies', expect.objectContaining({
+    params: { series_id: 101, start_date: '2026-09-01', end_date: '2026-09-30' },
+  }))
+})
+
+it('reflects invalid dates in the URL without sending a detection request', async () => {
+  const wrapper = await page()
+  const before = vi.mocked(apiClient.get).mock.calls.filter(([url]) => url === '/anomalies').length
+  await wrapper.get('input[name="开始日期"]').setValue('2026-10-03')
+  await wrapper.get('input[name="结束日期"]').setValue('2026-10-01')
+  await flushPromises()
+  expect(pageRouter(wrapper).currentRoute.value.query).toMatchObject({ start_date: '2026-10-03', end_date: '2026-10-01' })
+  expect(wrapper.get('[role="alert"]').text()).toContain('开始日期不能晚于结束日期')
+  expect(vi.mocked(apiClient.get).mock.calls.filter(([url]) => url === '/anomalies')).toHaveLength(before + 1)
+})
+
+it('preserves a complete incoming link while initial filters are loading', async () => {
+  const pending = deferred<{ data: { combinations: typeof combination[] } }>()
+  vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+    if (url === '/herbs') return { data: [{ id: 1, name: '党参', primary_series_id: 101 }] }
+    if (url === '/herbs/1/filters') return pending.promise
+    return { data: payload }
+  })
+  const url = '/anomalies?herb=1&series=101&start_date=2026-10-01&end_date=2026-10-03'
+  const wrapper = await mountAt(url)
+  expect(pageRouter(wrapper).currentRoute.value.fullPath).toBe(url)
+  expect(vi.mocked(apiClient.get).mock.calls.some(([path]) => path === '/anomalies')).toBe(false)
+  pending.resolve({ data: { combinations: [combination] } })
+  await flushPromises()
+  expect(pageRouter(wrapper).currentRoute.value.fullPath).toBe(url)
+  expect(wrapper.text()).toContain('党参 · 亳州 · 甘肃 · 统货')
+})
+
+it('switches identity on same-route navigation and ignores an older late response', async () => {
+  const older = deferred<{ data: typeof payload }>()
+  const nextCombination = { ...combination, series_id: 202, market_id: 11, market_name: '安国' }
+  const nextPayload = { ...payload, series_id: 202, context: { ...payload.context, herb: '黄芪', market: '安国' } }
+  const signals: AbortSignal[] = []
+  vi.spyOn(apiClient, 'get').mockImplementation(async (url, config) => {
+    if (url === '/herbs') return { data: [
+      { id: 1, name: '党参', primary_series_id: 101 }, { id: 2, name: '黄芪', primary_series_id: 202 },
+    ] }
+    if (url === '/herbs/1/filters') return { data: { combinations: [combination] } }
+    if (url === '/herbs/2/filters') return { data: { combinations: [nextCombination] } }
+    if ((config?.params as { series_id?: number } | undefined)?.series_id === 101) {
+      signals.push(config?.signal as AbortSignal)
+      return older.promise
+    }
+    return { data: nextPayload }
+  })
+  const wrapper = await mountAt('/anomalies?herb=1&series=101')
+  await pageRouter(wrapper).push('/anomalies?herb=2&series=202')
+  await flushPromises()
+  expect(signals[0].aborted).toBe(true)
+  expect((wrapper.get('select[name="药材"]').element as HTMLSelectElement).value).toBe('2')
+  expect(wrapper.text()).toContain('黄芪 · 安国 · 甘肃 · 统货')
+  older.resolve({ data: payload })
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('党参 · 亳州 · 甘肃 · 统货')
+  expect(pageRouter(wrapper).currentRoute.value.query).toEqual({ herb: '2', series: '202' })
+})
+
+it('updates the herb URL immediately while its new filters are still loading', async () => {
+  const filters = deferred<{ data: { combinations: typeof combination[] } }>()
+  vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+    if (url === '/herbs') return { data: [
+      { id: 1, name: '党参', primary_series_id: 101 }, { id: 2, name: '黄芪', primary_series_id: 202 },
+    ] }
+    if (url === '/herbs/1/filters') return { data: { combinations: [combination] } }
+    if (url === '/herbs/2/filters') return filters.promise
+    return { data: payload }
+  })
+  const wrapper = await mountAt('/anomalies?herb=1&series=101')
+  await wrapper.get('select[name="药材"]').setValue('2')
+  await flushPromises()
+  expect(pageRouter(wrapper).currentRoute.value.query).toEqual({ herb: '2' })
+  expect(wrapper.text()).not.toContain('党参 · 亳州 · 甘肃 · 统货')
+  filters.resolve({ data: { combinations: [] } })
+  await flushPromises()
 })
 
 it('shows a retry when the endpoint fails', async () => {

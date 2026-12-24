@@ -254,3 +254,90 @@ export interface PaginatedPriceDetails {
   has_previous: boolean
   has_next: boolean
 }
+
+export interface MiningIdentity {
+  series_id: string
+  source: string
+  herb: string
+  market: string
+  origin: string
+  specification: string
+  unit: string | null
+  unit_status: string
+  api_series_id: number
+  herb_id: number
+}
+
+export interface MiningFeatures {
+  n: number
+  mean_return_pct: number | null
+  volatility_pct: number | null
+  large_change_fraction: number | null
+}
+
+export interface MiningCoverage extends MiningIdentity {
+  discovery_n: number
+  later_n: number
+  included: boolean
+  reason: string
+}
+
+export interface MiningMember extends MiningIdentity {
+  cluster: number
+  later_cluster: number | null
+  discovery: MiningFeatures
+  later: MiningFeatures | null
+}
+
+export interface MiningRuleMetrics {
+  n: number
+  antecedent_n: number
+  consequent_n: number
+  joint_n: number
+  support: number | null
+  confidence: number | null
+  lift: number | null
+}
+
+export interface MiningRule {
+  antecedent: { series_id: string; herb: string; direction: 'up' | 'down' }
+  consequent: { series_id: string; herb: string; direction: 'up' | 'down' }
+  discovery: MiningRuleMetrics
+  later: MiningRuleMetrics
+  later_meets_thresholds: boolean
+}
+
+export interface MiningBundle {
+  schema_version: 'price-mining-v1'
+  batch_id: string
+  as_of: string
+  data_as_of: string | null
+  discovery_period: { start: string; end: string | null; common_months: string[] }
+  later_period: { start: string; end: string | null; common_months: string[] }
+  method: {
+    returns: string
+    features: string[]
+    discovery_min_returns: number
+    later_min_common_months: number
+    kmeans: { k_candidates: number[]; random_state: number; n_init: number; algorithm: string; min_cluster_size: number }
+    association: { algorithm: string; min_support: number; min_confidence: number; min_lift: number; max_len: number; change_threshold_pct: number; threshold_atol_pct: number }
+    correlation: string
+  }
+  coverage: MiningCoverage[]
+  clusters: {
+    status: 'ready' | 'insufficient'
+    selected_k: number | null
+    silhouette: number | null
+    stability_fraction: number | null
+    candidates: Array<{ k: number; silhouette: number | null; min_size: number; status: 'valid' | 'invalid'; reason: string }>
+    profiles: Array<{ cluster: number; size: number; mean_return_pct: number; volatility_pct: number; large_change_fraction: number }>
+    members: MiningMember[]
+  }
+  rules: MiningRule[]
+  correlations: Array<{ left_series_id: string; right_series_id: string; discovery_r: number | null; later_r: number | null; discovery_n: number; later_n: number }>
+  notices: string[]
+}
+
+export type MiningResponse =
+  | { status: 'ready'; analysis: MiningBundle }
+  | { status: 'preparing' | 'unavailable'; message: string }

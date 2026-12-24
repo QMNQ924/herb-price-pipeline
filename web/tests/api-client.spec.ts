@@ -38,6 +38,16 @@ afterEach(() => {
 })
 
 describe('API 客户端', () => {
+  it.each([
+    ['ANOMALY_RANGE_TOO_LARGE', '检测范围最多为 366 天'],
+    ['INVALID_DATE_RANGE', '开始日期不能晚于结束日期'],
+  ])('区分日期范围错误 %s', (code, message) => {
+    const config = requestConfig('/anomalies')
+    const failure = normalizeApiFailure(new AxiosError('Request failed', 'ERR_BAD_REQUEST',
+      config, undefined, response(config, { error: { code } }, 422)))
+    expect(failure).toMatchObject({ code, message, status: 422 })
+  })
+
   it('使用 /api/v1 作为请求基础路径', () => {
     expect(apiClient.defaults.baseURL).toBe('/api/v1')
     expect(apiClient.defaults.timeout).toBe(10_000)

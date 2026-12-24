@@ -8,6 +8,7 @@ import HerbSelector from '../components/HerbSelector.vue'
 import HomeShowcase from '../components/HomeShowcase.vue'
 import LoadingPanel from '../components/LoadingPanel.vue'
 import MarketComparison from '../components/MarketComparison.vue'
+import MarketBreadth from '../components/MarketBreadth.vue'
 import MarketNewsPanel from '../components/MarketNewsPanel.vue'
 import PredictionFeatureCard from '../components/PredictionFeatureCard.vue'
 import PriceMetricCard from '../components/PriceMetricCard.vue'
@@ -230,6 +231,7 @@ onBeforeUnmount(() => {
           <MarketComparison :comparison="dashboard?.market_comparison ?? emptyComparison" />
         </section>
 
+        <MarketBreadth />
         <section class="lower-section">
           <article class="data-card ranking-card" aria-labelledby="ranking-title">
             <div class="card-header">

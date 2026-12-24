@@ -187,8 +187,10 @@ def test_python_image_uses_locked_dependencies_with_mysql_rsa_support() -> None:
         "uvloop",
         "watchfiles",
         "websockets",
+        "xlsxwriter",
     }
     assert str(locked["setuptools"].specifier) == "==80.9.0"
+    assert str(locked["xlsxwriter"].specifier) == "==3.2.9"
 
     colorama_marker = locked["colorama"].marker
     uvloop_marker = locked["uvloop"].marker

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { apiClient, isRequestCanceled, normalizeApiFailure } from '../api/client'
 import type { AnomalyResponse } from '../api/types'
 import SeriesFilters from '../components/SeriesFilters.vue'
@@ -21,6 +21,10 @@ const error = ref<string | null>(null)
 const selectedDate = ref<string | null>(null)
 let request = 0
 let controller: AbortController | null = null
+const restoringRoute = ref(false)
+const routeRestored = ref(false)
+let routeRestore = 0
+const pendingQueryWrites = new Set<string>()
 const day = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
 const dateError = computed(() => {
   if (!dateRangeIsValid(startDate.value, endDate.value)) return '开始日期不能晚于结束日期'
@@ -47,11 +51,51 @@ const plot = computed(() => {
     const contiguous = index > 0 && day(point.date) - day(positioned[index - 1].date) === 1
     return `${contiguous ? 'L' : 'M'}${point.x},${point.y}`
   }).join(' ')
-  return { points: positioned, path, minimum, maximum }
+  return { points: positioned, path, minimum: bottom, maximum: top }
 })
 const markers = computed(() => {
   const dates = new Set(result.value?.items.map(item => item.date))
   return plot.value.points.filter(point => dates.has(point.date))
+})
+
+function queryKey(query: LocationQueryRaw): string {
+  return JSON.stringify(Object.entries(query).sort(([left], [right]) => left.localeCompare(right)))
+}
+
+const currentQuery = computed(() => compactQuery({
+  herb: herbId.value,
+  series: seriesId.value,
+  market: seriesId.value === null ? marketId.value : null,
+  origin: seriesId.value === null ? originId.value : null,
+  specification: seriesId.value === null ? specificationId.value : null,
+  start_date: startDate.value,
+  end_date: endDate.value,
+}))
+
+watch([herbsLoading, filtersLoading], () => {
+  if (herbId.value !== null && !herbsLoading.value && !filtersLoading.value
+    && !herbsError.value && !filtersError.value) routeRestored.value = true
+})
+
+watch([currentQuery, routeRestored, herbsLoading, restoringRoute], () => {
+  // Initial and route-driven catalogue requests must restore the incoming link first.
+  if (!routeRestored.value || herbsLoading.value || restoringRoute.value) return
+  const query = currentQuery.value
+  const key = queryKey(query)
+  if (key === queryKey(route.query)) return
+  pendingQueryWrites.add(key)
+  void router.replace({ query }).finally(() => pendingQueryWrites.delete(key))
+})
+
+watch(() => route.query, async (query) => {
+  if (route.path !== '/anomalies' || pendingQueryWrites.has(queryKey(query))) return
+  const current = ++routeRestore
+  restoringRoute.value = true
+  routeRestored.value = false
+  startDate.value = queryDate(query, 'start_date')
+  endDate.value = queryDate(query, 'end_date')
+  await selection.loadHerbs()
+  if (current === routeRestore) restoringRoute.value = false
 })
 
 async function load(): Promise<void> {
@@ -62,11 +106,10 @@ async function load(): Promise<void> {
   selectedDate.value = null
   error.value = null
   loading.value = false
-  if (seriesId.value === null || dateError.value) return
+  if (seriesId.value === null || dateError.value || restoringRoute.value
+    || herbsLoading.value || filtersLoading.value) return
   controller = new AbortController()
   loading.value = true
-  void router.replace({ query: compactQuery({ herb: herbId.value, series: seriesId.value,
-    start_date: startDate.value, end_date: endDate.value }) })
   try {
     const response = await apiClient.get<AnomalyResponse>('/anomalies', {
       params: { series_id: seriesId.value, start_date: startDate.value || undefined, end_date: endDate.value || undefined },
@@ -79,13 +122,15 @@ async function load(): Promise<void> {
     if (current === request) loading.value = false
   }
 }
-watch([seriesId, startDate, endDate], () => { void load() })
-onBeforeUnmount(() => { request += 1; controller?.abort() })
+watch([seriesId, startDate, endDate, herbsLoading, filtersLoading, restoringRoute], () => { void load() })
+onBeforeUnmount(() => { request += 1; routeRestore += 1; controller?.abort() })
 </script>
 
 <template>
   <section class="anomalies-page">
-    <header><h1>异动检测</h1><p>查看日行情中的显著涨跌及其统计依据</p></header>
+    <header><h1>异动检测</h1><p>查看日行情中的显著涨跌及其统计依据</p>
+      <a href="/workspace">进入预警中心，关注品规与查看复核结果 →</a>
+    </header>
     <div v-if="herbsError" class="panel" role="alert">{{ herbsError }} <button @click="selection.loadHerbs">重新加载药材</button></div>
     <SeriesFilters v-else :herbs="herbs" :filters="filters" :herb-id="herbId" :market-id="marketId"
       :origin-id="originId" :specification-id="specificationId" :loading="herbsLoading || filtersLoading" :error="filtersError"
@@ -112,6 +157,7 @@ onBeforeUnmount(() => { request += 1; controller?.abort() })
       <template v-else>
         <section class="panel chart-panel" aria-label="真实价格与异动标记">
           <h2>价格走势 <small>元</small></h2>
+          <div class="chart-scroll">
           <svg viewBox="0 0 800 265" role="img" aria-label="真实日价格走势，红点为规则命中的异动日期">
             <text x="8" y="30">{{ formatPrice(String(plot.maximum)) }}</text>
             <text x="8" y="225">{{ formatPrice(String(plot.minimum)) }}</text>
@@ -125,6 +171,8 @@ onBeforeUnmount(() => { request += 1; controller?.abort() })
             <text x="60" y="255">{{ result.points[0].date }}</text>
             <text x="770" y="255" text-anchor="end">{{ result.points.at(-1)?.date }}</text>
           </svg>
+          </div>
+          <p class="muted scroll-hint">小屏可左右滑动图表与下方表格。</p>
           <p class="muted">图中保留实际报价，缺日位置断开。点击红点或下方日期查看依据。</p>
         </section>
         <p v-if="!result.evaluated_days" class="panel" role="status">参考样本不足或缺少相邻报价，当前范围尚无可检测日期。</p>
@@ -161,6 +209,11 @@ label { display: grid; gap: 8px; }
 input, button { padding: 10px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); }
 button { cursor: pointer; color: var(--color-primary-dark); }
 svg { display: block; width: 100%; height: auto; min-height: 150px; }
+.chart-panel { min-width: 0; }
+.chart-scroll { overflow-x: auto; }
+.chart-scroll svg { min-width: 720px; }
+.scroll-hint { display: none; }
+@media (max-width: 767px) { .scroll-hint { display: block; } }
 svg text { font-size: 12px; fill: var(--color-muted-strong); }
 circle[role="button"] { cursor: pointer; }
 .table-wrap { overflow-x: auto; }

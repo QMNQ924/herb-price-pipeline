@@ -211,7 +211,15 @@ def test_date_range_limits(client, catalog_data, start, end, expected):
     response = query(client, catalog_data.anguo_series_id, start_date=start, end_date=end)
     assert response.status_code == expected
     if expected == 422:
-        assert response.json()["error"]["code"] == "INVALID_DATE_RANGE"
+        assert response.json()["error"]["code"] == (
+            "INVALID_DATE_RANGE" if start > end else "ANOMALY_RANGE_TOO_LARGE")
+
+
+def test_start_only_range_too_large_has_a_distinct_error(client, catalog_data):
+    response = query(client, catalog_data.bozhou_series_id, start_date="2024-01-01")
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "ANOMALY_RANGE_TOO_LARGE"
+    assert response.json()["error"]["message"] == "查询范围不能超过366天"
 
 
 @pytest.mark.parametrize("hidden", ["missing", "series", "source", "herb", "private"])

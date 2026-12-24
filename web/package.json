@@ -9,6 +9,7 @@
   "packageManager": "npm@10.8.2",
   "scripts": {
     "dev": "vite",
+    "preview:local": "node scripts/preview-local.mjs",
     "typecheck": "vue-tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit && vue-tsc -p tsconfig.test.json --noEmit",
     "build": "npm run typecheck && vite build",
     "test": "vitest",

@@ -231,6 +231,7 @@ onBeforeUnmount(() => {
     </article>
 
     <nav class="page-nav" aria-label="预测相关入口">
+      <a href="/research" class="nav-link">月度预测与模型对比</a>
       <a href="/" class="nav-link" name="返回行情总览">返回行情总览</a>
       <a :href="historyHref" class="nav-link nav-link--primary" name="查看历史价格">查看历史价格</a>
     </nav>

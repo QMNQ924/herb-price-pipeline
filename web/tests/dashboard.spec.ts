@@ -161,7 +161,9 @@ function dashboardAdapter(payload = dashboardFixture()): AxiosAdapter {
 }
 
 async function mountDashboard(adapter: AxiosAdapter) {
-  apiClient.defaults.adapter = adapter
+  apiClient.defaults.adapter = config => config.url === '/research'
+    ? Promise.resolve(ok(config,{summary:{items:[]}}))
+    : adapter(config)
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [

@@ -37,10 +37,14 @@ const expectedRoutes = [
   { path: '/comparison', name: 'comparison', title: '市场对比' },
   { path: '/data', name: 'data', title: '数据明细' },
   { path: '/prediction', name: 'prediction', title: '价格预测' },
+  { path: '/anomalies', name: 'anomalies', title: '异动检测' },
+  { path: '/mining', name: 'mining', title: '关联分析' },
+  { path: '/workspace', name: 'workspace', title: '个人工作台' },
+  { path: '/research', name: 'research', title: '月度研究' },
 ] as const
 
 describe('公开页面路由', () => {
-  it('只包含五条指定路由及对应中文标题', () => {
+  it('包含行情、研究和工作台路由及对应中文标题', () => {
     expect(
       routes.map((route) => ({
         path: route.path,

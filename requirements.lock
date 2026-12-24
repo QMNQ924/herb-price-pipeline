@@ -2,6 +2,7 @@
 # Regenerate deliberately after reviewing upstream release notes, then run the
 # full test suite and a clean image build before updating these pins.
 alembic==1.18.4
+XlsxWriter==3.2.9
 annotated-doc==0.0.4
 annotated-types==0.6.0
 anyio==4.10.0

@@ -30,6 +30,7 @@ const navigation: readonly NavigationItem[] = [
   { label: '市场对比', path: '/comparison' },
   { label: '价格预测', path: '/prediction' },
   { label: '异动检测', path: '/anomalies' },
+  { label: '关联分析', path: '/mining' },
   { label: '数据明细', path: '/data' },
 ]
 
@@ -159,6 +160,7 @@ onBeforeUnmount(() => {
 
       <div class="header-actions">
         <HerbSearch @open="closeMenu(false)" />
+        <RouterLink class="account" to="/workspace" aria-label="个人工作台">工作台</RouterLink>
         <RouterLink class="utility-link" to="/data" aria-label="数据明细" title="数据明细">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 3.5h9l3 3v14H6zM15 3.5V7h3M9 11h6M9 15h6" />
@@ -314,6 +316,8 @@ onBeforeUnmount(() => {
   transition: color var(--duration-fast) var(--ease-out);
 }
 .utility-link svg { width: 18px; height: 18px; }
+.account { font-size: 13px; white-space: nowrap; color: var(--color-primary-dark); text-decoration: none; }
+.account:hover { text-decoration: underline; }
 .utility-link:hover { color: var(--color-primary); }
 
 .menu-toggle {
@@ -421,12 +425,13 @@ onBeforeUnmount(() => {
 .mobile-leave-to { opacity: 0; }
 
 @media (max-width: 1000px) {
-  .header-inner { gap: 24px; }
-  .desktop-nav { gap: 24px; }
+  .header-inner { grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px; }
+  .desktop-nav { justify-content: center; gap: 20px; }
 }
 @media (max-width: 840px) {
-  .header-inner { gap: 16px; }
-  .desktop-nav { gap: 18px; }
+  .header-inner { gap: 12px; }
+  .desktop-nav { gap: 12px; }
+  .header-actions { gap: 4px; }
 }
 @media (max-width: 767px) {
   .header-inner { grid-template-columns: 1fr auto; width: calc(100% - 32px); }

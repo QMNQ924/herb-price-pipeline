@@ -152,7 +152,7 @@ def get_anomalies(session: Session, query: PriceRangeQuery) -> AnomalyResponse:
     start_date = query.start_date or _days_before(end_date, 89)
     _validate_date_range(start_date, end_date)
     if (end_date - start_date).days >= 366:
-        raise ApiError(status_code=422, code="INVALID_DATE_RANGE", message="查询范围不能超过366天",
+        raise ApiError(status_code=422, code="ANOMALY_RANGE_TOO_LARGE", message="查询范围不能超过366天",
                        details={"start_date": start_date, "end_date": end_date})
     identity = session.execute(select(Market.name.label("market"), Region.name.label("origin"),
         HerbSpecification.name.label("specification")).select_from(PriceSeries)

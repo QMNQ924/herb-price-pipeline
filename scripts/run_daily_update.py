@@ -60,6 +60,23 @@ def main() -> int:
                     _atomic_write(receipt, (json.dumps(record, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
         else:
             result['forecast'] = {'status': 'skipped_incomplete_collection'}
+        if collection['exit_code'] == 0 and collection.get('price_run_ids'):
+            mining = subprocess.run([sys.executable, '-B', '-X', 'utf8', 'scripts/run_price_mining.py', '--refresh'],
+                                    cwd=ROOT, text=True, encoding='utf-8', capture_output=True)
+            if mining.returncode:
+                print(mining.stderr, file=sys.stderr, flush=True)
+                result['mining'] = {'status': 'failed', 'previous_result_preserved': (ROOT / 'data/mining/current.json').exists()}
+                exit_code = exit_code or mining.returncode
+            else:
+                result['mining'] = json.loads(mining.stdout.strip().splitlines()[-1])
+                monthly = subprocess.run([sys.executable,'-B','-X','utf8','scripts/build_insights.py'],
+                                         cwd=ROOT,text=True,encoding='utf-8',capture_output=True)
+                if monthly.returncode:
+                    print(monthly.stderr,file=sys.stderr,flush=True)
+                    result['monthly'] = {'status':'failed','previous_result_preserved':(ROOT/'data/insights/current.json').exists()}
+                    exit_code = exit_code or monthly.returncode
+                else:
+                    result['monthly'] = json.loads(monthly.stdout.strip().splitlines()[-1])
         result['finished_at'] = datetime.now(timezone.utc).isoformat()
         result['exit_code'] = exit_code
         _atomic_write(state / 'pipeline_latest.json',

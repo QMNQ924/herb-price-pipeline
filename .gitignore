@@ -20,6 +20,9 @@ data/external/reports/
 data/external/.runs/
 data/features/
 data/models/
+data/mining/
+data/workspace/
+data/insights/
 .codex-tmp/
 data/source_probes/
 data/multisource/

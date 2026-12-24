@@ -21,6 +21,7 @@ from herb_price_pipeline.api.errors import (
 )
 from herb_price_pipeline.api.exports import router as exports_router
 from herb_price_pipeline.api.health import router as health_router
+from herb_price_pipeline.api.mining import router as mining_router
 from herb_price_pipeline.api.predictions import router as predictions_router
 from herb_price_pipeline.api.pricing import router as pricing_router
 
@@ -131,6 +132,7 @@ def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
     application.include_router(predictions_router)
     application.include_router(comparison_router)
     application.include_router(dashboard_router)
+    application.include_router(mining_router)
     return application
 
 

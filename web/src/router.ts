@@ -2,12 +2,6 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 export const routes = [
   {
-    path: '/anomalies',
-    name: 'anomalies',
-    component: () => import('./views/AnomaliesView.vue'),
-    meta: { title: '异动检测' },
-  },
-  {
     path: '/',
     name: 'dashboard',
     component: () => import('./views/DashboardView.vue'),
@@ -36,6 +30,28 @@ export const routes = [
     name: 'prediction',
     component: () => import('./views/PredictionView.vue'),
     meta: { title: '价格预测' },
+  },
+  {
+    path: '/anomalies',
+    name: 'anomalies',
+    component: () => import('./views/AnomaliesView.vue'),
+    meta: { title: '异动检测' },
+  },
+  {
+    path: '/mining',
+    name: 'mining',
+    component: () => import('./views/MiningView.vue'),
+    meta: { title: '关联分析' },
+  },
+  {
+    path: '/workspace', name: 'workspace',
+    component: () => import('./views/WorkspaceView.vue'),
+    meta: { title: '个人工作台' },
+  },
+  {
+    path: '/research', name: 'research',
+    component: () => import('./views/ResearchView.vue'),
+    meta: { title: '月度研究' },
   },
 ] satisfies RouteRecordRaw[]
 

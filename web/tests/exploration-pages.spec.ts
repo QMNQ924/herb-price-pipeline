@@ -370,6 +370,9 @@ describe('历史价格页', () => {
     expect(wrapper.get('a[name="导出当前价格数据"]').attributes('href')).toBe(
       '/api/v1/exports/prices.csv?series_id=101&start_date=2026-01-01&end_date=2026-03-31',
     )
+    expect(wrapper.get('a[href*="prices.xlsx"]').attributes('href')).toBe(
+      '/api/v1/exports/prices.xlsx?series_id=101&start_date=2026-01-01&end_date=2026-03-31',
+    )
     expect(wrapper.text()).not.toMatch(/记录数|序列数|质量状态|采集细节|公斤|千克|市斤|\bkg\b/i)
     expect(wrapper.text()).not.toMatch(/\b[A-Za-z]+\b/)
   })
@@ -706,6 +709,9 @@ describe('数据明细页', () => {
     ])
     expect(wrapper.get('a[name="导出当前数据"]').attributes('href')).toBe(
       '/api/v1/exports/prices.csv?series_id=101&start_date=2026-01-01&end_date=2026-03-31',
+    )
+    expect(wrapper.get('a[href*="prices.xlsx"]').attributes('href')).toBe(
+      '/api/v1/exports/prices.xlsx?series_id=101&start_date=2026-01-01&end_date=2026-03-31',
     )
     await wrapper.get('button[name="下一页"]').trigger('click')
     await flushPromises()

@@ -7,7 +7,7 @@ from datetime import date
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,35 @@ CSV_STREAM_BATCH_SIZE = 500
 
 def _safe_csv_text(value: str) -> str:
     return f"'{value}" if value.startswith(FORMULA_PREFIXES) else value
+
+
+@router.get('/prices.xlsx')
+def excel(query: Annotated[PriceRangeQuery, Query()], session: Session=Depends(get_db_session)):
+    import xlsxwriter
+    _ensure_public_series(session,query.series_id)
+    _validate_date_range(query.start_date,query.end_date)
+    buffer = io.BytesIO()
+    with xlsxwriter.Workbook(buffer,{'in_memory':True,'strings_to_formulas':False,'strings_to_urls':False}) as book:
+        sheet = book.add_worksheet('历史行情')
+        header = book.add_format({'bold':True,'bg_color':'#154B72','font_color':'white'})
+        day = book.add_format({'num_format':'yyyy-mm-dd'})
+        price = book.add_format({'num_format':'0.0000'})
+        sheet.freeze_panes(1,1)
+        sheet.set_column(0,6,20)
+        sheet.write_row(0,0,CSV_HEADER,header)
+        rows = iter_public_price_rows(session,query)
+        count = 0
+        try:
+            for count,row in enumerate(rows,1):
+                sheet.write_datetime(count,0,row.date,day)
+                sheet.write_row(count,1,[row.herb,row.market,row.origin,row.specification])
+                sheet.write_number(count,5,float(row.price),price)
+                sheet.write_string(count,6,row.display_unit)
+        finally:
+            rows.close()
+        sheet.autofilter(0,0,count,6)
+    return Response(buffer.getvalue(),media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    headers={'Content-Disposition':'attachment; filename="prices.xlsx"'})
 
 
 def _csv_line(values: tuple[str, ...]) -> str:

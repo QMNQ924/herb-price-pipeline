@@ -7,6 +7,7 @@ import type { PriceSummary, PriceTrend } from '../api/types'
 import PriceHistoryChart from '../components/PriceHistoryChart.vue'
 import PriceSummaryGrid from '../components/PriceSummaryGrid.vue'
 import SeriesFilters from '../components/SeriesFilters.vue'
+import SeriesProfile from '../components/SeriesProfile.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
 import { formatPrice } from '../lib/format-price'
 import {
@@ -244,9 +245,13 @@ onBeforeUnmount(cancelPriceRequests)
         @retry="loadTrend"
       />
 
+      <SeriesProfile v-if="seriesId" :key="seriesId" :series-id="seriesId" />
       <nav class="action-row" aria-label="价格数据相关操作">
         <a class="action-link" :href="detailsHref" name="查看同条件数据明细">查看同条件数据明细</a>
         <a class="action-link action-link--primary" :href="exportHref" name="导出当前价格数据">导出当前价格数据</a>
+        <a class="action-link" :href="exportHref.replace('prices.csv','prices.xlsx')" title="Excel (.xlsx)">导出电子表格</a>
+        <a class="action-link" :href="'/anomalies?herb='+herbId+'&series='+seriesId">查看该品规异动</a>
+        <a class="action-link" :href="'/workspace?series='+seriesId">关注该品规</a>
       </nav>
     </template>
   </section>

@@ -151,6 +151,7 @@ onBeforeUnmount(cancelRequest)
       <label>开始日期<input v-model="startDate" name="开始日期" type="date" @change="changeDates" /></label>
       <label>结束日期<input v-model="endDate" name="结束日期" type="date" @change="changeDates" /></label>
       <a v-if="seriesId !== null && !invalidDateRange" :href="exportHref" name="导出当前数据">导出当前数据</a>
+      <a v-if="seriesId !== null && !invalidDateRange" :href="exportHref.replace('prices.csv','prices.xlsx')" title="Excel (.xlsx)">导出电子表格</a>
     </section>
 
     <p v-if="invalidDateRange" class="state-card" role="alert">开始日期不能晚于结束日期</p>
