@@ -1,0 +1,11 @@
+services:
+  api:
+    image: herb-price-api:${RELEASE_SHA:?RELEASE_SHA is required}
+    environment:
+      HERB_PREDICTION_BUNDLE: /app/data/forecasts/current.json
+    volumes:
+      - /opt/herb-price-releases/20261108-candidate/data/forecasts:/app/data/forecasts:ro
+  nginx:
+    image: herb-price-web:${RELEASE_SHA:?RELEASE_SHA is required}
+    ports: !override
+      - "80:80"
