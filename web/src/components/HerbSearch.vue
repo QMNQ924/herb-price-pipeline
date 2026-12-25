@@ -111,7 +111,7 @@ onBeforeUnmount(() => controller?.abort())
 <style scoped>
 .search-toggle { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--color-ink); cursor: pointer; }
 .search-toggle span { display: none; }
-@media (min-width: 1001px) {
+@media (min-width: 1161px) {
   .search-toggle { display: flex; gap: 8px; width: 184px; padding: 0 12px; background: #f5f6f4; border-radius: 6px; }
   .search-toggle span { display: inline; color: var(--color-muted-strong); font-size: 13px; }
 }

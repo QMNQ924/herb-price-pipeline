@@ -2,6 +2,8 @@
 
 ## 本地毕业设计版
 
+在顶部导航选择「行情问答」即可使用独立的 [AI 行情问答助手](docs/market-assistant.md)。双击 `启动AI简报演示.cmd` 后打开[本机问答页](http://127.0.0.1:8012/assistant)，无需登录。普通本地入口也支持关键词查询。
+
 双击根目录的 `启动AI简报演示.cmd` 可以使用隔离的分析人员账号体验真实模型预览。启动方式、所需本地文件和确认发布流程见[本地 AI 行情简报](docs/local-ai.md)。
 
 在本机项目根目录执行 `& .\.venv\Scripts\python.exe -B -X utf8 scripts/serve_live_api.py`，打开 [本草行情](http://127.0.0.1:8001/)。本地入口同时提供编译后的网页和接口。修改前端后需要在 `web` 目录重新执行 `npm.cmd run build`。

@@ -24,7 +24,7 @@ def mount_site(app, dist):
 
     app.mount('/assets', StaticFiles(directory=dist / 'assets'), name='assets')
     for path in ('/', '/prices', '/data', '/mining', '/anomalies', '/prediction', '/comparison',
-                 '/workspace', '/research'):
+                 '/workspace', '/research', '/assistant'):
         app.add_api_route(path,index,methods=['GET'],include_in_schema=False)
 
 

@@ -27,6 +27,7 @@ interface NavigationItem {
 
 const navigation: readonly NavigationItem[] = [
   { label: '行情总览', path: '/' },
+  { label: '行情问答', path: '/assistant' },
   { label: '历史价格', path: '/prices' },
   { label: '市场对比', path: '/comparison' },
   { label: '价格预测', path: '/prediction' },
@@ -262,7 +263,7 @@ onBeforeUnmount(() => {
 .desktop-nav {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 22px;
 }
 .nav-link {
   padding: 18px 0;
@@ -389,13 +390,20 @@ onBeforeUnmount(() => {
 @media (max-width: 1160px) {
   .brand-name { font-size: 28px; }
   .header-inner { grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px; }
-  .desktop-nav { justify-content: center; gap: 20px; }
+  .desktop-nav { justify-content: center; gap: 14px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 980px) {
   .header-inner { gap: 12px; }
   .desktop-nav { gap: 10px; }
   .nav-link { font-size: 14px; }
   .header-actions { gap: 4px; }
+}
+@media (min-width: 768px) and (max-width: 860px) {
+  .brand-name { font-size: 22px; }
+  .brand-mark { width: 30px; height: 30px; }
+  .header-inner { width: calc(100% - 24px); gap: 6px; }
+  .desktop-nav { gap: 7px; }
+  .nav-link { font-size: 13px; }
 }
 @media (max-width: 767px) {
   .header-inner { grid-template-columns: 1fr auto; width: calc(100% - 32px); }

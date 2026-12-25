@@ -41,6 +41,7 @@ const expectedRoutes = [
   { path: '/mining', name: 'mining', title: '关联分析' },
   { path: '/workspace', name: 'workspace', title: '个人工作台' },
   { path: '/research', name: 'research', title: '月度研究' },
+  { path: '/assistant', name: 'assistant', title: 'AI 行情问答助手' },
 ] as const
 
 describe('公开页面路由', () => {

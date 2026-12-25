@@ -52,7 +52,7 @@ def _season(points, end):
     return dict(mean=round(float(mean), 4), years=len(means), change=_pct(points[end], mean))
 
 
-def _markets(session, item, end):
+def comparable_markets(session, item, end):
     # A quote on another date, under a different source or using different units is not a peer.
     rows = session.execute(text("""
         SELECT s.id, m.name, p.source_price FROM price_series base
@@ -156,7 +156,7 @@ def build_report(session, data_root, series_id):
     rank = sum(p < latest for p in window) + window.count(latest) / 2
     anomalies = get_anomalies(session, PriceRangeQuery(series_id=series_id))
     event = max(anomalies.items, key=lambda item: item.date, default=None)
-    markets = _markets(session, item, end)
+    markets = comparable_markets(session, item, end)
     peers, note = _relations(session, item, end)
     weekly, monthly = _forecasts(session, item, data_root)
     db_day = session.scalar(text("SELECT max(quote_date) FROM price_observation"))

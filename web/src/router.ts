@@ -53,6 +53,11 @@ export const routes = [
     component: () => import('./views/ResearchView.vue'),
     meta: { title: '月度研究' },
   },
+  {
+    path: '/assistant', name: 'assistant',
+    component: () => import('./views/AssistantView.vue'),
+    meta: { title: 'AI 行情问答助手' },
+  },
 ] satisfies RouteRecordRaw[]
 
 const router = createRouter({

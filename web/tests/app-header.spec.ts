@@ -7,6 +7,7 @@ import AppHeader from '../src/components/AppHeader.vue'
 
 const navItems = [
   { label: '行情总览', path: '/' },
+  { label: '行情问答', path: '/assistant' },
   { label: '历史价格', path: '/prices' },
   { label: '市场对比', path: '/comparison' },
   { label: '价格预测', path: '/prediction' },
@@ -68,7 +69,7 @@ function createTestRouter(initialPath = '/') {
 }
 
 describe('AppHeader', () => {
-  it('按产品顺序显示品牌与七个中文入口', async () => {
+  it('按产品顺序显示品牌与八个中文入口', async () => {
     const router = await createTestRouter()
     const wrapper = mount(AppHeader, { global: { plugins: [router], stubs: { teleport: true } } })
     const links = wrapper.findAll('[data-nav-link]')

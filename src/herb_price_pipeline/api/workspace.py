@@ -19,6 +19,7 @@ from .quality import catalog, quality
 from . import alerts
 from .research import public_research, profile
 from .series_analysis import router as analysis_router
+from .assistant import router as assistant_router
 
 BASE = "/api/v1/workspace"
 COOKIE = "herb_session"
@@ -414,4 +415,5 @@ def install(app, root: Path, *, allow_collection=False, data_root=None):
     app.add_api_route("/api/v1/research", public_research, methods=["GET"])
     app.add_api_route("/api/v1/profile/{series_id}", profile, methods=["GET"])
     app.include_router(analysis_router)
+    app.include_router(assistant_router)
     app.include_router(router)
