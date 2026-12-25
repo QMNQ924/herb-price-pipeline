@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import '../styles/studio.css'
+import RiskEvaluation from '../components/RiskEvaluation.vue'
+import { levels, outcome, states, type ReportRow } from '../lib/anomaly-report'
 
 const roles = {reader:'普通用户',analyst:'分析人员',data:'数据管理员',admin:'系统管理员'}
-const states = {pending:'待复核',processing:'处理中',confirmed:'已确认',false_positive:'误报',ignored:'已忽略'}
 const metrics = {series:'价格序列',observations:'报价条数',duplicates:'重复记录',missing_days:'区间缺报天数',unknown_units:'单位待核实',invalid_primary:'主序列异常',empty:'空序列',behind:'更新滞后',revisions:'历史修订'}
 type Account = {id:number;name:string;role:keyof typeof roles;enabled:number}
 type Item = {series_id:number;code:string;herb:string;market:string;origin:string;specification:string;herb_id:number}
-type Alert = Item & {key:string;date:string;previous_price:string;price:string;change_percent:string;status:keyof typeof states;watched:boolean;note:string;feedback:string[];rules:string[]}
+type Alert = Item & ReportRow & {key:string;status:keyof typeof states;watched:boolean;note:string;feedback:string[]}
 interface Dashboard {
   user:Account; users:Account[]; audit:{id:number;actor:string;created:string;action:string}[]
   catalog:Item[]; dictionary:{code:string;category:string;note:string}[]
   quality:Record<keyof typeof metrics,number> & {latest:string}
   pipeline:{day:string;status:string;completed_series:number;inserted_observations:number;revised_observations:number}|null
   jobs:{id:number;state:string;started:number}[];allow_collection:boolean
-  alerts:Alert[]; watch:Record<string,number>;brief:{text:string;mode:string}|null
+  alert_end:string|null;alerts:Alert[]; watch:Record<string,number>;brief:{text:string;mode:string}|null
 }
 type Draft = {draft_id:string; mode:'local'|'template'; text:string; notice:string}
 const draft=ref<Draft|null>(null)
@@ -24,7 +25,14 @@ const busy=ref(false),message=ref(''),register=ref(false),name=ref(''),password=
 const selected=ref(Number(new URLSearchParams(window.location.search).get('series'))),threshold=ref(5),category=ref(''),memo=ref('')
 const filter=ref('all'),limit=ref(10),focus=ref(''),note=ref(''),resolution=ref('confirmed')
 const item=computed(()=>data.value?.catalog.find(r=>r.series_id===selected.value))
-const visible=computed(()=>data.value?.alerts.filter(r=>filter.value==='all'||(filter.value==='watch'?r.watched:r.status===filter.value))??[])
+const risk=ref<'all'|keyof typeof levels>('all')
+const visible=computed(()=>data.value?.alerts.filter(r=>
+  (risk.value==='all'||r.risk.level===risk.value) &&
+  (filter.value==='all'||(filter.value==='watch'?r.watched:r.status===filter.value)))??[])
+const scope=computed(()=>{
+  const status=filter.value==='all'?'全部异动':filter.value==='watch'?'关注提醒':states[filter.value as keyof typeof states]
+  return `全部公开品规 · 截至 ${data.value?.alert_end??'暂无报价'} 的近 90 天 · ${status} · ${risk.value==='all'?'全部等级':levels[risk.value]}`
+})
 const watched=computed(()=>data.value?.catalog.filter(r=>data.value?.watch[r.code])??[])
 const role=computed(()=>data.value?.user.role)
 const label=(r:Item)=>[r.herb,r.market,r.origin,r.specification].join(' · ')
@@ -34,7 +42,7 @@ watch(item,r=>{
   category.value=entry?.category??''
   threshold.value=(r && data.value?.watch[r.code])||5
 })
-watch(filter,()=>{limit.value=10})
+watch([filter,risk],()=>{limit.value=10;focus.value=note.value=''})
 async function submit(path='',body:unknown={},success='已保存'){
   if(busy.value)return
   busy.value=true
@@ -167,15 +175,22 @@ onMounted(()=>submit())
     </section>
     <section class="box">
       <div class="row between"><h2>异动预警中心 · {{visible.length}} 条</h2>
-        <select v-model="filter" aria-label="预警筛选"><option value="all">全部异动</option><option value="watch">关注提醒</option><option v-for="(v,k) in states" :key="k" :value="k">{{v}}</option></select>
+        <div class="row"><select v-if="data.alert_end!==undefined" v-model="risk" aria-label="风险筛选"><option value="all">全部等级</option><option v-for="(v,k) in levels" :key="k" :value="k">{{v}}</option></select>
+        <select v-model="filter" aria-label="预警筛选"><option value="all">全部异动</option><option value="watch">关注提醒</option><option v-for="(v,k) in states" :key="k" :value="k">{{v}}</option></select></div>
       </div>
+      <RiskEvaluation v-if="data.alert_end!==undefined" :rows="visible" :scope="scope" reviews />
       <p v-if="!visible.length">暂无符合条件的记录。</p>
       <article class="line" v-for="a in visible.slice(0,limit)" :key="a.key">
         <div class="row between">
           <div><b>{{label(a)}}</b><p class="sub">{{a.date}} · {{Number(a.previous_price)}} → {{Number(a.price)}} 元 · {{a.rules.join(' / ')}}</p></div>
-          <div class="row"><b>{{a.change_percent}}%</b><span class="pill">{{a.watched?'已关注 · ':''}}{{states[a.status]}}</span>
+          <div class="row"><strong v-if="a.risk" class="grade" :class="a.risk.level">{{levels[a.risk.level]}}</strong><b>{{a.change_percent}}%</b><span class="pill">{{a.watched?'已关注 · ':''}}{{states[a.status]}}</span>
             <button @click="focus=focus===a.key?'':a.key;note=''">{{role==='analyst'?'复核':'反馈'}}</button></div>
         </div>
+        <details v-if="a.risk" class="reading"><summary>异动解读与复核建议</summary>
+          <p>{{a.risk.summary}}{{a.risk.action}}</p>
+          <p class="sub">第 7 天回看 · {{outcome(a)}}</p>
+          <a :href="'/anomalies?herb='+a.herb_id+'&series='+a.series_id+'&end_date='+data.alert_end+'&event='+a.date">查看该日统计依据与智能解读 →</a>
+        </details>
         <p v-if="a.note">复核意见 · {{a.note}}</p>
         <p v-for="(f,i) in a.feedback" :key="i" class="sub">反馈 · {{f}}</p>
         <form v-if="focus===a.key" class="fields" @submit.prevent="role==='analyst'?submit('review',{event:a.key,status:resolution,note}):submit('feedback',{event:a.key,note})">
@@ -197,6 +212,9 @@ onMounted(()=>submit())
 </section>
 </template>
 <style scoped>
+@import '../styles/risk.css';
+.reading {margin-top:10px;color:var(--color-primary)}
+.reading p {margin:8px 0}
 .brief {white-space:pre-line;overflow-wrap:anywhere}
 .draft {background:#f4f8fb;border-color:#bdd7e9}
 .auth {width:min(100%,440px);margin:4vh auto;box-shadow:0 18px 70px #1745700d}

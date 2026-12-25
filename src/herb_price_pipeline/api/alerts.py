@@ -11,23 +11,32 @@ import httpx
 from fastapi import HTTPException
 
 from .anomalies import detect_anomalies
+from .anomaly_report import LOOKBACK, assess, follow_up
 from .quality import catalog
 from .research import recent, research
 
 
 def events(session, mapping):
-    end, series = recent(session, 151)
+    return _scan(session, mapping)[1]
+
+
+def _scan(session, mapping):
+    end, series = recent(session, 90 + LOOKBACK)
     if not end:
-        return []
+        return None, []
     rows = []
     for item in mapping:
         points = series[item["series_id"]]
         matches, *_ = detect_anomalies(points, end - timedelta(days=89), end)
+        prices = {p.quote_date: p.price for p in points}
         for event in matches:
             data = event.model_dump(mode="json")
             key = hashlib.sha256(json.dumps([item["code"], data], sort_keys=True).encode()).hexdigest()
-            rows.append(dict(**item, **data, key=key))
-    return sorted(rows, key=lambda r: r["date"], reverse=True)
+            # Preserve the original event key across interpretation and follow-up changes.
+            rows.append(dict(**item, **data, key=key,
+                             risk=assess(event, prices, item["series_id"]),
+                             follow_up=follow_up(event, prices, end)))
+    return end, sorted(rows, key=lambda r: r["date"], reverse=True)
 
 
 def inbox(db, user, session, mapping):
@@ -39,7 +48,7 @@ def inbox(db, user, session, mapping):
     for row in db.execute("SELECT * FROM feedback"):
         if user["role"] == "analyst" or user["id"] == row["owner"]:
             feedback.setdefault(row["event"], []).append(row["note"])
-    rows = events(session, mapping)
+    end, rows = _scan(session, mapping)
     for row in rows:
         key = row["key"]
         review = reviews.get(key)
@@ -55,7 +64,7 @@ def inbox(db, user, session, mapping):
             feedback=feedback.get(key, []),
             watched=threshold is not None and change >= Decimal(str(threshold)),
         )
-    return {"watch": watching, "alerts": rows}
+    return {"watch": watching, "alerts": rows, "alert_end": end}
 
 
 def validate(session, key):

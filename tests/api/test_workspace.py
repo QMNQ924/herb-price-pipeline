@@ -347,3 +347,39 @@ def test_flat_primary_quotes_and_historical_events_remain_distinct(monkeypatch):
     result = alerts.generate(day, message, context)
     assert result["mode"] == "template"
     assert result["text"] == message
+
+def test_anomaly_reading_is_bound_to_event_and_excludes_future_data(
+    site, monkeypatch, session_factory, catalog_data,
+):
+    import httpx
+    from tests.api.test_anomalies import prices, replace_observations
+
+    sid = catalog_data.anguo_series_id
+    rows = prices(100, "120")
+    replace_observations(session_factory, sid, rows)
+    monkeypatch.setenv("HERB_LOCAL_MODEL", "qwen2.5:3b")
+    report = site.get("/api/v1/anomalies/report", params={"series_id": sid})
+    assert report.status_code == 200
+    event = report.json()["items"][0]
+    site.post(BASE + "/register", json=USER)
+    inbox = site.get(BASE).json()
+    assert inbox["alerts"][0]["risk"] == event["risk"]
+    assert inbox["alerts"][0]["follow_up"] == event["follow_up"]
+    assert inbox["alert_end"] == event["date"]
+    url = f"/api/v1/profile/{sid}/anomalies/{event['date']}"
+    version = {"version": event["risk"]["version"]}
+    reply = "最新报价与七天前、三十天前和九十天前相比均上涨。"
+
+    def generate(client, url, *, json):
+        assert "120" not in json["prompt"] and "党参" not in json["prompt"]
+        return httpx.Response(200, request=httpx.Request("POST", url),
+                              json={"done": True, "response": reply})
+
+    monkeypatch.setattr(httpx.Client, "post", generate)
+    result = site.request("POST", url, json=version).json()
+    assert result["mode"] == "local" and "异动日报价" in result["text"]
+    reply = "最新报价与七天前、三十天前和九十天前相比均下跌。"
+    assert site.request("POST", url, json=version).json()["mode"] == "template"
+    replace_observations(session_factory, sid, prices(100, "130"))
+    assert site.request("POST", url, json=version).status_code == 409
+    assert site.request("POST", url, json=version, headers={"X-Herb-Client": ""}).status_code == 403

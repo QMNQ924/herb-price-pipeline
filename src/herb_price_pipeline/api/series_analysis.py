@@ -15,6 +15,7 @@ from sqlalchemy import text
 
 from . import alerts
 from .anomalies import get_anomalies
+from .anomaly_report import build_report as anomaly_report
 from .dependencies import get_db_session
 from .mining import mining_snapshot
 from .predictions import get_series_prediction
@@ -201,15 +202,35 @@ def interpret(series_id: int, body: Interpretation, request: Request, response: 
     data = build_report(session, request.app.state.data_root, series_id)
     if data["version"] != body.version:
         raise HTTPException(409, "行情或研究批次已更新，请重新分析")
+    return _interpret_changes(session, data, body.version)
+
+
+@router.post("/{series_id}/anomalies/{day}")
+def interpret_event(series_id: int, day: date, body: Interpretation, request: Request,
+                    response: Response, session=Depends(get_db_session)):
+    response.headers["Cache-Control"] = "no-store"
+    if request.headers.get("X-Herb-Client") != "web":
+        raise HTTPException(403, "请从异动检测页发起解读")
+    report = anomaly_report(session, PriceRangeQuery(series_id=series_id, start_date=day, end_date=day))
+    if not report.items or report.items[0].risk.version != body.version:
+        raise HTTPException(409, "异动依据已变化，请刷新后重试")
+    risk = report.items[0].risk
+    result = _interpret_changes(session, dict(as_of=str(day), changes=risk.model_dump()["changes"]),
+                                body.version)
+    result["text"] = result["text"].replace("最新报价", "异动日报价")
+    return result
+
+
+def _interpret_changes(session, data, version):
     if all(c["change"] is None for c in data["changes"]):
-        return dict(mode="template", version=body.version, text="",
+        return dict(mode="template", version=version, text="",
                     notice="三个对照日均无有效报价，无法解读涨跌方向。")
     session.close()
     if not _model_lock.acquire(blocking=False):
         raise HTTPException(429, "正在解读其他品规，请稍后重试")
     try:
         result = alerts.generate(data["as_of"], "", _context(data), single_series=True)
-        return dict(mode=result["mode"], version=body.version, text=result["text"],
+        return dict(mode=result["mode"], version=version, text=result["text"],
                     notice=result["notice"])
     finally:
         _model_lock.release()

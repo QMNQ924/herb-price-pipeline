@@ -10,8 +10,10 @@ afterEach(() => vi.restoreAllMocks())
 const combination = { series_id: 101, market_id: 10, market_code: 'bozhou', market_name: '亳州',
   origin_id: 20, origin_code: 'gansu', origin_name: '甘肃', specification_id: 30, specification_name: '统货' }
 const event = { date: '2026-10-02', price: '110', previous_price: '100', change_percent: '10.00',
+  risk: {level:'medium', summary:'单日上涨 10.00%，超出双规则区间。', action:'核对相邻报价', version:'v1',
+    changes:[{days:7,change:10}]}, follow_up:{state:'pending',date:'2026-10-09',price:null},
   reference_count: 60, rules: ['3sigma', 'iqr'], sigma_lower: 0, sigma_upper: 0, iqr_lower: 0, iqr_upper: 0 }
-const payload = { series_id: 101, context: { herb: '党参', market: '亳州', origin: '甘肃', specification: '统货' },
+const payload = { model_enabled:true, series_id: 101, context: { herb: '党参', market: '亳州', origin: '甘肃', specification: '统货' },
   start_date: '2026-10-01', end_date: '2026-10-03', data_as_of: '2026-10-03', rule_version: 'daily-returns-v1',
   reference_days: 60, min_reference_count: 30, min_change_percent: 5, evaluated_days: 3,
   skipped_gap_days: 0, skipped_reference_days: 0,
@@ -87,20 +89,20 @@ it('restores dates when navigating to another query on the same route', async ()
   await flushPromises()
   expect((wrapper.get('input[name="开始日期"]').element as HTMLInputElement).value).toBe('2026-09-01')
   expect((wrapper.get('input[name="结束日期"]').element as HTMLInputElement).value).toBe('2026-09-30')
-  expect(apiClient.get).toHaveBeenLastCalledWith('/anomalies', expect.objectContaining({
+  expect(apiClient.get).toHaveBeenLastCalledWith('/anomalies/report', expect.objectContaining({
     params: { series_id: 101, start_date: '2026-09-01', end_date: '2026-09-30' },
   }))
 })
 
 it('reflects invalid dates in the URL without sending a detection request', async () => {
   const wrapper = await page()
-  const before = vi.mocked(apiClient.get).mock.calls.filter(([url]) => url === '/anomalies').length
+  const before = vi.mocked(apiClient.get).mock.calls.filter(([url]) => url === '/anomalies/report').length
   await wrapper.get('input[name="开始日期"]').setValue('2026-10-03')
   await wrapper.get('input[name="结束日期"]').setValue('2026-10-01')
   await flushPromises()
   expect(pageRouter(wrapper).currentRoute.value.query).toMatchObject({ start_date: '2026-10-03', end_date: '2026-10-01' })
   expect(wrapper.get('[role="alert"]').text()).toContain('开始日期不能晚于结束日期')
-  expect(vi.mocked(apiClient.get).mock.calls.filter(([url]) => url === '/anomalies')).toHaveLength(before + 1)
+  expect(vi.mocked(apiClient.get).mock.calls.filter(([url]) => url === '/anomalies/report')).toHaveLength(before + 1)
 })
 
 it('preserves a complete incoming link while initial filters are loading', async () => {
@@ -113,7 +115,7 @@ it('preserves a complete incoming link while initial filters are loading', async
   const url = '/anomalies?herb=1&series=101&start_date=2026-10-01&end_date=2026-10-03'
   const wrapper = await mountAt(url)
   expect(pageRouter(wrapper).currentRoute.value.fullPath).toBe(url)
-  expect(vi.mocked(apiClient.get).mock.calls.some(([path]) => path === '/anomalies')).toBe(false)
+  expect(vi.mocked(apiClient.get).mock.calls.some(([path]) => path === '/anomalies/report')).toBe(false)
   pending.resolve({ data: { combinations: [combination] } })
   await flushPromises()
   expect(pageRouter(wrapper).currentRoute.value.fullPath).toBe(url)
@@ -172,4 +174,60 @@ it('shows a retry when the endpoint fails', async () => {
   const wrapper = await page(payload, true)
   expect(wrapper.get('[role="alert"]').text()).toContain('请求失败')
   expect(wrapper.text()).toContain('重新加载')
+})
+
+it('shows a graded reading and drops late model text when changing the range', async () => {
+  const pending = deferred<{data:{version:string;mode:string;text:string;notice:string}}>()
+  vi.spyOn(apiClient,'post').mockReturnValue(pending.promise)
+  const wrapper = await page()
+  expect(wrapper.text()).toContain('中风险')
+  expect(wrapper.text()).toContain('效果评价')
+  expect(wrapper.text()).toContain('核对相邻报价')
+  expect(wrapper.text()).toContain('导出报告')
+  await wrapper.get('[data-interpret]').trigger('click')
+  expect(apiClient.post).toHaveBeenCalledWith('/profile/101/anomalies/2026-10-02',
+    {version:'v1'},expect.objectContaining({headers:{'X-Herb-Client':'web'}}))
+  await wrapper.get('input[name="开始日期"]').setValue('2026-10-02')
+  await flushPromises()
+  pending.resolve({data:{version:'v1',mode:'local',text:'过期内容',notice:''}})
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('过期内容')
+})
+
+it('keeps the original detector usable when the running API predates reports', async ()=>{
+  const {model_enabled,...original}=payload
+  const {risk,follow_up,...hit}=event
+  const legacy={...original,items:[hit]}
+  const {ApiFailure}=await import('../src/api/client')
+  vi.spyOn(apiClient,'get').mockImplementation(async url=>{
+    if(url==='/herbs') return {data:[{id:1,name:'党参',primary_series_id:101}]}
+    if(url==='/herbs/1/filters') return {data:{combinations:[combination]}}
+    if(url==='/anomalies/report') throw new ApiFailure('missing',{status:404})
+    return {data:legacy}
+  })
+  const wrapper=await mountAt('/anomalies?herb=1&series=101')
+  expect(wrapper.text()).toContain('重新启动')
+  expect(wrapper.text()).toContain('10.00%')
+  expect(wrapper.find('[data-export]').exists()).toBe(false)
+})
+
+it('counts validated readings separately from fallbacks', async ()=>{
+  vi.spyOn(apiClient,'post').mockResolvedValueOnce({data:{version:'v1',mode:'template',text:'',notice:'未通过校验'}})
+    .mockResolvedValueOnce({data:{version:'v1',mode:'local',text:'异动日报价较七天前上涨。',notice:'本地模型'}})
+  const wrapper=await page()
+  await wrapper.get('[data-interpret]').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('校验通过 0 条')
+  await wrapper.get('[data-interpret]').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('校验通过 1 条')
+  expect(wrapper.text()).toContain('异动日报价较七天前上涨。')
+})
+
+it('opens a linked historical event without cutting off the follow-up window', async ()=>{
+  const wrapper=await page({...payload,items:[{...event,date:'2026-10-03'},event]})
+  await pageRouter(wrapper).push('/anomalies?herb=1&series=101&end_date=2026-10-10&event=2026-10-02')
+  await flushPromises()
+  expect(wrapper.get('[data-selected-event]').text()).toContain('2026-10-02')
+  expect(pageRouter(wrapper).currentRoute.value.query.end_date).toBe('2026-10-10')
 })
