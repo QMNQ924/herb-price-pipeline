@@ -144,6 +144,12 @@ def detect_anomalies(
 
 
 def get_anomalies(session: Session, query: PriceRangeQuery) -> AnomalyResponse:
+    return anomaly_window(session, query)[0]
+
+
+def anomaly_window(
+    session: Session, query: PriceRangeQuery, history_days: int = REFERENCE_DAYS + 1,
+) -> tuple[AnomalyResponse, list[ObservationPoint]]:
     _validate_date_range(query.start_date, query.end_date)
     herb_name = _ensure_public_series(session, query.series_id)
     latest = session.scalar(select(func.max(PriceObservation.quote_date)).where(
@@ -162,7 +168,7 @@ def get_anomalies(session: Session, query: PriceRangeQuery) -> AnomalyResponse:
         .where(PriceSeries.id == query.series_id)).one()
     # The return at start - 60 requires the price from start - 61.
     observations = _load_observations(session, query.series_id,
-                                     _days_before(start_date, REFERENCE_DAYS + 1), end_date)
+                                     _days_before(start_date, history_days), end_date)
     items, evaluated, skipped_gap, skipped_reference = detect_anomalies(observations, start_date, end_date)
     return AnomalyResponse(series_id=query.series_id,
         context=AnomalyContext(herb=herb_name, market=identity.market, origin=identity.origin,
@@ -170,7 +176,7 @@ def get_anomalies(session: Session, query: PriceRangeQuery) -> AnomalyResponse:
         start_date=start_date, end_date=end_date, data_as_of=latest,
         evaluated_days=evaluated, skipped_gap_days=skipped_gap, skipped_reference_days=skipped_reference,
         points=[AnomalyPoint(date=point.quote_date, price=_format_price(point.price))
-                for point in observations if start_date <= point.quote_date <= end_date], items=items)
+                for point in observations if start_date <= point.quote_date <= end_date], items=items), observations
 
 
 @router.get("", response_model=AnomalyResponse,

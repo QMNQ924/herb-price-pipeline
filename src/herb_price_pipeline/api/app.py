@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.anomalies import router as anomalies_router
+from herb_price_pipeline.api.anomaly_report import router as report_router
 from herb_price_pipeline.api.catalog import router as catalog_router
 from herb_price_pipeline.api.comparison import router as comparison_router
 from herb_price_pipeline.api.dashboard import router as dashboard_router
@@ -127,6 +128,7 @@ def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
     application.include_router(catalog_router)
     application.include_router(pricing_router)
     application.include_router(anomalies_router)
+    application.include_router(report_router)
     application.include_router(exports_router)
     application.include_router(predictions_router)
     application.include_router(comparison_router)

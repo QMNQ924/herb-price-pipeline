@@ -1,0 +1,4 @@
+.grade {display:inline-block;font-size:13px;line-height:1.6;padding:3px 10px;border-radius:6px;font-weight:600;white-space:nowrap}
+.grade.high {color:#982f24;background:#fce8e5}
+.grade.medium {color:#865106;background:#fff2d7}
+.grade.low {color:#236454;background:#e1f1e9}
