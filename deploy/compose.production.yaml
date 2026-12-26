@@ -3,7 +3,9 @@ services:
     image: herb-price-api:${RELEASE_SHA:?RELEASE_SHA is required}
     environment:
       HERB_PREDICTION_BUNDLE: /app/data/forecasts/current.json
+      HERB_SOURCE_QUOTES: /app/data/source-quotes/public.sqlite3
     volumes:
+      - /opt/herb-price-pipeline/source-quotes:/app/data/source-quotes:ro
       - /opt/herb-price-releases/20261108-candidate/data/forecasts:/app/data/forecasts:ro
   nginx:
     image: herb-price-web:${RELEASE_SHA:?RELEASE_SHA is required}

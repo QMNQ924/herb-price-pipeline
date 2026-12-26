@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { apiClient, isRequestCanceled, normalizeApiFailure } from '../api/client'
 import type { PaginatedPriceDetails } from '../api/types'
+import SourceQuotes from '../components/SourceQuotes.vue'
 import SeriesFilters from '../components/SeriesFilters.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
 import { compactQuery, dateRangeIsValid, queryDate, queryPage } from '../lib/exploration'
@@ -35,6 +36,7 @@ const exportHref = computed(() => `/api/v1/exports/prices.csv?${new URLSearchPar
 }) as Record<string, string>).toString()}`)
 
 function syncUrl(): void {
+  if (route.query.source === 'kmzyw' || route.query.source === 'yt1998') return
   void router.replace({ query: compactQuery({
     herb: selection.herbId.value,
     market: selection.marketId.value,
@@ -123,8 +125,9 @@ onBeforeUnmount(cancelRequest)
     <header class="page-heading">
       <p class="eyebrow">公开行情</p>
       <h1>数据明细</h1>
-      <p>查看当前筛选条件下的逐日公开价格</p>
+      <p>按来源查看日度报价与来源提供的月度报价</p>
     </header>
+    <SourceQuotes :current-herb="herbs.find(h => h.id === herbId)?.name">
 
     <div v-if="herbsError" class="state-card" role="alert">
       <span>{{ herbsError }}</span>
@@ -182,6 +185,7 @@ onBeforeUnmount(cancelRequest)
         <button type="button" name="下一页" :disabled="!details.has_next" @click="nextPage">下一页</button>
       </nav>
     </template>
+    </SourceQuotes>
   </section>
 </template>
 
