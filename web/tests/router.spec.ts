@@ -72,6 +72,18 @@ describe('公开页面路由', () => {
     expect(wrapper.get('h1').text()).toBe(path === '/' ? '中药材行情，一站看清。' : title)
   })
 
+  it('被取消的首页跳转不会覆盖跨站报价页的标签标题', async () => {
+    await router.push('/source-comparison')
+    const remove = router.beforeEach(to => to.path !== '/')
+    try {
+      await router.push('/')
+      expect(router.currentRoute.value.path).toBe('/source-comparison')
+      expect(document.title).toBe('跨站报价对照 - 中药材价格行情')
+    } finally {
+      remove()
+    }
+  })
+
   it('导航后把中文页面标题写入文档标题', async () => {
     await router.push('/prices')
     await router.isReady()

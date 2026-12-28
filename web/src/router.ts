@@ -50,8 +50,8 @@ const router = createRouter({
   routes,
 })
 
-router.afterEach((route) => {
-  if (typeof route.meta.title === 'string') {
+router.afterEach((route, _from, failure) => {
+  if (!failure && typeof route.meta.title === 'string') {
     document.title = `${route.meta.title} - 中药材价格行情`
   }
 })
