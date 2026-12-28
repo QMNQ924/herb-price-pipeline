@@ -26,6 +26,12 @@ export const routes = [
     meta: { title: '市场对比' },
   },
   {
+    path: '/source-comparison',
+    name: 'source-comparison',
+    component: () => import('./views/SourceComparisonView.vue'),
+    meta: { title: '跨站报价对照' },
+  },
+  {
     path: '/data',
     name: 'data',
     component: () => import('./views/DataView.vue'),

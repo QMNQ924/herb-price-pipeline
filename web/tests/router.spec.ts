@@ -36,12 +36,13 @@ const expectedRoutes = [
   { path: '/', name: 'dashboard', title: '行情总览' },
   { path: '/prices', name: 'prices', title: '历史价格' },
   { path: '/comparison', name: 'comparison', title: '市场对比' },
+  { path: '/source-comparison', name: 'source-comparison', title: '跨站报价对照' },
   { path: '/data', name: 'data', title: '数据明细' },
   { path: '/prediction', name: 'prediction', title: '价格预测' },
 ] as const
 
 describe('公开页面路由', () => {
-  it('只包含六条指定路由及对应中文标题', () => {
+  it('包含主站指定路由及对应中文标题', () => {
     expect(
       routes.map((route) => ({
         path: route.path,

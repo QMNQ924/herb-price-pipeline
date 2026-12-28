@@ -9,6 +9,7 @@ const navItems = [
   { label: '行情总览', path: '/' },
   { label: '历史价格', path: '/prices' },
   { label: '市场对比', path: '/comparison' },
+  { label: '跨站报价对照', path: '/source-comparison' },
   { label: '价格预测', path: '/prediction' },
   { label: '异动检测', path: '/anomalies' },
   { label: '数据明细', path: '/data' },
@@ -67,7 +68,7 @@ function createTestRouter(initialPath = '/') {
 }
 
 describe('AppHeader', () => {
-  it('按产品顺序显示品牌与六个中文入口', async () => {
+  it('按产品顺序显示品牌与主站菜单', async () => {
     const router = await createTestRouter()
     const wrapper = mount(AppHeader, { global: { plugins: [router], stubs: { teleport: true } } })
     const links = wrapper.findAll('[data-nav-link]')

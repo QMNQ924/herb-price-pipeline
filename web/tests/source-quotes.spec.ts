@@ -5,7 +5,7 @@ import SourceQuotes from '../src/components/SourceQuotes.vue'
 import { apiClient } from '../src/api/client'
 
 it('keeps daily, monthly, and provider selections separate', async () => {
-  const router=createRouter({history:createMemoryHistory(),routes:[{path:'/data',component:SourceQuotes}]})
+  const router=createRouter({history:createMemoryHistory(),routes:[{path:'/data',component:SourceQuotes},{path:'/source-comparison',component:SourceQuotes}]})
   await router.push('/data')
   const get=vi.spyOn(apiClient,'get').mockImplementation(async url=>{
     const source=url.split('/')[2]
@@ -18,6 +18,7 @@ it('keeps daily, monthly, and provider selections separate', async () => {
   const view=mount(SourceQuotes,{global:{plugins:[router]},slots:{default:'原行情'}})
   try {
     const picker=view.get('select')
+    expect(view.get('a[href="/source-comparison"]').text()).toContain('跨站报价对照')
     await picker.setValue('kmzyw'); await flushPromises()
     expect(view.text()).toContain('35.00 元/千克')
     await view.findAll('select')[2].setValue('monthly'); await flushPromises()

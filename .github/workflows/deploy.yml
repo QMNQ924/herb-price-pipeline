@@ -75,5 +75,6 @@ jobs:
             curl -fsS 'http://127.0.0.1/api/v1/prices/summary?series_id=1' > /dev/null
             curl -fsS 'http://127.0.0.1/api/v1/dashboard?herb_id=1&trend_range=all' > /dev/null
             curl -fsS 'http://127.0.0.1/api/v1/predictions/1' > /dev/null
+            curl -fsS 'http://127.0.0.1/api/v1/sources/comparison' > /dev/null
             echo "deploy-ok $1"
           REMOTE

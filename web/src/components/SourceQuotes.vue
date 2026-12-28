@@ -100,6 +100,7 @@ function download(){
         <option v-for="(name,key) in labels" :key="key" :value="key">{{ name }}</option>
       </select>
     </label>
+    <RouterLink class="comparison-link" to="/source-comparison">跨站报价对照</RouterLink>
     <template v-if="source!=='zyctd' && catalogue.length">
       <label>药材<select v-model="herb"><option v-for="h in herbs" :key="h">{{ h }}</option></select></label>
       <label v-if="source==='kmzyw'">报价频率<select v-model="frequency">
@@ -147,6 +148,7 @@ function download(){
 </template>
 
 <style scoped>
+.comparison-link{color:var(--color-primary-dark);font-size:.9rem;line-height:42px;font-weight:600;text-underline-offset:4px}
 .source-bar,.quote-summary,.source-pages{display:flex;align-items:end;gap:16px;flex-wrap:wrap}
 .source-bar,.quote-summary,.quotes-table{min-width:0;border:1px solid var(--color-line);border-radius:var(--radius-card);background:var(--color-surface);padding:18px}
 label{display:grid;gap:7px;font-size:.875rem;color:var(--color-muted-strong);font-weight:600;flex:1 1 145px;min-width:0;max-width:270px}
