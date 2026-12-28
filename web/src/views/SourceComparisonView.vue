@@ -2,15 +2,16 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { apiClient } from '../api/client'
 import SourceComparisonTrend from '../components/SourceComparisonTrend.vue'
+import SourceOriginReference from '../components/SourceOriginReference.vue'
 import {
   calendar, distinct, downloadCsv, exportQuotes, prices, quoteCount, sortText,
-  sources, unitText, weeklySource, type ComparisonReport, type Group,
+  sources, spread, unitText, weeklySource, type ComparisonReport, type Group,
 } from '../lib/source-comparison'
 
 const report = shallowRef<ComparisonReport>()
 const loading = ref(true)
 const controller = new AbortController()
-const tab = ref<'market' | 'origin' | 'weekly'>('market')
+const tab = ref<'market' | 'reference' | 'origin' | 'weekly'>('market')
 const selected = shallowRef<Group | null>(null)
 const day = ref('')
 const herb = ref('')
@@ -31,11 +32,13 @@ const sites = computed(() => sources.map(site => {
 }))
 const rows = computed(() => groups.value.filter(g =>
   (!herb.value || g.herb === herb.value) && (!market.value || g.market === market.value) &&
-  (!coverage.value || Object.keys(g.units).length === Number(coverage.value))
+  (!coverage.value || quoteCount(g, day.value) === Number(coverage.value))
 ).sort((a, b) => quoteCount(b, day.value) - quoteCount(a, day.value)
   || sortText(a.herb, b.herb) || sortText(a.market, b.market)
   || sortText(a.origin, b.origin) || sortText(a.spec, b.spec)))
 const sameDay = computed(() => rows.value.filter(g => quoteCount(g, day.value) >= 2).length)
+const threeSites = computed(() => rows.value.filter(g => quoteCount(g, day.value) === 3).length)
+const dailyRows = computed(() => rows.value.map(group => ({ group, delta: spread(group, day.value) })))
 
 const origins = computed(() => report.value?.origins ?? [])
 const originDates = computed(() => distinct(origins.value.map(r => r.date)).reverse())
@@ -128,10 +131,12 @@ onBeforeUnmount(() => controller.abort())
     <template v-else>
       <nav aria-label="报价类型">
         <button id="marketTab" :aria-pressed="tab === 'market'" @click="tab = 'market'">市场日价</button>
+        <button v-if="report.baskets?.length" id="referenceTab" :aria-pressed="tab === 'reference'" @click="tab = 'reference'">同产地选规</button>
         <button id="originTab" :aria-pressed="tab === 'origin'" @click="tab = 'origin'">惠农网产地价</button>
         <button v-if="report.weekly" id="weeklyTab" :aria-pressed="tab === 'weekly'" @click="tab = 'weekly'">定西周报</button>
       </nav>
-      <div class="filters">
+      <SourceOriginReference v-if="tab === 'reference'" v-model:day="day" :baskets="report.baskets ?? []" :dates="schedule.dates" />
+      <div v-else class="filters">
         <template v-if="tab === 'market'">
           <label>报价日<select v-model="day" aria-label="报价日">
             <option v-for="d in schedule.dates" :key="d">{{ d }}</option>
@@ -143,7 +148,7 @@ onBeforeUnmount(() => controller.abort())
             <option value="">全部市场</option><option v-for="m in markets" :key="m">{{ m }}</option>
           </select></label>
           <label>品规覆盖<select v-model="coverage" aria-label="品规覆盖">
-            <option value="">全部来源</option><option value="3">三站匹配</option><option value="2">两站匹配</option>
+            <option value="">全部来源</option><option value="3">三站同日报价</option><option value="2">两站同日报价</option>
           </select></label>
         </template>
         <template v-else-if="tab === 'origin'">
@@ -167,18 +172,29 @@ onBeforeUnmount(() => controller.abort())
 
       <template v-if="tab === 'market'">
         <div class="summary">
-          <strong role="status">{{ count }} 个匹配品规，{{ sameDay }} 个有两站及以上同日报价</strong>
-          <span>各站保留原报单位。缺报表示当天无报价，— 表示未匹配该品规。</span>
+          <strong role="status">同日可比 {{ sameDay }} 个品规 · 三站 {{ threeSites }} 个 · 两站 {{ sameDay - threeSites }} 个</strong>
+          <span>价差为同日最高价减最低价，百分比以最低价为基准。</span>
         </div>
+        <details class="method">
+          <summary>匹配规则与单位依据<span v-if="report.unitVerifiedOn"> · {{ report.unitVerifiedOn }} 核验</span></summary>
+          <p>按药材、市场、产地、规格和报价日对照。成都市场对应成都荷花池，内蒙与内蒙古、牡丹皮抽芯90%与抽芯率90%按同名处理。统个与统、不同等级的报价在“同产地选规”中分别显示。</p>
+          <p v-if="report.unitVerifiedOn">
+            <a href="https://m.zyctd.com/jiage/xq131.html?areaId=341699&amp;mId=13416990001311600&amp;mbsId=13116&amp;priceType=day&amp;mbid=131" target="_blank" rel="noopener noreferrer">天地网市场日价 ↗</a>
+            标示元/公斤，<a href="https://www.yt1998.com/priceInfo.html" target="_blank" rel="noopener noreferrer">药通网市场价格 ↗</a>
+            标示元/kg，与康美中药网的元/千克等值。历史日价沿用核验时同品规的单位。
+          </p>
+          <p>缺报表示当日没有价格，— 表示本站未匹配此品规或无法计算价差。报价不足两站或单位待核时不计算价差。</p>
+        </details>
         <div v-if="count" :key="[day, herb, market, coverage].join()" class="table-wrap" tabindex="0">
           <table aria-label="同日市场报价" class="daily">
             <thead><tr>
               <th>药材</th><th>市场</th><th>产地</th><th>规格</th>
               <th v-for="s in sites" :key="s.key" class="number">{{ s.name }}<small>{{ s.unit }}</small></th>
+              <th class="number">价差<small>元/千克</small></th>
               <th>历史</th>
             </tr></thead>
             <tbody>
-              <tr v-for="g in rows" :key="[g.herb, g.market, g.origin, g.spec].join()">
+              <tr v-for="{ group: g, delta } in dailyRows" :key="[g.herb, g.market, g.origin, g.spec].join()">
                 <th scope="row">{{ g.herb }}<small>{{ g.market }} · {{ g.origin }} · {{ g.spec }}</small></th>
                 <td class="desktop">{{ g.market }}</td><td class="desktop">{{ g.origin }}</td><td class="desktop">{{ g.spec }}</td>
                 <td v-for="s in sites" :key="s.key" class="number" :data-site="s.name">
@@ -187,6 +203,10 @@ onBeforeUnmount(() => controller.abort())
                     <small :class="{ mobile: s.unit }">{{ unitText(g.units[s.key]) }}</small>
                   </template>
                   <span v-else>{{ Object.hasOwn(g.units, s.key) ? '缺报' : '—' }}</span>
+                </td>
+                <td class="number spread" data-site="价差">
+                  <template v-if="delta">{{ prices.format(delta.gap) }}<small>{{ delta.percent.toFixed(2) }}%</small></template>
+                  <span v-else>—</span>
                 </td>
                 <td class="action">
                   <button :aria-label="['看走势', g.herb, g.market, g.origin, g.spec].join(' ')" @click="selected = g">看走势</button>
@@ -217,7 +237,7 @@ onBeforeUnmount(() => controller.abort())
         </div>
       </template>
 
-      <template v-else>
+      <template v-else-if="tab === 'weekly'">
         <div class="summary">
           <strong role="status">{{ weeklySource }} · {{ count }} 个规格</strong>
           <span>单位为元/公斤，末期环比按最后两期计算。</span>
@@ -244,7 +264,7 @@ onBeforeUnmount(() => controller.abort())
           </table>
         </div>
       </template>
-      <p v-if="!count" class="notice" role="status">当前条件下暂无匹配报价，请调整筛选条件。</p>
+      <p v-if="tab !== 'reference' && !count" class="notice" role="status">当前条件下暂无匹配报价，请调整筛选条件。</p>
       <SourceComparisonTrend v-if="selected" :group="selected" :day="day" @close="selected = null" @export="exportTrend" />
     </template>
   </section>
@@ -273,6 +293,11 @@ select:hover, .reset:hover { border-color: var(--color-primary); }
 .primary:disabled { opacity: .5; cursor: default; }
 .summary { margin: 24px 0 12px; }
 .summary strong { font-size: 15px; font-weight: 600; }
+.method { font-size: 13px; margin: -4px 0 14px; color: var(--color-muted-strong); }
+.method summary { color: var(--color-primary); cursor: pointer; width: fit-content; }
+.method p { margin: 6px 0; }
+.spread { color: var(--color-primary-dark); font-weight: 600; }
+.daily tbody td { padding-block: 8px; }
 .links { margin-bottom: 14px; }
 .table-wrap { max-height: 68vh; overflow: auto; border: 1px solid var(--color-line); border-radius: var(--radius-card); }
 table { width: 100%; border-spacing: 0; text-align: left; }
@@ -312,14 +337,20 @@ tbody th small, .mobile { display: none; }
   .number { text-align: left; font-weight: 600; }
   .number::before { content: attr(data-site); display: block; font-size: 12px; font-weight: 400; color: var(--color-muted-strong); }
   .action { position: absolute; top: 4px; right: 12px; }
+  .daily tbody td { padding-block: 0; }
+  .spread { grid-column: 1/-1; display: flex; align-items: center; gap: 6px; border-top: 1px dashed var(--color-line); padding-top: 6px !important; }
+  .number.spread::before { content: '价差（元/千克）'; }
   .action button, .action a { display: inline-block; padding: 10px 0; }
   .origins .number { grid-column: 1/-1; }
   .weekly tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .weekly th { display: flex; gap: 8px; align-items: baseline; padding: 0; }
   .weekly th small { font-size: 14px; }
 }
+@media (max-width: 430px) {
+  nav { gap: 0; justify-content: space-between; }
+  nav button { font-size: clamp(12px, 3.5vw, 14px); }
+}
 @media (max-width: 370px) {
-  nav { gap: 12px; }
   .primary, select { padding: 0 4px; }
   tbody tr { padding: 10px 7px; }
   small { font-size: 11px; }

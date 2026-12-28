@@ -13,9 +13,17 @@ export interface Group {
   units: Partial<Record<Source, string | null>>
   quotes: Record<string, Partial<Record<Source, number>>>
 }
+export interface Basket {
+  herb: string
+  market: string
+  origin: string
+  offers: { source: Source; spec: string; unit: string | null; quotes: Record<string, number> }[]
+}
 export interface ComparisonReport {
   generated: string
+  unitVerifiedOn?: string
   groups: Group[]
+  baskets?: Basket[]
   origins: { product: string; date: string; place: string; price: string; unit: string; url: string }[]
   originCollected: string | null
   weekly?: {
@@ -34,6 +42,21 @@ export const distinct = (items: string[]) => [...new Set(items)].sort(sortText)
 
 export function quoteCount(group: Group, day: string) {
   return Object.keys(group.quotes[day] ?? {}).length
+}
+
+// Resolve up to four decimal places in integer ticks before subtracting.
+export function spread(group: Group, day: string) {
+  const values: number[] = []
+  for (const { key } of sources) {
+    const price = group.quotes[day]?.[key]
+    if (price == null) continue
+    if (group.units[key] !== '元/千克' || !Number.isFinite(price) || price <= 0) return null
+    values.push(Math.round(price * 10000))
+  }
+  const low = Math.min(...values)
+  if (values.length < 2 || low === 0) return null
+  const diff = Math.max(...values) - low
+  return { gap: diff / 10000, percent: Math.round(diff * 10000 / low) / 100 }
 }
 
 // Choose the latest date with the widest same-spec coverage, even if a site has a newer quote.
@@ -74,7 +97,8 @@ export function exportQuotes(name: string, entries: { group: Group; date: string
       const price = group.quotes[date]?.[key]
       return [price ?? '', unitText(group.units[key]), price == null ? '缺报' : '有报价']
     })
-    return [date, group.herb, group.market, group.origin, group.spec, ...columns]
+    const delta = spread(group, date)
+    return [date, group.herb, group.market, group.origin, group.spec, ...columns, delta?.gap ?? '', delta?.percent ?? '']
   })
-  downloadCsv(name, [['日期', '药材', '市场', '产地', '规格', ...headers], ...rows])
+  downloadCsv(name, [['日期', '药材', '市场', '产地', '规格', ...headers, '价差（元/千克）', '相对价差（%）'], ...rows])
 }

@@ -67,9 +67,39 @@ class WeeklySample(ReportFields):
         return self
 
 
+class ReferenceOffer(ReportFields):
+    source: Provider
+    unit: str | None
+    spec: str
+    quotes: dict[Date, Price] = Field(min_length=1)
+
+
+class ReferenceBasket(ReportFields):
+    herb: str
+    market: str
+    origin: str
+    offers: list[ReferenceOffer] = Field(min_length=3)
+
+    @model_validator(mode="after")
+    def unique_offers_with_overlap(self):
+        days = {}
+        seen = set()
+        for offer in self.offers:
+            key = offer.source, offer.spec
+            if key in seen:
+                raise ValueError("duplicate source specification")
+            seen.add(key)
+            days.setdefault(offer.source, set()).update(offer.quotes)
+        if len(days) != 3 or not set.intersection(*days.values()):
+            raise ValueError("no common reference day")
+        return self
+
+
 class ComparisonData(ReportFields):
     generated: str
     groups: list[QuoteGroup] = Field(min_length=1)
+    baskets: list[ReferenceBasket] = Field(default_factory=list)
+    unitVerifiedOn: Date | None = None
     origins: list[OriginQuote]
     originCollected: Date | None
     weekly: WeeklySample | None = None

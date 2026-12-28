@@ -72,6 +72,25 @@ def test_local_data_root_and_older_payload(monkeypatch, tmp_path, sample):
     assert TestClient(app).get(URL).json() == sample
 
 
+def test_origin_selection_and_unit_verification(monkeypatch, tmp_path, sample):
+    path = tmp_path / "comparison.html"
+    monkeypatch.setenv("HERB_SOURCE_COMPARISON", str(path))
+    sample["unitVerifiedOn"] = "2026-12-28"
+    offers = [dict(source=source, unit="元/千克", spec="统", quotes={"2026-12-27": 10})
+              for source in ("zyctd", "kmzyw", "yt1998")]
+    sample["baskets"] = [dict(herb="麦冬", market="亳州市场", origin="湖北", offers=offers)]
+    client = TestClient(create_app())
+    publish(path, sample)
+    assert client.get(URL).json() == sample
+    offers.append(offers[0])
+    publish(path, sample)
+    assert client.get(URL).status_code == 503
+    offers.pop()
+    offers[0]["quotes"] = {"2026-12-26": 11}
+    publish(path, sample)
+    assert client.get(URL).status_code == 503
+
+
 @pytest.mark.parametrize("issue", [
     "missing", "broken_html", "invalid_json", "unexpected_field", "bad_quote",
     "bad_source", "invalid_url", "weekly_length", "non_finite", "no_groups",
