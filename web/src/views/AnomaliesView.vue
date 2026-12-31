@@ -4,6 +4,9 @@ import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { apiClient, ApiFailure, isRequestCanceled, normalizeApiFailure } from '../api/client'
 import type { AnomalyResponse } from '../api/types'
 import RiskEvaluation from '../components/RiskEvaluation.vue'
+import reviewA from '../alert-study/published/01_独立盲审A.html?url'
+import reviewB from '../alert-study/published/02_独立盲审B.html?url'
+import organize from '../alert-study/published/03_评价与争议复核.html?url'
 import { comparisons, levels, outcome, policy, type AnomalyReport } from '../lib/anomaly-report'
 import SeriesFilters from '../components/SeriesFilters.vue'
 import { useSeriesSelection } from '../composables/useSeriesSelection'
@@ -199,6 +202,15 @@ onBeforeUnmount(() => { request += 1; routeRestore += 1; controller?.abort(); ca
     <header><h1>异动检测</h1><p>查看显著涨跌、复核优先级与第 7 天的报价变化</p>
       <a :href="'/workspace?series='+(seriesId??'')">进入预警中心，查看全站分级与人工复核 →</a>
       <a v-if="report" class="jump" href="#evaluation">效果评价与报告导出 ↓</a>
+        <details class="blind-study">
+          <summary>人工标注实验与预警指标</summary>
+          <p>2026-09-28 至 12-26 · 全站 124 次变价。请分别交给两位复核人，勿向复核人展示系统判断或后续价格。</p>
+          <div>
+            <a :href="reviewA" download="01_独立盲审A.html">下载盲审 A</a>
+            <a :href="reviewB" download="02_独立盲审B.html">下载盲审 B</a>
+            <a :href="organize" target="_blank" rel="noopener">导入标注与计算 F1 ↗</a>
+          </div>
+        </details>
     </header>
     <div v-if="herbsError" class="panel" role="alert">{{ herbsError }} <button @click="selection.loadHerbs">重新加载药材</button></div>
     <SeriesFilters v-else :herbs="herbs" :filters="filters" :herb-id="herbId" :market-id="marketId"
@@ -294,6 +306,9 @@ onBeforeUnmount(() => { request += 1; routeRestore += 1; controller?.abort(); ca
 .heading {display:flex;flex-wrap:wrap;align-items:center;gap:14px}
 .heading h2 {margin:0}
 .jump {display:inline-block;margin-left:14px}
+.blind-study{margin-top:14px;border:1px solid #d8e5de;background:#f7faf8;padding:14px 16px;border-radius:12px;font-size:14px}
+.blind-study summary{cursor:pointer;font-weight:600;color:var(--color-primary)}
+.blind-study div{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:10px}
 .panel.insight {background:linear-gradient(110deg,var(--color-primary-soft),white);border-left:4px solid var(--color-primary)}
 .move {font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;margin:12px 0}
 .rise {color:var(--color-up);margin-left:12px}

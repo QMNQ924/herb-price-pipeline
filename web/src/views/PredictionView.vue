@@ -129,6 +129,11 @@ onBeforeUnmount(() => {
         <div class="hero-badge">核心功能</div>
         <h1>价格预测</h1>
         <p>结合历史行情，查看价格预测及其验证表现</p>
+        <div class="research-links">
+          <a :href="herbId ? '/research?herb='+herbId : '/research'">两阶段月度预测</a>
+          <a href="/research?tab=factors">特征重要性</a>
+          <a href="/research?tab=compare">模型对比</a>
+        </div>
       </div>
       <HerbSelector :model-value="herbId" :herbs="herbs" :loading="herbsLoading" @update:model-value="selectHerb" />
     </header>
@@ -240,6 +245,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .prediction-page { display: grid; gap: var(--space-8); }
+.research-links { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:16px; font-size:14px; }
+.research-links a { color:var(--color-primary); font-weight:600; text-underline-offset:4px; }
 
 /* Hero */
 .page-hero {

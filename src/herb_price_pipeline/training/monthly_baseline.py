@@ -97,29 +97,41 @@ def coverage_table(monthly, selected_count=8):
     return coverage
 
 
-def build_pairs(monthly):
+def build_pairs(monthly, *, horizons=(1, 3)):
+    if not horizons or len(set(horizons)) != len(horizons) or not set(horizons) <= {1, 2, 3}:
+        raise ValueError("expected distinct calendar horizons in 1..3")
+    # Each calendar computation is shared across series with the same origin.
+    dates, offsets = {}, {}
+    for month in monthly.month.unique():
+        period = pd.Period(month, freq="M")
+        dates[month] = str(period.end_time.date()), str((period + 1).start_time.date())
+        for horizon in horizons:
+            target = period + horizon
+            offsets[month, horizon] = str(target), split_for_month(target)
     rows = []
     for _, part in monthly.groupby("series_id", sort=True):
-        targets = part.set_index("month")
-        for origin in part.itertuples(index=False):
-            for horizon in (1, 3):
-                target_month = str(pd.Period(origin.month, freq="M") + horizon)
+        targets = {row.month: row for row in part.itertuples(index=False)}
+        if len(targets) != len(part):
+            raise ValueError("duplicate monthly series/month key")
+        for origin in targets.values():
+            month_end, forecast_date = dates[origin.month]
+            for horizon in horizons:
+                target_month, target_split = offsets[origin.month, horizon]
                 reason = ""
                 target = None
                 if not origin.complete_month:
                     reason = "origin_incomplete"
-                elif target_month not in targets.index:
+                elif target_month not in targets:
                     reason = "target_out_of_range"
                 else:
-                    target = targets.loc[target_month]
-                    if split_for_month(target_month) != origin.split:
+                    target = targets[target_month]
+                    if target_split != origin.split:
                         reason = "split_boundary"
                     elif not target.complete_month:
                         reason = "target_incomplete"
                 row = {field: getattr(origin, field) for field in IDENTITY}
                 row.update(origin_month=origin.month, target_month=target_month,
-                           origin_month_end=str(pd.Period(origin.month, freq="M").end_time.date()),
-                           forecast_origin_date=str((pd.Period(origin.month, freq="M") + 1).start_time.date()),
+                           origin_month_end=month_end, forecast_origin_date=forecast_date,
                            split=origin.split, horizon_months=horizon,
                            prediction=origin.price_mean,
                            actual=target.price_mean if target is not None else np.nan,

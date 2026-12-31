@@ -6,6 +6,7 @@ import { apiClient, isRequestCanceled, normalizeApiFailure } from '../api/client
 import type { PriceSummary, PriceTrend } from '../api/types'
 import PriceHistoryChart from '../components/PriceHistoryChart.vue'
 import PriceSummaryGrid from '../components/PriceSummaryGrid.vue'
+import SourceQuotes from '../components/SourceQuotes.vue'
 import SeriesFilters from '../components/SeriesFilters.vue'
 import SeriesAnalysis from '../components/SeriesAnalysis.vue'
 import SeriesProfile from '../components/SeriesProfile.vue'
@@ -69,6 +70,7 @@ function requestParams() {
 }
 
 function syncUrl(): void {
+  if (route.query.source === 'kmzyw' || route.query.source === 'yt1998') return
   void router.replace({ query: compactQuery({
     herb: selection.herbId.value, market: selection.marketId.value,
     origin: selection.originId.value, specification: selection.specificationId.value,
@@ -164,6 +166,7 @@ onBeforeUnmount(cancelPriceRequests)
         <p>按真实市场、产地和规格组合查看价格变化</p>
       </div>
     </header>
+    <SourceQuotes history :current-herb="herbs.find(h => h.id === herbId)?.name">
 
     <div v-if="herbsError" class="alert-card" role="alert">
       <span class="alert-icon" aria-hidden="true">⚠</span>
@@ -256,6 +259,7 @@ onBeforeUnmount(cancelPriceRequests)
         <a class="action-link" :href="'/workspace?series='+seriesId">关注该品规</a>
       </nav>
     </template>
+    </SourceQuotes>
   </section>
 </template>
 

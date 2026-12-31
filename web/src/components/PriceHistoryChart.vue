@@ -8,6 +8,8 @@ import { formatPrice } from '../lib/format-price'
 import { priceAxisBounds, priceRangeNote } from '../lib/trend-display'
 
 const props = withDefaults(defineProps<{
+  sourceUnit?: string
+  reported?: boolean
   trend: PriceTrend | null
   granularity: 'day' | 'month'
   loading?: boolean
@@ -31,7 +33,7 @@ let resizeObserver: ResizeObserver | null = null
 
 function option() {
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  const seriesName = props.granularity === 'month' ? '月均价格' : '价格'
+  const seriesName = props.reported ? '月度报价' : props.granularity === 'month' ? '月均价格' : '价格'
   return {
     animation: !reducedMotion,
     legend: { show: false, data: [seriesName] },
@@ -41,7 +43,7 @@ function option() {
       formatter(params: Array<{ axisValue: string; data: number | null }>) {
         const point = params[0]
         return point && point.data !== null
-          ? `${point.axisValue}<br/>${seriesName}：${formatPrice(point.data)} 元`
+          ? `${point.axisValue}<br/>${seriesName}：${formatPrice(point.data)} ${props.sourceUnit ?? '元'}`
           : ''
       },
     },
@@ -126,14 +128,14 @@ onBeforeUnmount(() => {
     <div v-else-if="loading" class="chart-state" role="status">价格趋势加载中</div>
     <div v-else-if="!hasData" class="chart-state" role="status">当前范围暂无历史价格数据</div>
     <div class="chart-wrap" :class="{ 'is-hidden': !showChart }">
-      <p v-if="showChart" class="scale-note">纵轴按当前范围缩放。{{ priceRangeNote(prices, granularity === 'month' ? '月均' : '真实') }}</p>
+      <p v-if="showChart" class="scale-note">纵轴按当前范围缩放。{{ priceRangeNote(prices, reported ? '月度' : granularity === 'month' ? '月均' : '真实').replaceAll(' 元', ' ' + (sourceUnit ?? '元')) }}</p>
       <p v-if="showChart" class="chart-legend">
         <span aria-hidden="true" />
-        {{ granularity === 'month' ? '月均价格' : '价格' }}
+        {{ reported ? '月度报价' : granularity === 'month' ? '月均价格' : '价格' }}
       </p>
       <div ref="chartElement" class="chart" role="img" aria-label="历史价格趋势图" :aria-hidden="!showChart" />
       <ul v-if="showChart" class="visually-hidden" aria-label="历史价格读屏明细">
-        <li v-for="point in trend?.points ?? []" :key="point.date">{{ point.date }} {{ formatPrice(point.price) }} 元</li>
+        <li v-for="point in trend?.points ?? []" :key="point.date">{{ point.date }} {{ formatPrice(point.price) }} {{ sourceUnit ?? '元' }}</li>
       </ul>
     </div>
   </section>

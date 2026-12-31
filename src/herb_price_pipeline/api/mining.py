@@ -5,6 +5,7 @@ import json
 import math
 import os
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -367,6 +368,12 @@ def _unique_json_keys(pairs):
     return result
 
 
+@lru_cache(maxsize=1)
+def _validated_bundle(content: bytes) -> MiningBundle:
+    # Share only the read-only input. Callers must still check live visibility.
+    return MiningBundle.model_validate(json.loads(content, object_pairs_hook=_unique_json_keys))
+
+
 @router.get("", response_model=MiningReady | MiningNotReady)
 def mining_snapshot(session: Session = Depends(get_db_session)) -> MiningReady | MiningNotReady:
     configured = os.environ.get("HERB_MINING_BUNDLE")
@@ -380,7 +387,7 @@ def mining_snapshot(session: Session = Depends(get_db_session)) -> MiningReady |
             content = stream.read(MAX_BUNDLE_BYTES + 1)
         if len(content) > MAX_BUNDLE_BYTES:
             raise ValueError("Oversized bundle")
-        bundle = MiningBundle.model_validate(json.loads(content, object_pairs_hook=_unique_json_keys))
+        bundle = _validated_bundle(content)
         if not _matching_public_mapping(session, bundle):
             raise ValueError("Public mapping has changed")
     except (OSError, ValueError, RecursionError):

@@ -7,6 +7,46 @@ from tests.api.test_anomalies import prices, replace_observations
 URL = "/api/v1/anomalies/report"
 
 
+def test_local_statistics_reuse_keeps_no_store_and_current_model_flag(
+    client, session_factory, catalog_data, tmp_path, monkeypatch,
+):
+    from herb_price_pipeline.api import anomaly_report
+    from herb_price_pipeline.api.live_reads import PublicStats
+
+    sid = catalog_data.anguo_series_id
+    db = tmp_path / "market.sqlite3"
+    db.write_bytes(b"initial")
+    replace_observations(session_factory, sid, prices(last="110"))
+    client.app.state.workspace = tmp_path
+    client.app.state.report_stats = PublicStats(db, entries=2)
+    monkeypatch.delenv("HERB_LOCAL_MODEL", raising=False)
+    calls = []
+    original = anomaly_report.build_report
+
+    def counted(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(anomaly_report, "build_report", counted)
+    params = {"series_id": sid}
+    first = client.get(URL, params=params)
+    assert first.headers["cache-control"] == "no-store" and not first.json()["model_enabled"]
+    monkeypatch.setenv("HERB_LOCAL_MODEL", "available")
+    again = client.get(URL, params=params)
+    assert again.headers["cache-control"] == "no-store"
+    assert again.json() == dict(first.json(), model_enabled=True)
+    assert len(calls) == 1
+    for headers in ({"Cache-Control": "no-store"}, {"Cookie": "session=abc"}, {"Authorization": "test"}):
+        assert client.get(URL, params=params, headers=headers).is_success
+    assert len(calls) == 4
+    assert client.get(URL, params=dict(params, end_date="2026-01-01")).json()["items"] == []
+    assert len(calls) == 5
+    replace_observations(session_factory, sid, prices(last="100"))
+    db.write_bytes(b"changed")
+    assert client.get(URL, params=params).json()["items"] == []
+    assert len(calls) == 6
+
+
 @pytest.mark.parametrize("last,level", [
     ("107.9999", "low"), ("92", "medium"), ("111.9999", "medium"),
     ("112", "high"), ("85", "high"),

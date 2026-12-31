@@ -15,6 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel, ConfigDict, Field
 
 from .dependencies import get_db_session
+from .live_reads import bypass_cache
 from .quality import catalog, quality
 from . import alerts
 from .research import public_research, profile
@@ -385,12 +386,17 @@ def brief(
     return result
 
 
-@router.get("")
+@router.get("", response_model=dict)
 def dashboard(
     request: Request, user=Depends(current), db=Depends(operations), session=Depends(get_db_session)
 ):
-    result = {"user": user, "catalog": catalog(session)}
-    result.update(alerts.inbox(db, user, session, result["catalog"]))
+    shared = getattr(request.app.state, "public_alerts", None)
+    if shared is None or bypass_cache(request.headers):
+        mapping, public_events = alerts.public_snapshot(session)
+    else:
+        mapping, public_events = shared.read("catalog", lambda: alerts.public_snapshot(session))
+    result = {"user": user, "catalog": mapping}
+    result.update(alerts.inbox(db, user, public_events))
     latest = db.execute("SELECT * FROM briefs ORDER BY id DESC LIMIT 1").fetchone()
     result["brief"] = dict(latest) if latest else None
     if user["role"] == "admin":

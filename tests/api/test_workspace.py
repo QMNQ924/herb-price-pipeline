@@ -105,6 +105,50 @@ def test_public_quality(session_factory, catalog_data):
     assert report["duplicates"] == report["missing_days"] == 0
 
 
+def test_public_scan_reuses_only_unpersonalized_events(site, tmp_path, session_factory, catalog_data, monkeypatch):
+    from herb_price_pipeline.api import alerts
+    from herb_price_pipeline.api.live_reads import PublicStats
+    from tests.api.test_anomalies import prices, replace_observations
+
+    db = tmp_path / "market.sqlite3"
+    db.write_bytes(b"first")
+    sid = catalog_data.anguo_series_id
+    replace_observations(session_factory, sid, prices(last="110"))
+    site.app.state.public_alerts = PublicStats(db)
+    scans = []
+    original = alerts._scan
+
+    def record(*args):
+        scans.append(1)
+        return original(*args)
+
+    monkeypatch.setattr(alerts, "_scan", record)
+    assert site.post(BASE + "/register", json=USER).is_success
+    response = site.get(BASE)
+    assert response.headers["cache-control"] == "no-store"
+    first = response.json()["alerts"][0]
+    assert not first["watched"]
+    assert site.post(BASE + "/watch", json={"series_id": sid, "threshold": 5}).is_success
+    assert site.get(BASE).json()["alerts"][0]["watched"]
+    assert len(scans) == 1
+    assert site.post(BASE + "/feedback", json={"event": first["key"], "note": "我的反馈"}).is_success
+    assert site.get(BASE).json()["alerts"][0]["feedback"] == ["我的反馈"]
+    assert len(scans) == 2  # POST validates against the live quote store.
+    assert site.post(BASE + "/register", json=dict(USER, name="第二位读者")).is_success
+    second = site.get(BASE).json()["alerts"][0]
+    assert second["feedback"] == [] and not second["watched"]
+    assert len(scans) == 2
+    replace_observations(session_factory, sid, prices(last="100"))
+    db.write_bytes(b"changed")
+    assert site.get(BASE).json()["alerts"] == []
+    assert len(scans) == 3
+    assert site.get(BASE, headers={"Cache-Control": "no-cache"}).is_success
+    assert len(scans) == 4
+    (tmp_path / "market.sqlite3-wal").touch()
+    assert site.get(BASE).is_success and site.get(BASE).is_success
+    assert len(scans) == 6
+
+
 def test_workspace_is_opt_in(client):
     assert client.get(BASE).status_code == 404
 
@@ -239,6 +283,7 @@ def test_single_port_and_no_access_to_raw_files(tmp_path):
     mount_site(app, tmp_path)
     with TestClient(app) as browser:
         assert browser.get("/research").text == "test build"
+        assert browser.get("/source-comparison").text == "test build"
         assert browser.get("/workspace").text == "test build"
         assert browser.get("/data/live/market.sqlite3").status_code == 404
 

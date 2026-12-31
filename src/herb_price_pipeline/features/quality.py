@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from herb_price_pipeline.external.models import AreaMapping
@@ -60,12 +61,39 @@ def _numeric_or_missing(value: Any, field: str, row_number: int) -> float | None
     return number
 
 
-def _same_optional_number(actual: Any, expected: Any, field: str, row_number: int) -> bool:
-    left = _numeric_or_missing(actual, field, row_number)
-    right = _numeric_or_missing(expected, "price_close", row_number)
-    if left is None or right is None:
-        return left is None and right is None
-    return left == right
+def _numbers(column: pd.Series) -> np.ndarray:
+    """Use native numeric columns directly. Keep strict checks for mixed input."""
+    if column.dtype.kind in "iuf":
+        numbers = column.to_numpy(dtype=float, na_value=np.nan)
+        invalid = np.flatnonzero(np.isinf(numbers))
+        if len(invalid):
+            raise ValueError(f"row {invalid[0] + 2} {column.name} must be finite or missing")
+        return numbers
+    return np.array([
+        _numeric_or_missing(value, column.name, index)
+        for index, value in enumerate(column, start=2)
+    ], dtype=float)
+
+
+def _week_ordinals(column: pd.Series) -> np.ndarray:
+    # CSV batches are parsed to unzoned midnight timestamps. For mixed input
+    # preserve the strict calendar-date checks, including canonical ISO strings.
+    if column.dtype == np.dtype("datetime64[ns]"):
+        days = column.to_numpy(dtype="datetime64[D]")
+        invalid = np.flatnonzero(column.to_numpy() != days)
+        if len(invalid):
+            raise ValueError(f"row {invalid[0] + 2} week_end must be an unzoned calendar date")
+        ordinals = days.astype(np.int64) + date(1970, 1, 1).toordinal()
+    else:
+        ordinals = np.array([
+            _calendar_date(value, "week_end", i).toordinal()
+            for i, value in enumerate(column, start=2)
+        ], dtype=np.int64)
+    # Python's ordinal 1 was a Monday.
+    invalid = np.flatnonzero(ordinals % 7 != 0)
+    if len(invalid):
+        raise ValueError(f"row {invalid[0] + 2} week_end must be a Sunday")
+    return ordinals
 
 
 def assert_no_future_information(frame: pd.DataFrame, *, inference: bool = False) -> None:
@@ -85,82 +113,66 @@ def assert_no_future_information(frame: pd.DataFrame, *, inference: bool = False
     if missing_columns:
         raise ValueError(f"feature frame is missing leakage-check columns: {missing_columns}")
 
-    normalized = frame.copy().reset_index(drop=True)
-    normalized_dates: list[date] = []
-    for row_number, row in enumerate(normalized.itertuples(index=False), start=2):
-        series_id = getattr(row, "series_id")
-        if not isinstance(series_id, str) or not series_id or series_id != series_id.strip():
-            raise ValueError(f"row {row_number} series_id must be non-empty text")
-        week_end = _calendar_date(getattr(row, "week_end"), "week_end", row_number)
-        if week_end.weekday() != 6:
-            raise ValueError(f"row {row_number} week_end must be a Sunday")
-        split = getattr(row, "split")
-        valid_splits = {"inference"} if inference else {"train", "validation", "test"}
-        if split not in valid_splits:
-            raise ValueError(
-                f"row {row_number} split must be "
-                + ("inference" if inference else "train, validation, or test")
-            )
-        normalized_dates.append(week_end)
-    normalized["_validated_week_end"] = normalized_dates
-    if normalized.duplicated(["series_id", "_validated_week_end"], keep=False).any():
+    series = frame["series_id"].to_numpy()
+    for index, code in enumerate(series, start=2):
+        if not isinstance(code, str) or not code or code != code.strip():
+            raise ValueError(f"row {index} series_id must be non-empty text")
+
+    days = _week_ordinals(frame["week_end"])
+    valid_splits = {"inference"} if inference else {"train", "validation", "test"}
+    invalid = np.flatnonzero(~frame["split"].isin(valid_splits))
+    if len(invalid):
+        raise ValueError(
+            f"row {invalid[0] + 2} split must be "
+            + ("inference" if inference else "train, validation, or test")
+        )
+
+    # Index by (series, calendar day), never row offsets. Factorizing once avoids
+    # repeatedly hashing long identifiers for every lag and target horizon.
+    codes, _ = pd.factorize(series)
+    keys = pd.MultiIndex.from_arrays([codes, days])
+    if not keys.is_unique:
         raise ValueError("duplicate series_id/week_end row in feature frame")
 
-    dated_audit_columns = [
-        column
-        for column in normalized.columns
-        if column.endswith("_known_from") or column.endswith("_period_end")
-    ]
-    for index, row in normalized.iterrows():
-        row_number = int(index) + 2
-        week_end = row["_validated_week_end"]
-        for column in dated_audit_columns:
-            value = row[column]
-            if _missing(value):
-                continue
-            evidence_date = _calendar_date(value, column, row_number)
-            if evidence_date > week_end:
-                raise ValueError(
-                    f"row {row_number} contains future information: {column} "
-                    f"{evidence_date.isoformat()} exceeds week_end {week_end.isoformat()}"
-                )
+    for column in frame.columns:
+        if column.endswith(("_known_from", "_period_end")):
+            evidence = frame[column].array
+            for i in np.flatnonzero(frame[column].notna()):
+                known = _calendar_date(evidence[i], column, i + 2)
+                if known.toordinal() > days[i]:
+                    raise ValueError(
+                        f"row {i + 2} contains future information: {column} "
+                        f"{known.isoformat()} exceeds week_end {date.fromordinal(int(days[i])).isoformat()}"
+                    )
 
-    for series_id, rows in normalized.groupby("series_id", sort=False, observed=True):
-        by_date = {
-            row["_validated_week_end"]: row
-            for _, row in rows.iterrows()
-        }
-        for _, row in rows.iterrows():
-            row_number = int(row.name) + 2
-            current = row["_validated_week_end"]
-            for lag in PRICE_LAGS:
-                field = f"price_lag_{lag}w"
-                prior = by_date.get(current - pd.Timedelta(weeks=lag))
-                expected = None if prior is None else prior["price_close"]
-                if not _same_optional_number(row[field], expected, field, row_number):
-                    raise ValueError(
-                        f"row {row_number} {field} violates exact calendar lag for series {series_id!r}"
-                    )
-            for field, horizon in _TARGET_HORIZONS.items():
-                if inference:
-                    if not _missing(row[field]):
-                        raise ValueError(f"row {row_number} inference {field} must be missing")
-                    continue
-                future = by_date.get(current + pd.Timedelta(weeks=horizon))
-                same_split = future is not None and future["split"] == row["split"]
-                if future is not None and same_split:
-                    expected = future["price_close"]
-                else:
-                    expected = None
-                if not _same_optional_number(row[field], expected, field, row_number):
-                    if future is not None and not same_split:
-                        raise ValueError(
-                            f"row {row_number} {field} must be missing unless its exact "
-                            f"future week is in the same split for series {series_id!r}"
-                        )
-                    raise ValueError(
-                        f"row {row_number} {field} violates exact calendar target for series {series_id!r}"
-                    )
+    prices = _numbers(frame["price_close"])
+    splits = frame["split"].to_numpy()
+    offsets = {f"price_lag_{lag}w": -lag for lag in PRICE_LAGS}
+    for field, weeks in (offsets | _TARGET_HORIZONS).items():
+        if inference and weeks > 0:
+            present = np.flatnonzero(frame[field].notna())
+            if len(present):
+                raise ValueError(f"row {present[0] + 2} inference {field} must be missing")
+            continue
+
+        positions = keys.get_indexer(pd.MultiIndex.from_arrays([codes, days + 7 * weeks]))
+        available = positions >= 0
+        if weeks > 0:
+            available &= splits[positions] == splits
+        expected = np.where(available, prices[positions], np.nan)
+        actual = _numbers(frame[field])
+        mismatches = np.flatnonzero((actual != expected) & ~(np.isnan(actual) & np.isnan(expected)))
+        if len(mismatches):
+            i = mismatches[0]
+            if weeks > 0 and positions[i] >= 0 and not available[i]:
+                raise ValueError(
+                    f"row {i + 2} {field} must be missing unless its exact "
+                    f"future week is in the same split for series {series[i]!r}"
+                )
+            kind = "lag" if weeks < 0 else "target"
+            raise ValueError(
+                f"row {i + 2} {field} violates exact calendar {kind} for series {series[i]!r}"
+            )
 
 
 def _target_counts(frame: pd.DataFrame, column: str, *, inference: bool = False) -> dict[str, Any]:

@@ -74,6 +74,34 @@ def test_valid_bundle_is_read_only_ready(client, tmp_path, monkeypatch, mining_b
     assert path.read_bytes() == original
 
 
+def test_reuse_requires_identical_content_and_live_visibility(
+    client, tmp_path, monkeypatch, mining_bundle, catalog_data, session_factory,
+):
+    import os
+    from herb_price_pipeline.api import mining
+
+    path = configure_bundle(tmp_path, monkeypatch, mining_bundle)
+    stat = path.stat()
+    mining._validated_bundle.cache_clear()
+    url = "/api/v1/mining"
+    assert client.get(url).json()["status"] == "ready"
+    assert client.get(url).json()["status"] == "ready"
+    assert mining._validated_bundle.cache_info().hits == 1
+    next_batch = path.read_bytes().replace(b"test-batch", b"next-batch")
+    path.write_bytes(next_batch)
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    assert client.get(url).json()["analysis"]["batch_id"] == "next-batch"
+    path.write_bytes(b"{}")
+    assert client.get(url).json()["status"] == "unavailable"
+    path.write_bytes(next_batch)
+    assert client.get(url).json()["status"] == "ready"
+    with session_factory.begin() as session:
+        session.execute(update(HerbDisplayConfig).where(
+            HerbDisplayConfig.herb_id == catalog_data.huangqi_id
+        ).values(public_visible=False))
+    assert client.get(url).json()["status"] == "unavailable"
+
+
 def test_excluded_public_series_are_preserved(client, tmp_path, monkeypatch, mining_bundle):
     mining_bundle["coverage"][1].update(included=False, discovery_n=0, reason="insufficient_discovery_returns")
     mining_bundle["clusters"]["members"].pop()

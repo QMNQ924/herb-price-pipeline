@@ -20,6 +20,12 @@ export const routes = [
     meta: { title: '市场对比' },
   },
   {
+    path: '/source-comparison',
+    name: 'source-comparison',
+    component: () => import('./views/SourceComparisonView.vue'),
+    meta: { title: '跨站报价对照' },
+  },
+  {
     path: '/data',
     name: 'data',
     component: () => import('./views/DataView.vue'),
@@ -65,8 +71,8 @@ const router = createRouter({
   routes,
 })
 
-router.afterEach((route) => {
-  if (typeof route.meta.title === 'string') {
+router.afterEach((route, _from, failure) => {
+  if (!failure && typeof route.meta.title === 'string') {
     document.title = `${route.meta.title} - 中药材价格行情`
   }
 })

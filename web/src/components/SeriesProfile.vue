@@ -51,7 +51,7 @@ async function load(){
     <div v-if="result.events.length" class="row"><span v-for="e in result.events" :key="e.date" class="pill">{{e.date}} · {{e.change_percent}}%</span></div>
     <p v-for="r in result.weekly.points" :key="r.target_date">{{r.target_date}} 周预测 {{Number(r.predicted_price).toFixed(2)}} 元{{result.weekly.forecast?.is_stale?'（已过期）':''}}{{result.weekly.forecast?.weather_complete===false?' · 天气特征不完整':''}}</p>
     <p v-for="r in result.monthly" :key="r.target">{{r.target}} 多品种模型推算 {{r.forecast.lstm_multivariate.toFixed(2)}} 元 · 最近值基线 {{r.forecast.last_value.toFixed(2)}} 元</p>
-    <a v-if="result.monthly.length" :href="'/research?series='+seriesId">查看该品规的六种模型与回测结果 →</a>
+    <a v-if="result.monthly.length" :href="'/research?tab=classic&series='+seriesId">查看该品规的六种模型与回测结果 →</a>
     <small v-else>该品规未纳入固定的八品规月度研究。</small>
   </section>
 </details>

@@ -232,7 +232,7 @@ async function analyze(){
         </div>
         <template v-if="report.monthly.length">
           <small>MAE 为该品规对应预测步长的历史平均绝对误差，越小越好。目标月内生成的推算不能用于证明提前预测效果。</small>
-          <a :href="'/research?series='+seriesId">对比全部模型 →</a>
+          <a :href="'/research?tab=classic&series='+seriesId">对比全部模型 →</a>
         </template>
         <p v-else>没有与当前品规完全匹配的月度研究结果。</p>
       </section>

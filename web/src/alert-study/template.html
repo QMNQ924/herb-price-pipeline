@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>本草行情 · 变价复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f5;font:15px/1.65 "Microsoft Yahei",sans-serif;color:#21372f;font-variant-numeric:tabular-nums}
+main{max-width:980px;margin:auto;padding:32px 20px 68px}h1,h2,h3,p{margin:0}h1{font-size:28px}h2{font-size:20px}h3{font-size:16px}
+header,section,article,.stack{display:grid;gap:14px;min-width:0}header,section{margin-bottom:18px}
+section,article{border-radius:16px;padding:22px;background:white;border:1px solid #dce6df}
+small,.muted{color:#50695e;font-size:14px}.badge{font-weight:bold;letter-spacing:.08em;color:#336b52}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}
+button,input,textarea,select{font:inherit;max-width:100%;border:1px solid #bccdc4;background:white;color:#173d31;border-radius:8px;padding:8px 12px}
+button,summary,select{cursor:pointer}button.primary,button:hover{color:white;background:#18543e;border-color:#18543e}
+button:disabled{opacity:.46;cursor:default}textarea,progress{width:100%;accent-color:#18543e}textarea{resize:vertical}
+label{display:grid;gap:4px;min-width:0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:10px}
+.cards>div,.tip{background:#edf5ef;border-radius:10px;padding:12px}.cards b{display:block;font-size:22px}
+#message{position:sticky;top:0;background:#fff3cf;color:#684510;z-index:2}#message:not(:empty){padding:10px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}th,td{padding:10px;border-bottom:1px solid #dce6df}
+th{background:#edf5ef}td:last-child{white-space:normal;overflow-wrap:anywhere;min-width:120px}
+.choice{display:flex;gap:10px;flex-wrap:wrap}.choice label{display:flex;align-items:center;padding:10px 18px;border:1px solid #dce6df;border-radius:10px}
+.choice label:has(:checked){background:#e0f2e7;border-color:#18543e}input[type=radio]{accent-color:#18543e}
+.font{font-size:24px;font-weight:650}summary{font-weight:600}details p{margin-top:10px}
+@media(max-width:620px){main{padding:18px 12px}section,article{padding:14px}h1{font-size:24px}.choice label{padding:8px}button{padding:7px 10px}}
+@media print{body{background:white}button,input,progress,header small,#message,.actions{display:none}.scroll{overflow:visible}table{font-size:10px;white-space:normal}article{break-inside:avoid}main{padding:0}}
+</style></head>
+<body><main>
+<header><span class="badge">本草行情　/　日价研究</span><h1 id="title"></h1><small id="meta"></small></header>
+<div id="message" role="status"></div><div id="app"></div>
+</main>
+<script type="application/json" id="payload">/*PAYLOAD*/</script>
+<script>
+'use strict'
+/*SCRIPT*/
+</script></body></html>

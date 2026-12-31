@@ -30,6 +30,7 @@ const navigation: readonly NavigationItem[] = [
   { label: '行情问答', path: '/assistant' },
   { label: '历史价格', path: '/prices' },
   { label: '市场对比', path: '/comparison' },
+  { label: '跨站报价对照', path: '/source-comparison' },
   { label: '价格预测', path: '/prediction' },
   { label: '异动检测', path: '/anomalies' },
   { label: '关联分析', path: '/mining' },
@@ -236,7 +237,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 24px;
+  gap: 14px;
   width: min(calc(100% - 48px), var(--content-max));
   height: var(--header-h);
   margin: 0 auto;
@@ -253,7 +254,7 @@ onBeforeUnmount(() => {
 }
 .brand-mark { display: flex; width: 38px; height: 38px; }
 .brand-name {
-  font: 700 34px/1.2 var(--font-serif);
+  font: 700 30px/1.2 var(--font-serif);
   letter-spacing: .08em;
   white-space: nowrap;
   color: var(--color-ink);
@@ -263,7 +264,7 @@ onBeforeUnmount(() => {
 .desktop-nav {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 12px;
 }
 .nav-link {
   padding: 18px 0;
@@ -334,6 +335,8 @@ onBeforeUnmount(() => {
 .mobile-panel {
   position: absolute;
   top: var(--header-h);
+  max-height: calc(100dvh - var(--header-h));
+  overflow-y: auto;
   left: 0;
   right: 0;
   padding: var(--space-5) var(--space-5) var(--space-4);
@@ -392,18 +395,25 @@ onBeforeUnmount(() => {
   .header-inner { grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px; }
   .desktop-nav { justify-content: center; gap: 14px; }
 }
-@media (max-width: 980px) {
+@media (max-width: 1032px) {
   .header-inner { gap: 12px; }
   .desktop-nav { gap: 10px; }
   .nav-link { font-size: 14px; }
   .header-actions { gap: 4px; }
 }
-@media (min-width: 768px) and (max-width: 860px) {
+@media (min-width: 768px) and (max-width: 916px) {
   .brand-name { font-size: 22px; }
   .brand-mark { width: 30px; height: 30px; }
   .header-inner { width: calc(100% - 24px); gap: 6px; }
   .desktop-nav { gap: 7px; }
   .nav-link { font-size: 13px; }
+}
+@media (min-width: 768px) and (max-width: 815px) {
+  .desktop-nav { gap: 6px; }
+  .brand-name { font-size: 19px; }
+  .brand-mark { width: 26px; height: 26px; }
+  .brand { gap: 4px; }
+  .nav-link { font-size: 12px; }
 }
 @media (max-width: 767px) {
   .header-inner { grid-template-columns: 1fr auto; width: calc(100% - 32px); }

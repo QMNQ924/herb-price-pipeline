@@ -84,6 +84,21 @@ def test_load_batch_and_missingness(tmp_path):
     assert "target_price_1w" not in feature_columns(data, "all")
 
 
+def test_repeated_numeric_tokens_preserve_order_precision_and_missing_values(tmp_path):
+    from herb_price_pipeline.training.dataset import load_dataset
+    tokens = ["", "0", "0.23000000000000003", "-1.5e-2", "1.23", "1.2300"]
+
+    def set_tokens(frame):
+        frame["temperature_mean_c"] = np.resize(tokens, len(frame))
+
+    path = write_batch(tmp_path, mutation=set_tokens)
+    frame = load_dataset(path).frame
+    original = pd.read_csv(path, dtype=str, keep_default_na=False).sort_values(["week_end", "series_id"])
+    raw = original["temperature_mean_c"]
+    expected = pd.to_numeric(raw.where(raw.ne(""), np.nan), errors="raise").astype(float)
+    np.testing.assert_array_equal(frame["temperature_mean_c"].to_numpy(), expected.to_numpy())
+
+
 def test_hash_mismatch_rejected(tmp_path):
     from herb_price_pipeline.training.dataset import load_dataset
     path = write_batch(tmp_path)

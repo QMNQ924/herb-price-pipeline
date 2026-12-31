@@ -27,23 +27,43 @@ def read_verified(path: Path, expected: str) -> bytes:
 
 def latest_windows(frame: pd.DataFrame, today: date, length: int = 12):
     """Use the last complete calendar week; a missing future label is normal."""
+    positions, skipped = _window_indices(frame, today, length)
+    return [frame.iloc[index] for index in positions], skipped
+
+
+def _window_indices(frame: pd.DataFrame, today: date, length: int = 12):
+    """Find the last window per series without materializing whole feature rows."""
+    if length < 1:
+        raise ValueError('window length must be positive')
     if frame.duplicated(['series_id', 'week_end']).any():
         raise ValueError('duplicate series/week')
     prices = frame.price_close.to_numpy(dtype=float)
     if not np.isfinite(prices).all() or (prices <= 0).any():
         raise ValueError('prices must be finite and positive')
-    windows, skipped = [], []
-    for code, group in frame.groupby('series_id', sort=True):
-        if any(group[key].nunique(dropna=False) != 1 for key in IDENTITIES):
-            raise ValueError(f'series identity changed: {code}')
-        # Sunday itself is still in progress at the daily evening collection time.
-        window = group.loc[group.week_end.dt.date < today].sort_values('week_end').tail(length)
-        if (len(window) != length or not window.week_end.dt.dayofweek.eq(6).all()
-                or not (np.diff(window.week_end.to_numpy(dtype='datetime64[D]')) == np.timedelta64(7, 'D')).all()):
-            skipped.append(str(code))
-            continue
-        windows.append(window)
-    return windows, skipped
+    dimensions = frame.groupby('series_id', observed=True)[list(IDENTITIES[1:])].nunique(dropna=False)
+    changed = dimensions.ne(1).any(axis=1)
+    if changed.any():
+        raise ValueError(f'series identity changed: {changed.idxmax()}')
+
+    # Sunday itself is still in progress at the daily evening collection time.
+    codes, labels = pd.factorize(frame.series_id, sort=True)
+    week_end = frame.week_end
+    if week_end.dt.tz is not None:
+        week_end = week_end.dt.tz_localize(None)
+    dates = week_end.to_numpy(dtype='datetime64[D]')
+    candidates = np.flatnonzero((codes >= 0) & (dates < np.datetime64(today)))
+    order = candidates[np.lexsort((dates[candidates], codes[candidates]))]
+    counts = np.bincount(codes[order], minlength=len(labels))
+    valid = counts >= length
+    ends = counts.cumsum()[valid]
+    positions = order[ends[:, None] - np.arange(length, 0, -1)]
+    selected = dates[positions]
+    # The Unix epoch was a Thursday. A Sunday endpoint and seven-day
+    # differences guarantee every member is a Sunday, without bridging gaps.
+    complete = ((selected[:, -1].astype(np.int64) % 7 == 3)
+                & (np.diff(selected) == np.timedelta64(7, 'D')).all(axis=1))
+    valid[np.flatnonzero(valid)] = complete
+    return positions[complete], labels[~valid].astype(str).tolist()
 
 
 def _scale(values: np.ndarray, stats: dict) -> np.ndarray:
@@ -56,13 +76,28 @@ def _scale(values: np.ndarray, stats: dict) -> np.ndarray:
 
 def prepare_inputs(windows: list[pd.DataFrame], manifest: dict, model_name: str):
     price = np.stack([window.price_close.to_numpy(dtype=float) for window in windows])
-    current = price[:, -1]
-    values = _scale(np.stack([np.log(price), np.log(price / current[:, None])], axis=-1),
-                    manifest['scaling']['price'])
-    complete = [False] * len(windows)
+    weather = None
     if model_name == 'lstm_price_weather':
         columns = manifest['scaling']['weather_features']
         weather = np.stack([window[columns].to_numpy(dtype=float) for window in windows])
+    return _scaled_inputs(price, weather, manifest)
+
+
+def _batch_inputs(frame: pd.DataFrame, positions: np.ndarray, manifest: dict, model_name: str):
+    price = frame.price_close.to_numpy(dtype=float)[positions]
+    weather = None
+    if model_name == 'lstm_price_weather':
+        columns = manifest['scaling']['weather_features']
+        weather = np.stack([frame[c].to_numpy(dtype=float)[positions] for c in columns], axis=-1)
+    return _scaled_inputs(price, weather, manifest)
+
+
+def _scaled_inputs(price: np.ndarray, weather: np.ndarray | None, manifest: dict):
+    current = price[:, -1]
+    values = _scale(np.stack([np.log(price), np.log(price / current[:, None])], axis=-1),
+                    manifest['scaling']['price'])
+    complete = [False] * len(price)
+    if weather is not None:
         if np.isinf(weather).any():
             raise ValueError('infinite weather input')
         missing = np.isnan(weather)
@@ -167,25 +202,28 @@ def build_bundle(model_dir: Path, *, project_root: Path, features: Path | None =
     issued = generated_at or datetime.now(timezone.utc)
     if issued.tzinfo is None:
         raise ValueError('generated_at requires a timezone')
-    windows, skipped = latest_windows(data.frame, issued.astimezone(LOCAL_TIMEZONE).date())
-    if not windows:
+    positions, skipped = _window_indices(data.frame, issued.astimezone(LOCAL_TIMEZONE).date())
+    if not len(positions):
         raise ValueError('no complete inference windows')
     identities = source_identities(data.manifest, project_root)
-    values, complete = prepare_inputs(windows, manifest, model_name)
-    current = np.array([window.price_close.iloc[-1] for window in windows])
+    values, complete = _batch_inputs(data.frame, positions, manifest, model_name)
+    prices = data.frame.price_close.to_numpy(dtype=float)[positions]
+    dates = data.frame.week_end.to_numpy(dtype='datetime64[D]')[positions].astype(object)
+    current = prices[:, -1]
     predicted = _infer(manifest, model_name, checkpoint, values, current)
     series = []
-    for window, value, weather_complete in zip(windows, predicted, complete, strict=True):
-        latest = window.iloc[-1]
-        context = identities.get(latest.series_id)
+    latest_rows = data.frame.iloc[positions[:, -1]][list(IDENTITIES)].to_dict('records')
+    for i, (latest, value, weather_complete) in enumerate(zip(latest_rows, predicted, complete, strict=True)):
+        code = latest['series_id']
+        context = identities.get(code)
         if context is None or any(context[key] != latest[key] for key in IDENTITIES[1:]):
-            raise ValueError(f'price evidence identity mismatch: {latest.series_id}')
-        as_of = latest.week_end.date()
+            raise ValueError(f'price evidence identity mismatch: {code}')
+        as_of = dates[i, -1]
         series.append({
-            'series_code': latest.series_id, **context, 'data_as_of': as_of.isoformat(),
-            'baseline_price': _price(latest.price_close), 'weather_complete': weather_complete,
-            'history': [{'date': row.week_end.date().isoformat(), 'price': _price(row.price_close)}
-                        for row in window.itertuples()],
+            'series_code': code, **context, 'data_as_of': as_of.isoformat(),
+            'baseline_price': _price(current[i]), 'weather_complete': weather_complete,
+            'history': [{'date': day.isoformat(), 'price': _price(price)}
+                        for day, price in zip(dates[i], prices[i], strict=True)],
             'points': [{'target_date': (as_of + timedelta(days=7)).isoformat(),
                         'predicted_price': _price(value), 'lower_price': None, 'upper_price': None}],
         })

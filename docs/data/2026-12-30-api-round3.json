@@ -1,0 +1,326 @@
+{
+  "api": {
+    "measured_local_date": "2026-12-31",
+    "input_sha256": {
+      "data/live/market.sqlite3": "bb74791ffaf3e37afc8addc71bde6f0017261321d4684212759c1c2565624af8",
+      "config/research_lab.json": "be0a06207cfa3353ac2c4e0663f97a580c6f0a70cfbcf676a9c1d2011f34aae3",
+      "data/insights/current.json": "915c629984c32ccfec0e1448c4608981a547fab5f37fea8dad2ad0814877fa6e",
+      "data/mining/current.json": "afb68da8abd668458c4b819bdd8fbb5fcb4957337446471c18b246626a73835f",
+      "data/forecasts/current.json": "8a222242ec325d5597b2f9b24cc57a1a44156f2adddecfa64ad9aa7cd3c238a3"
+    },
+    "input_bytes": {
+      "data/live/market.sqlite3": 159195136,
+      "config/research_lab.json": 105839,
+      "data/insights/current.json": 86365,
+      "data/mining/current.json": 150112,
+      "data/forecasts/current.json": 205076
+    },
+    "environment": {
+      "host": "Windows-11-10.0.22621-SP0",
+      "cpu": "13th Gen Intel(R) Core(TM) i7-13700H",
+      "cores": 14,
+      "threads": 20,
+      "ram": 16961822720,
+      "python": "3.13.9",
+      "psutil": "7.0.0",
+      "aiohttp": "3.13.2",
+      "server_packages": {
+        "uvicorn": "0.54.0",
+        "fastapi": "0.162.0",
+        "sqlalchemy": "2.1.6",
+        "anyio": "4.15.1"
+      }
+    },
+    "plan": [
+      [
+        "load100",
+        100,
+        6,
+        35
+      ]
+    ],
+    "routes": {
+      "herbs": "herbs",
+      "dashboard": "dashboard?herb_id={herb}&trend_range=1y",
+      "trend": "prices/trend?series_id={sid}&start_date=2026-01-01&end_date=2026-12-26",
+      "prices": "prices?series_id={sid}&page=1&page_size=50",
+      "weekly": "predictions/{sid}",
+      "alerts": "anomalies/report?series_id={sid}",
+      "lab": "research/lab",
+      "mining": "mining",
+      "profile": "profile/{sid}",
+      "research": "research"
+    },
+    "series": [
+      [
+        47,
+        9
+      ],
+      [
+        29,
+        5
+      ],
+      [
+        63,
+        13
+      ],
+      [
+        98,
+        22
+      ]
+    ],
+    "method": {
+      "scope": "本机单进程只读服务和同机闭环压测端，监听 127.0.0.1。每轮独立启动，100 名虚拟用户，预热 6 秒，计量 35 秒。每轮前后分别校验 40 个响应。",
+      "normal": "匿名普通 GET，重复访问相同 URL。",
+      "bypass": "Cache-Control: no-cache，绕过响应和公开统计复用。操作系统、SQLite 和输入文件解析缓存保留。新版每次读取关联分析与月度研究文件，仅内容字节完全相同时复用已验证的解析结果。",
+      "goodput": "计量窗口内完成的成功请求数 succeeded 除以 35，单位为请求/秒。n 与 ok 按窗口内发起的请求计数。",
+      "p95": "取窗口内发起的请求，延迟升序第 ceil(0.95 × n) 项，单位毫秒。p50、p99 同理。rss_max 单位 MiB，主机 CPU 单位 %。",
+      "source": "以下路径相对仓库根目录。.codex-tmp 为本机临时目录，不随代码发布。各轮目录内含 metadata.json、before.json、after.json、load100/requests.csv、load100/resources.csv、stats/summary.json。",
+      "scripts": [
+        "scripts/benchmark_local_api.py",
+        "scripts/summarize_local_api.py",
+        "scripts/check_live_responses.py"
+      ]
+    },
+    "snapshots": {
+      "p2-api-v3": {
+        "root": ".codex-tmp/p2-api-v3",
+        "code_and_input_manifest_sha256": "c368165e5e5964cbe189a6598a019c75197e8257a836c081d871cb73ad62023b"
+      },
+      "p3-api-v1": {
+        "root": ".codex-tmp/p3-api-v1",
+        "code_and_input_manifest_sha256": "ef596a1b61231e7aa7203289f262c4a991a539772c2de212dfedfa0180e23515"
+      }
+    },
+    "runs": {
+      "p3-baseline-normal": {
+        "source": ".codex-tmp/p3-baseline-normal",
+        "snapshot": "p2-api-v3",
+        "mode": "normal",
+        "start": "2026-12-31T08:17:34.018738+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 70771,
+        "ok": 70771,
+        "succeeded": 70771,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 2022.0285714285715,
+        "p50": 46.5142,
+        "p95": 74.9633,
+        "p99": 87.3983,
+        "rss_max": 98.5898,
+        "lag_ms": 37.841997142857146,
+        "host_cpu": 5.6085714285714285,
+        "host_cpu_max": 7.7,
+        "p95_by_endpoint": {
+          "herbs": 52.5592,
+          "dashboard": 54.4676,
+          "trend": 53.6055,
+          "prices": 52.9384,
+          "weekly": 55.2219,
+          "alerts": 93.1085,
+          "lab": 79.4722,
+          "mining": 79.2534,
+          "profile": 54.1732,
+          "research": 78.9875
+        }
+      },
+      "p3-v1-normal": {
+        "source": ".codex-tmp/p3-v1-normal",
+        "snapshot": "p3-api-v1",
+        "mode": "normal",
+        "start": "2026-12-31T08:18:26.187404+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 71147,
+        "ok": 71147,
+        "succeeded": 71147,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 2032.7714285714285,
+        "p50": 46.4891,
+        "p95": 74.0385,
+        "p99": 86.1596,
+        "rss_max": 100.1797,
+        "lag_ms": 36.31597714285714,
+        "host_cpu": 5.708571428571428,
+        "host_cpu_max": 7.5,
+        "p95_by_endpoint": {
+          "herbs": 51.79,
+          "dashboard": 54.4134,
+          "trend": 54.111,
+          "prices": 52.948,
+          "weekly": 54.6942,
+          "alerts": 89.1135,
+          "lab": 78.9549,
+          "mining": 78.3699,
+          "profile": 53.0109,
+          "research": 77.4091
+        }
+      },
+      "p3-baseline-bypass": {
+        "source": ".codex-tmp/p3-baseline-bypass",
+        "snapshot": "p2-api-v3",
+        "mode": "bypass",
+        "start": "2026-12-31T08:19:18.343853+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 5844,
+        "ok": 5844,
+        "succeeded": 5844,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 166.97142857142856,
+        "p50": 596.5636,
+        "p95": 630.2139,
+        "p99": 645.7816,
+        "rss_max": 101.8555,
+        "lag_ms": 2.815962857142857,
+        "host_cpu": 1.42,
+        "host_cpu_max": 2.7,
+        "p95_by_endpoint": {
+          "herbs": 620.7033,
+          "dashboard": 639.7448,
+          "trend": 623.4836,
+          "prices": 621.9228,
+          "weekly": 624.8893,
+          "alerts": 627.1741,
+          "lab": 629.7082,
+          "mining": 624.095,
+          "profile": 634.3139,
+          "research": 628.2498
+        }
+      },
+      "p3-v1-bypass": {
+        "source": ".codex-tmp/p3-v1-bypass",
+        "snapshot": "p3-api-v1",
+        "mode": "bypass",
+        "start": "2026-12-31T08:20:10.786027+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 7698,
+        "ok": 7698,
+        "succeeded": 7698,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 219.94285714285715,
+        "p50": 425.3003,
+        "p95": 574.6083,
+        "p99": 602.6795,
+        "rss_max": 104.2344,
+        "lag_ms": 2.3813314285714284,
+        "host_cpu": 2.0142857142857142,
+        "host_cpu_max": 3.8,
+        "p95_by_endpoint": {
+          "herbs": 568.6101,
+          "dashboard": 588.9302,
+          "trend": 570.7465,
+          "prices": 570.4998,
+          "weekly": 571.7484,
+          "alerts": 575.1344,
+          "lab": 574.2477,
+          "mining": 571.8474,
+          "profile": 585.4482,
+          "research": 573.1244
+        }
+      }
+    },
+    "comparisons": {
+      "normal": {
+        "previous": "p3-baseline-normal",
+        "current": "p3-v1-normal",
+        "goodput_ratio": 1.005313,
+        "goodput_change_pct": 0.5313,
+        "p95_change_pct": -1.2337
+      },
+      "bypass": {
+        "previous": "p3-baseline-bypass",
+        "current": "p3-v1-bypass",
+        "goodput_ratio": 1.317248,
+        "goodput_change_pct": 31.7248,
+        "p95_change_pct": -8.8233
+      }
+    },
+    "limits": "每种模式旧版、新版各一轮，压测端解析 JSON 并校验响应结构。负载差异、单机并发和请求重复率影响结果，不能外推为线上性能。",
+    "code_changes": [
+      "src/herb_price_pipeline/api/mining.py",
+      "src/herb_price_pipeline/api/quality.py",
+      "src/herb_price_pipeline/api/research_lab.py"
+    ],
+    "equivalence": {
+      "http": {
+        "previous": ".codex-tmp/p3-baseline-reads.json",
+        "current": ".codex-tmp/p3-v1-reads.json",
+        "count": 210,
+        "mismatch": 0,
+        "compared": "HTTP 状态与规范化 JSON SHA-256，忽略耗时",
+        "mapping_sha256": "af414b0c2246bdf136370017b2db9c386879bcac0572fa73d82c6117faa9eca2"
+      },
+      "tests": {
+        "scope": [
+          "tests/api",
+          "tests/test_local_benchmark_summary.py"
+        ],
+        "passed": 344,
+        "warnings": 1,
+        "warning": "Starlette TestClient 使用 httpx 的弃用提示"
+      },
+      "raw_body": {
+        "count": 40,
+        "distinct_urls": 28,
+        "mismatch": 0,
+        "sha256": "846f03c410bc3f8c64c189831e73ac8fbc4fb8f38ab4cae968c9dc77fc983a7f",
+        "compared": "四组品规、十类公开 URL 的响应原始字节，首轮和后续五次均一致。"
+      }
+    },
+    "diagnostics": {
+      "serial_no_cache": {
+        "method": "两次独立 FastAPI TestClient 运行。每个品规与接口组合预热一次，随后五次请求均携带 Cache-Control: no-cache。按每类 20 次请求取中位数，单位毫秒。与 100 并发计时分开。",
+        "sources": [
+          ".codex-tmp/diag3-p2-api-v3/metrics.json",
+          ".codex-tmp/diag3-p3-api-v1/metrics.json"
+        ],
+        "previous_ms": {
+          "herbs": 3.0474000013782643,
+          "dashboard": 13.524000001780223,
+          "trend": 4.897849998087622,
+          "prices": 3.831950009043794,
+          "weekly": 3.737250000995118,
+          "alerts": 4.829249999602325,
+          "lab": 6.681849998130929,
+          "mining": 8.190499996999279,
+          "profile": 12.048950004100334,
+          "research": 6.290099998295773
+        },
+        "current_ms": {
+          "herbs": 2.759000002697576,
+          "dashboard": 12.519249998149462,
+          "trend": 4.426050007168669,
+          "prices": 3.4578999984660186,
+          "weekly": 3.4577999977045693,
+          "alerts": 4.412449998199008,
+          "lab": 4.746749997138977,
+          "mining": 5.113499995786697,
+          "profile": 11.617999996815342,
+          "research": 5.605499994999263
+        }
+      },
+      "client_validation": {
+        "method": "40 个原始响应各重复 20 次解析 JSON 并运行原有 valid 校验，每组 800 次，7 组均值的中位数，未计入网络与事件循环。",
+        "source": ".codex-tmp/diag3-client.json",
+        "n_per_block": 800,
+        "mean_ms_by_block": [
+          0.34211337499073124,
+          0.3350863749983546,
+          0.3348749999895517,
+          0.33679462500003865,
+          0.3336562500044238,
+          0.3345443750004051,
+          0.3355578750051791
+        ],
+        "median_ms": 0.3350863749983546
+      }
+    }
+  }
+}

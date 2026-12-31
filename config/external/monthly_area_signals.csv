@@ -1,0 +1,9 @@
+doc,herb,origin,area,kind,value,period_end,definition
+gi,麦冬,四川,gn-1792692,typical_mu,60000,2022-12-29,三台涪城麦冬常年规模
+linyi,金银花,山东,gn-1798634,county_mu,668000,2023-09-15,平邑县当期面积
+lushi,连翘,河南,gn-1801731,lower_bound_mu,2000000,2023-12-31,卢氏县报告所述面积突破值含资源面积口径不明
+chuanshan,白芷,四川,gn-1793900,park_lower_bound_mu,8000,2024-05-13,船山区园区面积下限
+shizhu,黄连,重庆,gn-1800175,standing_mu,58000,2024-05-28,石柱县在地面积
+zhongning,枸杞子,宁夏,gn-1784344,county_mu,180000,2024-07-04,中宁县当期稳定种植面积
+santai,麦冬,四川,gn-1792692,lower_bound_mu,60000,2025-03-05,三台县当期种植面积下限
+pingyi,金银花,山东,gn-1798634,county_mu,668000,2025-08-07,平邑县当期面积

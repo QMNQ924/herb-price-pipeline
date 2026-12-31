@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from .anomalies import AnomalyItem, AnomalyResponse, anomaly_window
 from .dependencies import get_db_session
+from .live_reads import anonymous_read
 from .pricing import PriceRangeQuery, _format_price, percent_change
 
 router = APIRouter(prefix="/api/v1/anomalies")
@@ -114,4 +115,9 @@ def report(query: Annotated[PriceRangeQuery, Query()], request: Request, respons
            session=Depends(get_db_session)):
     response.headers["Cache-Control"] = "no-store"
     enabled = hasattr(request.app.state, "workspace") and bool(os.getenv("HERB_LOCAL_MODEL", "").strip())
+    stats = getattr(request.app.state, "report_stats", None)
+    if stats is not None and anonymous_read(request.headers):
+        key = query.series_id, query.start_date, query.end_date
+        public = stats.read(key, lambda: build_report(session, query))
+        return public.model_copy(update={"model_enabled": enabled})
     return build_report(session, query, enabled)

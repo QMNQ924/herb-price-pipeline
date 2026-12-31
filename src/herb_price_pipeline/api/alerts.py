@@ -21,7 +21,7 @@ def events(session, mapping):
 
 
 def _scan(session, mapping):
-    end, series = recent(session, 90 + LOOKBACK)
+    end, series = recent(session, 90 + LOOKBACK, [item["series_id"] for item in mapping])
     if not end:
         return None, []
     rows = []
@@ -39,7 +39,12 @@ def _scan(session, mapping):
     return end, sorted(rows, key=lambda r: r["date"], reverse=True)
 
 
-def inbox(db, user, session, mapping):
+def public_snapshot(session):
+    mapping = catalog(session)
+    return mapping, _scan(session, mapping)
+
+
+def inbox(db, user, public_events):
     watching = {
         r["code"]: r["threshold"] for r in db.execute("SELECT * FROM watch WHERE owner=?", (user["id"],))
     }
@@ -48,7 +53,8 @@ def inbox(db, user, session, mapping):
     for row in db.execute("SELECT * FROM feedback"):
         if user["role"] == "analyst" or user["id"] == row["owner"]:
             feedback.setdefault(row["event"], []).append(row["note"])
-    end, rows = _scan(session, mapping)
+    end, events_for_all = public_events
+    rows = [dict(event) for event in events_for_all]
     for row in rows:
         key = row["key"]
         review = reviews.get(key)

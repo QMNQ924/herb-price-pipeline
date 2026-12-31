@@ -394,11 +394,16 @@ def _write_fixture(
     )
 
 
-def _build(paths: FixturePaths, run_id: str = OUTPUT_RUN_A) -> FeatureBuildResult:
+def _build(
+    paths: FixturePaths,
+    run_id: str = OUTPUT_RUN_A,
+    *,
+    price_run_ids: tuple[str, ...] = (PRICE_RUN,),
+) -> FeatureBuildResult:
     return build_weekly_feature_batch(
         data_root=paths.data_root,
         weather_run_id=WEATHER_RUN,
-        price_run_ids=(PRICE_RUN,),
+        price_run_ids=price_run_ids,
         areas_path=paths.areas_path,
         production_stats_path=paths.production_path,
         policy_events_path=paths.policy_path,
@@ -931,6 +936,81 @@ def test_builder_rejects_conflicting_hash_claims_for_the_same_raw_path(tmp_path:
         _build(paths)
 
 
+def test_feature_csv_keeps_exact_number_format_and_quoting() -> None:
+    from herb_price_pipeline.features.builder import _serialize_csv
+
+    frame = pd.DataFrame({
+        "tag": ["a,b", 'c"d', None],
+        "amount": [-0.0, 0.1, np.nan],
+        "missing": [False, False, True],
+    })
+    assert _serialize_csv(frame) == (
+        'tag,amount,missing\n"a,b",-0,false\n"c""d",0.10000000000000001,false\n,,true\n'
+    ).encode("utf-8-sig")
+    frame.loc[2, "amount"] = np.inf
+    with pytest.raises(ValueError, match="row 4 amount must be finite"):
+        _serialize_csv(frame)
+
+
+@pytest.mark.parametrize("field", ["weather_date", "fetched_at", "wind_speed_m_s"])
+def test_builder_rejects_late_malformed_weather_values(tmp_path: Path, field: str) -> None:
+    paths = _write_fixture(tmp_path)
+    path = paths.data_root / "external" / "processed" / "weather" / WEATHER_RUN / "daily_weather.csv"
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    rows[-1][field] = "invalid"
+    _write_csv(path, WEATHER_FIELDS, rows)
+    with pytest.raises(ValueError, match=f"weather row {len(rows) + 1} {field}"):
+        _build(paths)
+
+
+def test_builder_validates_late_changes_to_identity_and_path(tmp_path: Path) -> None:
+    paths = _write_fixture(tmp_path, second_series_dates=("2024-12-22", "2024-12-29"))
+    path = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    # Each identity and each path has already occurred, but never in this pairing.
+    rows[-1]["raw_path"] = rows[0]["raw_path"]
+    rows[-1]["raw_sha256"] = rows[0]["raw_sha256"]
+    _write_csv(path, CSV_FIELDS, rows)
+    with pytest.raises(ValueError, match="raw_path.*selected price run/date/series identity"):
+        _build(paths)
+
+
+def test_builder_parses_each_snapshot_once_and_checks_cross_run_duplicates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from herb_price_pipeline.features import prices
+
+    paths = _write_fixture(tmp_path)
+    second = "20261020T010203000005Z"
+    first_path = paths.data_root / "processed" / PRICE_RUN / "prices.csv"
+    with first_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        row = next(csv.DictReader(stream))
+    second_path = first_path.parents[1] / second / "prices.csv"
+    second_raw = paths.price_raw_path.parents[1] / second / paths.price_raw_path.name
+    second_raw.parent.mkdir()
+    second_raw.write_bytes(b'{"kind":"price-next"}\n')
+    row.update(quote_date="2024-12-15", raw_path=_relative_to_project(second_raw),
+               raw_sha256=_sha256(second_raw))
+    _write_csv(second_path, CSV_FIELDS, [row])
+    calls = []
+    original = prices._nonblank_physical_lines
+
+    def record(stream, run_id):
+        calls.append(run_id)
+        return original(stream, run_id)
+
+    monkeypatch.setattr(prices, "_nonblank_physical_lines", record)
+    result = _build(paths, price_run_ids=(PRICE_RUN, second))
+    assert result.manifest["raw_artifacts"]["count"] == 3
+    assert calls == [PRICE_RUN, second]
+    row["quote_date"] = "2024-12-22"
+    _write_csv(second_path, CSV_FIELDS, [row])
+    with pytest.raises(ValueError, match="duplicate series_id/quote_date"):
+        _build(paths, OUTPUT_RUN_B, price_run_ids=(PRICE_RUN, second))
+
+
 def test_builder_rejects_existing_output_and_unsafe_run_id(tmp_path: Path) -> None:
     paths = _write_fixture(tmp_path)
     existing = paths.output_root / OUTPUT_RUN_A
@@ -979,18 +1059,27 @@ def test_builder_hashes_each_raw_artifact_once_even_when_many_rows_reference_it(
     from herb_price_pipeline.features import builder
 
     original = builder._sha256_file
+    resolve = builder._resolve_raw_path
     calls: list[Path] = []
+    resolutions: list[Path] = []
+
+    def recording_resolve(*args, **kwargs):
+        resolved = resolve(*args, **kwargs)
+        resolutions.append(resolved[0])
+        return resolved
 
     def recording_hash(path: Path) -> str:
         calls.append(path.resolve())
         return original(path)
 
     monkeypatch.setattr(builder, "_sha256_file", recording_hash)
+    monkeypatch.setattr(builder, "_resolve_raw_path", recording_resolve)
 
     _build(paths)
 
     assert calls.count(paths.price_raw_path.resolve()) == 1
     assert calls.count(paths.weather_raw_path.resolve()) == 1
+    assert resolutions == [paths.price_raw_path.resolve(), paths.weather_raw_path.resolve()]
 
 
 def test_assert_no_future_information_checks_known_dates_exact_lags_and_targets(

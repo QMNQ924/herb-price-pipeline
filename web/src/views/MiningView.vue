@@ -77,7 +77,7 @@ onBeforeUnmount(() => { request += 1; controller?.abort() })
       <p class="eyebrow">月度价格研究</p>
       <h1>关联分析</h1>
       <p>查看固定品规的波动分组，以及药材在同月涨跌中的共现关系。</p>
-      <a href="/research">查看月度模型对比与多维异常筛查 →</a>
+      <a href="/research?tab=classic">查看月度模型对比与多维异常筛查 →</a>
     </header>
 
     <p v-if="loading" class="panel status-panel" role="status">正在加载关联分析结果…</p>

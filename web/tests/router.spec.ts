@@ -35,6 +35,7 @@ const expectedRoutes = [
   { path: '/', name: 'dashboard', title: '行情总览' },
   { path: '/prices', name: 'prices', title: '历史价格' },
   { path: '/comparison', name: 'comparison', title: '市场对比' },
+  { path: '/source-comparison', name: 'source-comparison', title: '跨站报价对照' },
   { path: '/data', name: 'data', title: '数据明细' },
   { path: '/prediction', name: 'prediction', title: '价格预测' },
   { path: '/anomalies', name: 'anomalies', title: '异动检测' },
@@ -73,6 +74,18 @@ describe('公开页面路由', () => {
     const wrapper = mount(view.default, { global: { plugins: [createPinia(), testRouter] } })
 
     expect(wrapper.get('h1').text()).toBe(path === '/' ? '中药材行情，一站看清。' : title)
+  })
+
+  it('被取消的首页跳转不会覆盖跨站报价页的标签标题', async () => {
+    await router.push('/source-comparison')
+    const remove = router.beforeEach(to => to.path !== '/')
+    try {
+      await router.push('/')
+      expect(router.currentRoute.value.path).toBe('/source-comparison')
+      expect(document.title).toBe('跨站报价对照 - 中药材价格行情')
+    } finally {
+      remove()
+    }
   })
 
   it('导航后把中文页面标题写入文档标题', async () => {

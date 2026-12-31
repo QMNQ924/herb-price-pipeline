@@ -111,6 +111,22 @@ def test_bundle_uses_real_database_identity_and_dashboard_provider(
     assert "series_code" not in result
 
 
+def test_bundle_checks_all_visibility_gates_in_one_query(session_factory, catalog_data):
+    from sqlalchemy import event
+    from herb_price_pipeline.api.prediction_bundle import PredictionBundle, matching_bundle_series
+
+    payload = bundle_payload()
+    second = dict(payload["series"][0], market="亳州药市", series_code="zyctd-dangshen-bozhou-gansu-zhongtiao")
+    payload["series"].append(second)
+    bundle = PredictionBundle.model_validate_json(json.dumps(payload))
+    with session_factory() as session:
+        statements = []
+        event.listen(session.connection(), "before_cursor_execute", lambda *args: statements.append(args[2]))
+        matches = matching_bundle_series(session, bundle)
+        assert set(matches) == {catalog_data.anguo_series_id, catalog_data.bozhou_series_id}
+        assert len(statements) == 1
+
+
 @pytest.mark.parametrize("field,value", [
     ("series_code", "same-names-different-code"),
     ("source", "yt1998"),
@@ -249,6 +265,13 @@ def test_bundle_cache_refreshes_when_file_changes_and_does_not_hide_deletion(
     path.write_text(json.dumps(payload), encoding="utf-8")
     os.utime(path, ns=(old_stat.st_atime_ns, old_stat.st_mtime_ns + 1_000_000))
     assert client.get(url).json()["model_version"] == "weather-v2"
+    old_stat = path.stat()
+    replacement = path.with_suffix(".new")
+    payload["model_version"] = "weather-v3"
+    replacement.write_text(json.dumps(payload), encoding="utf-8")
+    os.utime(replacement, ns=(old_stat.st_atime_ns, old_stat.st_mtime_ns))
+    replacement.replace(path)
+    assert client.get(url).json()["model_version"] == "weather-v3"
     path.unlink()
     assert client.get(url).status_code == 503
 

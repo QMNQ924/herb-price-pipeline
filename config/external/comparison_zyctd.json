@@ -1,0 +1,79 @@
+{
+  "series": [
+    {
+      "series_id": "zyctd-comparison-bozhou-baishao-yierji",
+      "herb": "白芍",
+      "market": "亳州药市",
+      "origin": "安徽",
+      "specification": "一二级",
+      "unit": null,
+      "request": {
+        "tcmId": "32",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990000322400,
+        "mbsId": 3224
+      }
+    },
+    {
+      "series_id": "zyctd-comparison-bozhou-honghua-yunnan",
+      "herb": "红花",
+      "market": "亳州药市",
+      "origin": "云南",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "249",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990002490200,
+        "mbsId": 24902
+      }
+    },
+    {
+      "series_id": "zyctd-comparison-bozhou-maidong-hubei",
+      "herb": "麦冬",
+      "market": "亳州药市",
+      "origin": "湖北",
+      "specification": "统",
+      "unit": null,
+      "request": {
+        "tcmId": "396",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990003960200,
+        "mbsId": 39602
+      }
+    },
+    {
+      "series_id": "zyctd-comparison-bozhou-gouqizi-380",
+      "herb": "枸杞子",
+      "market": "亳州药市",
+      "origin": "宁夏",
+      "specification": "380粒",
+      "unit": null,
+      "request": {
+        "tcmId": "192",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990001920200,
+        "mbsId": 19202
+      }
+    },
+    {
+      "series_id": "zyctd-comparison-bozhou-baishao-weishao",
+      "herb": "白芍",
+      "market": "亳州药市",
+      "origin": "安徽",
+      "specification": "尾芍",
+      "unit": null,
+      "request": {
+        "tcmId": "32",
+        "productId": 7,
+        "areaId": 341699,
+        "mId": 13416990000320500,
+        "mbsId": 3205
+      }
+    }
+  ]
+}

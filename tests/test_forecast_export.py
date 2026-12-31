@@ -91,3 +91,42 @@ def test_issued_bundle_cannot_be_overwritten(tmp_path):
     with pytest.raises(FileExistsError):
         write_new_bundle(path, {'schema_version': 2})
     assert json.loads(path.read_text()) == {'schema_version': 1}
+
+
+@pytest.mark.parametrize("model_name", ["lstm_price", "lstm_price_weather"])
+def test_batched_windows_match_legacy_input_contract_for_unsorted_series(model_name):
+    from herb_price_pipeline.training.forecast_export import _batch_inputs, _window_indices
+
+    first = weekly_rows()
+    second = first.assign(series_id='zyctd-b', price_close=first.price_close + 3, temperature=17.)
+    short = first.assign(series_id='zyctd-c').iloc[1:]
+    future = first.assign(series_id='zyctd-d', week_end=first.week_end + pd.Timedelta(weeks=26))
+    frame = pd.concat([second, short, first, future]).sample(frac=1, random_state=9)
+    positions, skipped = _window_indices(frame, date(2026, 11, 4))
+    assert skipped == ['zyctd-c', 'zyctd-d']
+    for indices, expected in zip(positions, [first, second], strict=True):
+        pd.testing.assert_frame_equal(frame.iloc[indices], expected)
+    manifest = {'scaling': {
+        'price': {'center': [1, 0], 'scale': [2, 1]},
+        'weather_features': ['temperature'],
+        'weather': {'center': [20], 'scale': [2]},
+    }}
+    actual, flags = _batch_inputs(frame, positions, manifest, model_name)
+    expected, expected_flags = prepare_inputs([first, second], manifest, model_name)
+    np.testing.assert_array_equal(actual, expected)
+    assert flags == expected_flags
+
+
+def test_change_in_future_identity_cannot_hide_behind_window_cutoff():
+    first = weekly_rows()
+    future = first.iloc[[-1]].assign(week_end=pd.Timestamp('2026-11-08'), origin='其他')
+    with pytest.raises(ValueError, match='identity changed'):
+        latest_windows(pd.concat([first, future]), date(2026, 11, 4))
+
+
+def test_window_cutoff_preserves_local_calendar_dates():
+    frame = weekly_rows()
+    frame['week_end'] = frame.week_end.dt.tz_localize('Asia/Shanghai')
+    windows, skipped = latest_windows(frame, date(2026, 11, 2))
+    assert skipped == []
+    pd.testing.assert_frame_equal(windows[0], frame)

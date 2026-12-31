@@ -20,7 +20,7 @@ onMounted(async()=>{
 <template>
   <section v-if="overview" class="studio breadth">
     <div class="row between"><h2>市场涨跌分布 · {{overview.day}}</h2>
-      <div class="row"><a class="link" href="/research">月度研究</a><a class="link" href="/workspace">预警中心</a></div>
+      <div class="row"><a class="link" href="/research?tab=index">行业指数</a><a class="link" href="/research">月度研究</a><a class="link" href="/workspace">预警中心</a></div>
     </div>
     <div class="group">
       <div class="metric accent"><small>自编 30 日指数</small><b>{{overview.index?.toFixed(2)??'—'}}</b></div>

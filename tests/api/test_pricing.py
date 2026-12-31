@@ -77,6 +77,30 @@ def test_percent_change_returns_none_without_usable_baseline(baseline) -> None:
     assert percent_change(Decimal("60"), baseline) is None
 
 
+def test_summary_counts_repeated_prices_and_preserves_decimal_ties(
+    client, session_factory: sessionmaker, priced_series_id: int, monkeypatch,
+) -> None:
+    from herb_price_pipeline.api import pricing
+
+    replace_observations(session_factory, priced_series_id, [
+        (date(2026, 3, day), price)
+        for day, price in enumerate(["10.0003", "10.0001", "10.0001", "10.0001"], 1)
+    ])
+
+    def unexpected_full_history(*args):
+        pytest.fail("Summary should not materialize every daily observation")
+
+    monkeypatch.setattr(pricing, "_load_observations", unexpected_full_history)
+    result = client.get("/api/v1/prices/summary", params={"series_id": priced_series_id})
+    assert result.status_code == 200
+    summary = result.json()
+    assert summary["latest_date"] == "2026-03-04"
+    assert summary["latest_price"] == summary["lowest_price"] == "10.0001"
+    assert summary["highest_price"] == "10.0003"
+    assert summary["average_price"] == "10.0002"
+    assert summary["range_change_percent"] == "-0.00"
+
+
 def test_summary_returns_latest_interval_statistics_and_cutoff_changes(
     client,
     priced_series_id: int,

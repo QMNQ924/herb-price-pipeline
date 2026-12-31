@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>跨站报价对照 · 本草行情</title>
+<style>
+:root {
+  --green: #1f4d3a;
+  --light: #f1f6f3;
+  --muted: #5c6662;
+  --ink: #1d2722;
+  --line: #dfe7e2;
+  color: var(--ink);
+  font: 15px/1.55 system-ui, "Microsoft YaHei", sans-serif;
+  background: #fff;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, h2, p { margin: 0 }
+main, header > div { max-width: 1168px; margin: auto; padding-inline: 24px }
+header { border-bottom: 1px solid var(--line) }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+header .row { min-height: 72px; padding-block: 12px }
+.brand { color: var(--green); display: flex; align-items: center; gap: 10px; font-size: 21px; letter-spacing: 1px }
+main { padding-block: 36px 60px }
+h1 { font-size: clamp(26px, 3vw, 34px); letter-spacing: .02em; line-height: 1.3 }
+h2 { font-size: 20px }
+p, small, .muted { color: var(--muted); font-size: 14px }
+.intro { margin-top: 9px }
+a { color: var(--green); text-underline-offset: 4px }
+button, select { color: var(--ink); font: inherit; background: white; cursor: pointer; min-height: 42px; border: 1px solid #cad6ce; border-radius: 6px; padding: 8px 13px }
+button:hover, select:hover { border-color: var(--green); color: var(--green) }
+:focus-visible { outline: 3px solid #89b9a0; outline-offset: 2px }
+button:disabled { cursor: default; opacity: .55 }
+nav { display: flex; margin: 22px 0; border-bottom: 1px solid var(--line); gap: 30px }
+nav button { color: var(--muted); padding: 12px 0; font-size: 16px; border: none; border-radius: 0; border-bottom: 3px solid transparent }
+nav button[aria-pressed="true"] { font-weight: 650; color: var(--green); border-color: var(--green) }
+.filters { display: flex; align-items: end; flex-wrap: wrap; gap: 14px }
+label { color: var(--muted); font-size: 13px; font-weight: 550; display: grid; gap: 6px; flex: 1 1 138px; min-width: 0 }
+select { width: 100%; min-width: 0; font-size: 15px; font-weight: 450; padding-left: 10px }
+.primary { background: var(--green); color: white; border-color: var(--green); padding-inline: 20px }
+.primary:hover { color: white; background: #123426 }
+.info { margin: 22px 0 12px; font-size: 14px }
+.info b { color: var(--green) }
+.info p, thead small { font-size: 13px; font-weight: 400 }
+.method { margin: 0 0 14px; font-size: 13px }
+.main-link { font-size: 14px; font-weight: 600 }
+.table-box { border: 1px solid var(--line); border-radius: 8px; overflow: auto; max-height: 72vh }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; text-align: left }
+thead th { position: sticky; top: 0; background: var(--light); border-bottom: 1px solid #cdded3; font-weight: 600; color: var(--green); white-space: nowrap; z-index: 1 }
+th, td { padding: 12px 14px; vertical-align: middle; overflow-wrap: anywhere }
+thead small { display: block; margin-top: 3px }
+tbody tr + tr > * { border-top: 1px solid #e9eeea }
+tbody tr:hover { background: #f8faf9 }
+td.price, th.price, .actions { text-align: right }
+td.price { font-weight: 600; font-size: 16px; white-space: nowrap }
+td.empty { color: #828b86; font-weight: 400; font-size: 13px }
+.spread { color: var(--green); background: #f6faf7 }
+td.price .pending { display: block; font-size: 12px; font-weight: 400; color: #925318 }
+.link { color: var(--green); font-weight: 600; font-size: 14px; padding: 5px 11px; min-height: 34px; white-space: nowrap }
+.no-data { text-align: center; padding: 40px 14px; background: var(--light); border-radius: 8px }
+.caption { font-size: 13px; margin-block: 12px }
+dialog { width: min(860px, 94vw); color: var(--ink); border: 0; border-radius: 12px; padding: 24px; max-height: 92dvh }
+dialog::backdrop { background: rgb(14 40 30 / 38%) }
+body:has(dialog[open]) { overflow: hidden }
+dialog .table-box { max-height: 32vh }
+dialog th, dialog td { padding: 9px 12px }
+dialog td.price { font-size: 14px }
+#chart { width: 100%; display: block; height: 206px; margin-top: 12px }
+#legend { display: flex; gap: 6px 18px; font-size: 13px; flex-wrap: wrap }
+#legend span { display: flex; gap: 6px; align-items: center }
+#legend span::before { content: ''; width: 18px; border-top: 3px var(--style) var(--color) }
+.trend-heading { margin: 20px 0 8px; font-size: 15px; font-weight: 600 }
+#close { min-width: 42px }
+#weeklyHerb { min-width: 120px }
+#weekly label { max-width: 250px }
+#weeklyLinks { display: flex; gap: 8px 20px; flex-wrap: wrap; align-items: baseline; font-size: 13px; margin: 0 0 18px }
+#weekly .up { color: #ae372b }
+#weekly .down { color: #19704b }
+@media (max-width: 940px) {
+  th, td { padding: 10px 8px }
+  .filters { gap: 10px }
+}
+@media (max-width: 780px) {
+  main, header > div { padding-inline: 15px }
+  header .row { min-height: 60px }
+  header small { font-size: 12px }
+  main { padding-block: 24px }
+  .brand { font-size: 18px; gap: 6px }
+  .brand svg { width: 27px; height: 27px }
+  nav { margin: 16px 0; gap: clamp(12px, 4vw, 30px) }
+  nav button { font-size: 15px }
+  .info { gap: 4px; margin-top: 16px }
+  label { flex: 1 1 44% }
+  .filters button { flex: 1 }
+  #market .table-box { max-height: none; border: 0; overflow: visible }
+  #market table, #market tbody { display: block }
+  #market thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #market tr { display: grid; grid-template-columns: repeat(3, 1fr); padding: 14px 12px; gap: 12px 6px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px }
+  #market tbody tr > * { padding: 0; border: 0; text-align: left }
+  #market .identity { grid-column: 1 / 3; font-size: 17px; align-self: center }
+  .identity small { display: block; font-size: 13px; font-weight: 400 }
+  #market .actions { grid-column: 3; grid-row: 1; align-self: center; text-align: right }
+  #market td.price { border-top: 1px solid var(--line); padding-top: 10px }
+  #market td.price::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-bottom: 3px }
+  #market td.spread { grid-column: span 2; background: transparent }
+  #market td.spread + td.spread { grid-column: span 1 }
+  #market td.spread[colspan] { grid-column: 1 / -1 }
+  #market td.price { white-space: normal; min-width: 0 }
+  .desktop-only { display: none }
+  dialog { padding: 14px }
+  dialog td, dialog th { font-size: 12px; padding: 8px 6px }
+  dialog h2 { font-size: 18px }
+  #origin td, #origin th { font-size: 13px; padding: 10px 6px }
+  #origin .table-box { max-height: 62vh }
+  #origin table, #origin tbody { display: block }
+  #origin thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #origin tr { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 12px }
+  #origin tr + tr { border-top: 1px solid var(--line) }
+  #origin tbody tr > * { border: 0; padding: 0 }
+  #origin tbody th { grid-row: 1; grid-column: 1; font-size: 15px }
+  #origin td:first-child { grid-row: 2; grid-column: 1 / 3; color: var(--muted) }
+  #origin td.price { font-size: 15px }
+  #origin td.actions { grid-row: 2; grid-column: 3 }
+  #weeklyLinks { display: grid; gap: 6px }
+  #weeklyDownload { flex: none; white-space: nowrap }
+  #weekly .table-box { max-height: none; border: 0; overflow: visible }
+  #weekly table, #weekly tbody { display: block }
+  #weekly thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #weekly tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 6px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); margin-bottom: 12px }
+  #weekly tbody tr > * { padding: 0; text-align: left; border: 0 }
+  #weekly tbody th { grid-column: span 2; align-self: center; font-size: 16px }
+  #weekly td.price::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); font-weight: 400 }
+  #weekly td:last-child { grid-row: 1; grid-column: 3; text-align: right; font-size: 15px }
+  #weekly td.price:not(:last-child) { padding-top: 8px; border-top: 1px solid var(--line) }
+  dialog thead small { font-size: 11px }
+  dialog .table-box tr > :first-child { position: sticky; left: 0; white-space: nowrap; background: white }
+  dialog .table-box thead th:first-child { z-index: 2; background: var(--light) }
+}
+@media (min-width: 781px) {
+  .mobile-only { display: none }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <strong class="brand">
+      <svg aria-hidden="true" width="35" height="35" viewBox="0 0 44 44" fill="none" stroke="#1f4d3a" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 35C1 14 18 7 39 4c-1 17-4 35-26 32"/><path d="m3 41 13-18 7 4 9-14"/>
+        <g stroke="none" fill="#1f4d3a"><circle cx="16" cy="23" r="3"/><circle cx="23" cy="27" r="3"/><circle cx="32" cy="13" r="3.6" fill="#c3422c"/></g>
+      </svg>本草行情
+    </strong>
+    <small id="generated"></small>
+  </div>
+</header>
+<main>
+  <div class="row">
+    <h1>跨站报价对照</h1>
+    <a class="main-link" href="/source-comparison">到主站按同一产地选规格 →</a>
+  </div>
+  <p class="intro" id="description"></p>
+  <nav aria-label="报价类型">
+    <button aria-pressed="true" aria-controls="market" id="marketTab">市场日价</button>
+    <button aria-pressed="false" aria-controls="origin" id="originTab">惠农网产地价</button>
+    <button aria-pressed="false" aria-controls="weekly" id="weeklyTab" hidden>定西周报</button>
+  </nav>
+  <section id="market" aria-label="市场日价">
+    <div class="filters">
+      <label>报价日<select id="day"></select></label>
+      <label>药材<select id="herb"></select></label>
+      <label>市场<select id="marketName"></select></label>
+      <label>当日报价站数<select id="coverage">
+        <option value="">全部</option><option value="3">三站匹配</option><option value="2">两站匹配</option>
+      </select></label>
+      <button id="reset">重置</button>
+      <button id="download" class="primary">导出 CSV</button>
+    </div>
+    <div class="row info">
+      <b id="summary" role="status"></b>
+      <p id="unitNote"></p>
+    </div>
+    <p class="method">同日同品规有至少两站报价，且当天所有报价的单位均确认为元/千克时，才计算价差。价差 = 最高价 − 最低价，相对价差 = 价差 ÷ 最低价 × 100%。</p>
+    <div class="table-box" id="marketBox">
+      <table aria-label="同日市场报价">
+        <thead><tr>
+          <th scope="col">药材</th><th scope="col">市场</th><th scope="col">产地</th><th scope="col">规格</th>
+          <th scope="col" class="price">中药材天地网<small id="zyctdUnit"></small></th>
+          <th scope="col" class="price">康美中药网<small id="kmzywUnit"></small></th>
+          <th scope="col" class="price">药通网<small id="yt1998Unit"></small></th>
+          <th scope="col" class="price">价差<small>元/千克</small></th>
+          <th scope="col" class="price">相对价差<small>%</small></th>
+          <th scope="col" class="actions">历史</th>
+        </tr></thead>
+        <tbody id="marketRows"></tbody>
+      </table>
+    </div>
+    <p class="no-data" id="marketEmpty" hidden>当前筛选条件下没有匹配品规。</p>
+    <p class="caption">“缺报”表示该站收录此品规，但当天没有报价。“—”表示该站目录未匹配到此品规。“单位待核”保留来源原报。</p>
+  </section>
+  <section id="origin" aria-label="惠农网产地价" hidden>
+    <div class="filters">
+      <label>报价日<select id="originDay"></select></label>
+      <label>药材<select id="product"></select></label>
+      <button id="originReset">重置</button>
+      <button class="primary" id="originDownload">导出 CSV</button>
+    </div>
+    <div class="row info"><b id="originSummary" role="status"></b><p id="originCollected"></p></div>
+    <div class="table-box" id="originBox">
+      <table aria-label="惠农网各产地原报">
+        <thead><tr><th scope="col">报价日</th><th scope="col">药材</th><th scope="col">所在产地</th><th scope="col" class="price">原报价</th><th scope="col" class="actions">来源</th></tr></thead>
+        <tbody id="originRows"></tbody>
+      </table>
+    </div>
+    <p class="no-data" id="originEmpty" hidden>暂无符合条件的产地报价。</p>
+  </section>
+  <section id="weekly" aria-label="定西周报" hidden>
+    <div id="weeklyLinks"><b>监测周期与原文</b></div>
+    <div class="filters">
+      <label>药材<select id="weeklyHerb"></select></label>
+      <button class="primary" id="weeklyDownload">导出 CSV</button>
+    </div>
+    <div class="row info"><b id="weeklySummary" role="status"></b><p>价格单位为元/公斤，末期环比按最后两期价格计算。</p></div>
+    <div class="table-box">
+      <table aria-label="定西原药材各监测周价格，单位元每公斤">
+        <thead><tr id="weeklyHeader"><th scope="col">药材</th><th scope="col">规格</th></tr></thead>
+        <tbody id="weeklyRows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<dialog id="trend" aria-labelledby="title">
+  <div class="row">
+    <div><h2 id="title"></h2><p id="identity"></p></div>
+    <button id="close" aria-label="关闭走势">关闭</button>
+  </div>
+  <div class="trend-heading">各站报价相对涨跌幅</div>
+  <div id="legend"></div>
+  <svg id="chart" role="img" aria-label="同品规各站报价相对涨跌幅"></svg>
+  <p class="caption" id="baseline"></p>
+  <div class="row info"><b>逐日原报</b><button class="link" id="trendDownload">导出历史 CSV</button></div>
+  <div class="table-box">
+    <table aria-label="该品规逐日原报"><thead id="trendHeader"></thead><tbody id="trendRows"></tbody></table>
+  </div>
+</dialog>
+<script type="application/json" id="source-data">__SOURCE_DATA__</script>
+<script>
+'use strict'
+const byId = id => document.getElementById(id)
+const data = JSON.parse(byId('source-data').textContent)
+const sources = [
+  {key:'zyctd', name:'中药材天地网', short:'天地网', color:'#1f684b', style:'solid', dash:''},
+  {key:'kmzyw', name:'康美中药网', short:'康美', color:'#b5651d', style:'dashed', dash:'8 5'},
+  {key:'yt1998', name:'药通网', short:'药通网', color:'#3459a0', style:'dotted', dash:'2 5'},
+]
+const groups = data.groups || []
+const origins = data.origins || []
+const kilogram = '元/千克'
+const sites = group => sources.filter(site => Object.hasOwn(group.units, site.key))
+const hasPrice = value => (typeof value === 'number' || typeof value === 'string') &&
+  Number.isFinite(Number(value)) && Number(value) > 0
+const valueText = value => Number(value).toLocaleString('zh-CN', {
+  minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false,
+})
+const unitText = unit => unit || '单位待核'
+const sortText = (a, b) => a.localeCompare(b, 'zh-CN')
+const distinct = values => [...new Set(values)].sort(sortText)
+const day = byId('day')
+const dialog = byId('trend')
+
+function element(tag, text, className) {
+  const node = document.createElement(tag)
+  if (text != null) node.textContent = text
+  if (className) node.className = className
+  return node
+}
+
+function options(id, values, allLabel) {
+  const picker = byId(id)
+  if (allLabel) picker.add(new Option(allLabel, ''))
+  for (const value of values) picker.add(new Option(value, value))
+  if (!picker.options.length) {
+    picker.add(new Option('暂无报价', ''))
+    picker.disabled = true
+  }
+}
+
+function download(name, rows) {
+  function escapeCell(value) {
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+    const text = String(value ?? '').replace(/^\s*[=+@-]/, "'$&")
+    return '"' + text.replaceAll('"', '""') + '"'
+  }
+  const csv = rows.map(row => row.map(escapeCell).join(',')).join('\r\n')
+  const url = URL.createObjectURL(new Blob(['\ufeff', csv], {type:'text/csv;charset=utf-8'}))
+  const link = element('a')
+  link.href = url
+  link.download = name + '.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
+}
+
+function exportQuotes(name, entries) {
+  const rows = [['日期','药材','市场','产地','规格',...sources.flatMap(s => [s.name, s.name+'单位', s.name+'状态']),
+    '同日报价站数','价差（元/千克）','相对价差（%）','价差状态','单位核验日']]
+  for (const [group, date] of entries) {
+    const columns = sources.flatMap(({key}) => {
+      const price = group.quotes[date]?.[key]
+      if (!Object.hasOwn(group.units, key) && !hasPrice(price)) return ['', '', '未匹配']
+      return [hasPrice(price) ? price : '', unitText(group.units[key]), hasPrice(price) ? '有报价' : '缺报']
+    })
+    const {count, spread, percent, reason} = compare(group, date)
+    rows.push([date,group.herb,group.market,group.origin,group.spec,...columns,
+      count,spread,percent,reason || '可比',data.unitVerifiedOn])
+  }
+  download(name, rows)
+}
+
+function quoteCount(group, date) {
+  return sources.filter(({key}) => hasPrice(group.quotes[date]?.[key])).length
+}
+
+function compare(group, date) {
+  const quotes = group.quotes[date] || {}
+  const active = sources.filter(({key}) => hasPrice(quotes[key]))
+  const count = active.length
+  if (count < 2) return {count, reason:'不足两站'}
+  if (active.some(({key}) => group.units[key] !== kilogram)) return {count, reason:'单位待核'}
+  const prices = active.map(({key}) => Number(quotes[key]))
+  const ticks = prices.map(price => Math.round(price * 10000))
+  const low = Math.min(...ticks)
+  const diff = Math.max(...ticks) - low
+  return {count, spread:diff / 10000, percent:Math.round(diff * 10000 / low) / 100}
+}
+
+function appendSpread(row, comparison) {
+  const {spread, percent, reason} = comparison
+  const cell = element('td', reason || valueText(spread), reason ? 'price spread empty' : 'price spread')
+  cell.dataset.label = reason ? '价差与相对价差' : '价差（元/千克）'
+  row.append(cell)
+  if (reason) {
+    cell.colSpan = 2
+    return
+  }
+  const relative = element('td', percent.toFixed(2) + '%', 'price spread')
+  relative.dataset.label = '相对价差'
+  row.append(relative)
+}
+
+function priceCell(group, source, date) {
+  const value = group.quotes[date]?.[source.key]
+  const covered = Object.hasOwn(group.units, source.key)
+  const text = hasPrice(value) ? valueText(value) : (covered ? '缺报' : '—')
+  const cell = element('td', text, hasPrice(value) ? 'price' : 'price empty')
+  cell.dataset.label = source.short
+  if (hasPrice(value) && group.units[source.key] !== kilogram) {
+    cell.append(element('small', unitText(group.units[source.key]), 'pending'))
+  }
+  return cell
+}
+
+const coverage = new Map()
+for (const group of groups) {
+  for (const date of Object.keys(group.quotes)) {
+    coverage.set(date, Math.max(coverage.get(date) || 0, quoteCount(group, date)))
+  }
+}
+const dates = [...coverage.keys()].sort().reverse()
+const bestDate = dates.find(date => coverage.get(date) === Math.max(...coverage.values()))
+options('day', dates)
+options('herb', distinct(groups.map(g => g.herb)), '全部药材')
+options('marketName', distinct(groups.map(g => g.market)), '全部市场')
+options('originDay', distinct(origins.map(r => r.date)).reverse(), '全部日期')
+options('product', distinct(origins.map(r => r.product)), '全部药材')
+byId('generated').textContent = data.generated ? '生成于 ' + data.generated : ''
+byId('unitNote').textContent = '报价与价差均以元/千克计，待核原报除外。' +
+  (data.unitVerifiedOn ? '单位核验日 ' + data.unitVerifiedOn : '')
+byId('originCollected').textContent = data.originCollected ? '采集日期 ' + data.originCollected : ''
+
+function renderMarket() {
+  const date = day.value
+  const herb = byId('herb').value
+  const market = byId('marketName').value
+  const count = byId('coverage').value
+  const visible = groups.filter(g => (!herb || g.herb === herb) && (!market || g.market === market))
+    .map(group => ({group, comparison:compare(group, date)}))
+    .filter(row => !count || row.comparison.count === Number(count))
+    .sort(({group:a, comparison:x}, {group:b, comparison:y}) => y.count - x.count ||
+      sortText(a.herb, b.herb) || sortText(a.market, b.market) || sortText(a.origin, b.origin) || sortText(a.spec, b.spec))
+  const three = visible.filter(row => row.comparison.count === 3).length
+  const two = visible.filter(row => row.comparison.count === 2).length
+  const comparable = visible.filter(row => !row.comparison.reason).length
+  byId('summary').textContent = visible.length + ' 个品规 · 三站 ' + three + ' · 两站 ' + two + ' · 可算价差 ' + comparable
+  for (const {key} of sources) {
+    const pending = visible.some(({group}) => hasPrice(group.quotes[date]?.[key]) && group.units[key] !== kilogram)
+    byId(key+'Unit').textContent = pending ? '含待核原报' : kilogram
+  }
+  const rows = byId('marketRows')
+  rows.replaceChildren()
+  for (const {group, comparison} of visible) {
+    const row = element('tr')
+    const identity = element('th', group.herb, 'identity')
+    identity.scope = 'row'
+    const parts = [group.market, group.origin, group.spec]
+    identity.append(element('small', parts.join(' · '), 'mobile-only'))
+    row.append(identity, ...parts.map(text => element('td', text, 'desktop-only')))
+    for (const source of sources) row.append(priceCell(group, source, date))
+    appendSpread(row, comparison)
+    const actions = element('td', null, 'actions')
+    const show = element('button', '看走势', 'link')
+    show.setAttribute('aria-label', '看走势 ' + group.herb + ' ' + parts.join(' '))
+    show.onclick = () => showTrend(group, date)
+    actions.append(show)
+    row.append(actions)
+    rows.append(row)
+  }
+  byId('marketBox').scrollTop = 0
+  byId('marketBox').hidden = !visible.length
+  byId('marketEmpty').hidden = !!visible.length
+  byId('download').disabled = !visible.length
+  byId('download').onclick = () => exportQuotes('跨站报价对照-'+date, visible.map(({group}) => [group, date]))
+}
+
+function renderOrigin() {
+  const date = byId('originDay').value
+  const product = byId('product').value
+  const visible = origins.filter(r => (!product || r.product === product) && (!date || r.date === date))
+    .sort((a, b) => sortText(b.date, a.date) || sortText(a.product, b.product) || sortText(a.place, b.place))
+  const rows = byId('originRows')
+  rows.replaceChildren()
+  for (const r of visible) {
+    const row = element('tr')
+    row.append(element('td', r.date), element('th', r.product), element('td', r.place),
+      element('td', valueText(r.price) + ' ' + r.unit, 'price'))
+    const cell = element('td', null, 'actions')
+    if (/^https:\/\/www\.cnhnb\.com\/hangqing\/[a-z0-9]+\/$/.test(r.url)) {
+      const link = element('a', '惠农网')
+      link.href = r.url
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+      cell.append(link)
+    } else cell.textContent = '惠农网'
+    row.append(cell)
+    rows.append(row)
+  }
+  byId('originSummary').textContent = distinct(visible.map(r => r.product)).length + ' 味药材，' + visible.length + ' 条产地报价'
+  byId('originBox').scrollTop = 0
+  byId('originBox').hidden = !visible.length
+  byId('originEmpty').hidden = !!visible.length
+  byId('originDownload').disabled = !visible.length
+  byId('originDownload').onclick = () => download('惠农网产地价-'+(date || '全部日期'), [
+    ['日期','药材','所在产地','价格','单位','来源'],
+    ...visible.map(r => [r.date, r.product, r.place, r.price, r.unit, r.url]),
+  ])
+}
+
+function weeklyReportUrl(url) {
+  return /^https:\/\/(?:indices|www)\.cnfin\.com\/[\w./-]+$/.test(url) ? url : ''
+}
+
+function weekLabel(period) {
+  return period.start.slice(5) + ' 至 ' + period.end.slice(5)
+}
+
+function prepareWeekly() {
+  const {periods, items} = data.weekly
+  const head = byId('weeklyHeader')
+  for (const period of periods) {
+    const url = weeklyReportUrl(period.url)
+    const source = element(url ? 'a' : 'span', period.start + ' 至 ' + period.end)
+    if (url) {
+      source.href = url
+      source.target = '_blank'
+      source.rel = 'noopener noreferrer'
+    }
+    byId('weeklyLinks').append(source)
+    head.append(element('th', weekLabel(period), 'price'))
+  }
+  head.append(element('th', '末期环比', 'price'))
+  options('weeklyHerb', distinct(items.map(item => item.herb)), '全部药材')
+  byId('weeklyHerb').onchange = renderWeekly
+  byId('weeklyTab').hidden = false
+  renderWeekly()
+}
+
+function renderWeekly() {
+  const {periods, items} = data.weekly
+  const filter = byId('weeklyHerb').value
+  const visible = items.filter(item => !filter || item.herb === filter)
+  const name = '新华·中国（定西）中药材指数'
+  const csv = [['来源','药材','原药材规格','单位', ...periods.map(p => p.start+' 至 '+p.end),
+    '末期环比（%）', ...periods.map(p => p.end+' 周报原文')]]
+  const rows = byId('weeklyRows')
+  rows.replaceChildren()
+  for (const item of visible) {
+    const prices = periods.map((period, i) => hasPrice(item.prices[i]) ? Number(item.prices[i]) : null)
+    const previous = prices.at(-2)
+    const latest = prices.at(-1)
+    const change = previous && latest ? Number(((latest / previous - 1) * 100).toFixed(2)) : null
+    const row = element('tr')
+    const herb = element('th', item.herb)
+    herb.scope = 'row'
+    herb.append(element('small', ' · ' + item.spec, 'mobile-only'))
+    row.append(herb, element('td', item.spec, 'desktop-only'))
+    prices.forEach((value, i) => {
+      const cell = element('td', value === null ? '缺报' : valueText(value), 'price')
+      cell.dataset.label = weekLabel(periods[i])
+      row.append(cell)
+    })
+    const text = change === null ? '—' : (change > 0 ? '+' : '') + change.toFixed(2) + '%'
+    const cell = element('td', text, 'price')
+    if (change) cell.classList.add(change > 0 ? 'up' : 'down')
+    cell.dataset.label = '末期环比'
+    row.append(cell)
+    rows.append(row)
+    csv.push([name, item.herb, item.spec, '元/公斤', ...prices, change, ...periods.map(p => weeklyReportUrl(p.url))])
+  }
+  const herbs = distinct(visible.map(item => item.herb))
+  byId('weeklySummary').textContent = herbs.length + ' 味原药材，' + visible.length + ' 个规格'
+  rows.closest('.table-box').scrollTop = 0
+  byId('weeklyDownload').onclick = () => download('定西周报-'+periods.at(-1).end, csv)
+}
+
+function svgNode(tag, attrs, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value)
+  if (text != null) node.textContent = text
+  return node
+}
+
+function drawTrend(group, dates) {
+  const chart = byId('chart')
+  const legend = byId('legend')
+  chart.replaceChildren()
+  legend.replaceChildren()
+  const matched = sites(group)
+  const start = dates.findIndex(date => quoteCount(group, date) === matched.length)
+  const insufficient = start < 0 || dates.length - start < 2
+  chart.toggleAttribute('hidden', insufficient)
+  if (insufficient) {
+    byId('baseline').textContent = '截至所选日期，共同报价日期不足，详见逐日原报。'
+    return
+  }
+  const days = dates.slice(start)
+  byId('baseline').textContent = '以 ' + days[0] + ' 各站自身原报为基准，缺报处断开。'
+  const curves = matched.map(site => {
+    const label = element('span', site.name)
+    label.style.setProperty('--color', site.color)
+    label.style.setProperty('--style', site.style)
+    legend.append(label)
+    const base = group.quotes[days[0]][site.key]
+    const values = days.map(date => {
+      const value = group.quotes[date]?.[site.key]
+      return hasPrice(value) ? (value / base - 1) * 100 : null
+    })
+    return {site, values}
+  })
+  const width = chart.clientWidth
+  const height = chart.clientHeight
+  const x0 = 58, right = width - 19, y0 = 13, bottom = height - 30
+  const times = days.map(date => Date.parse(date))
+  const x = i => x0 + (times[i] - times[0]) / (times.at(-1) - times[0]) * (right - x0)
+  const max = Math.max(...curves.flatMap(c => c.values.map(v => Math.abs(v || 0))))
+  const bound = Math.max(1, Math.ceil(max))
+  const y = v => y0 + (1 - v / bound) / 2 * (bottom - y0)
+  const font = {fill:'#5c6662', 'font-size':12}
+  for (const ratio of [-1, -.5, 0, .5, 1]) {
+    const value = ratio * bound
+    chart.append(svgNode('line', {x1:x0, x2:right, y1:y(value), y2:y(value), stroke:ratio ? '#e5eae7' : '#adbbb4'}),
+      svgNode('text', {...font, x:x0-8, y:y(value)+4, 'text-anchor':'end'}, value + '%'))
+  }
+  const ticks = Math.min(days.length, width < 450 ? 3 : 6)
+  let previous = -Infinity
+  for (let i=0; i<ticks; i++) {
+    const k = Math.round(i * (days.length - 1) / (ticks - 1))
+    if (i < ticks-1 && (x(k) - previous < 52 || right - x(k) < 52)) continue
+    chart.append(svgNode('text', {...font, x:x(k), y:height-6, 'text-anchor':'middle'}, days[k].slice(5)))
+    previous = x(k)
+  }
+  for (const {site, values} of curves) {
+    let path = ''
+    values.forEach((value, i) => {
+      if (value === null) return
+      const newSegment = i === 0 || values[i-1] === null || times[i] - times[i-1] > 86400000
+      path += (newSegment ? 'M' : 'L') + x(i) + ' ' + y(value)
+      if (newSegment || i === days.length-1 || values[i+1] === null) {
+        chart.append(svgNode('circle', {cx:x(i), cy:y(value), r:3, fill:site.color}))
+      }
+    })
+    chart.append(svgNode('path', {d:path, stroke:site.color, 'stroke-width':2.4, 'stroke-dasharray':site.dash, fill:'none'}))
+  }
+}
+
+function showTrend(group, selectedDate) {
+  const dates = Object.keys(group.quotes).filter(d => d <= selectedDate).sort()
+  const sources = sites(group)
+  byId('title').textContent = group.herb + ' · ' + group.spec
+  byId('identity').textContent = group.market + ' · ' + group.origin + ' · 截至 ' + selectedDate
+  const head = element('tr')
+  head.append(element('th', '日期'))
+  for (const site of sources) {
+    const header = element('th', site.short, 'price')
+    header.append(element('small', unitText(group.units[site.key])))
+    head.append(header)
+  }
+  for (const [label, unit] of [['价差', kilogram], ['相对价差', '%']]) {
+    const header = element('th', label, 'price')
+    header.append(element('small', unit))
+    head.append(header)
+  }
+  byId('trendHeader').replaceChildren(head)
+  const rows = byId('trendRows')
+  rows.replaceChildren()
+  for (const date of [...dates].reverse()) {
+    const row = element('tr')
+    row.append(element('td', date), ...sources.map(site => priceCell(group, site, date)))
+    appendSpread(row, compare(group, date))
+    rows.append(row)
+  }
+  byId('trendDownload').disabled = !dates.length
+  byId('trendDownload').onclick = () => exportQuotes(group.herb+'-'+group.spec+'-'+selectedDate, dates.map(d => [group,d]))
+  dialog.showModal()
+  dialog.scrollTop = 0
+  rows.closest('.table-box').scrollTop = 0
+  drawTrend(group, dates)
+  const redraw = () => drawTrend(group, dates)
+  window.addEventListener('resize', redraw)
+  dialog.onclose = () => window.removeEventListener('resize', redraw)
+}
+
+const descriptions = {
+  market: '同一天、同一市场内，按药材、产地和规格匹配报价。',
+  origin: '按惠农网公开页面列出的地区和原始单位展示样本。',
+  weekly: '新华·中国（定西）中药材指数 · ' + (data.weekly?.periods?.length || 0) + ' 期手工核对样本',
+}
+function chooseTab(active) {
+  for (const id of Object.keys(descriptions)) {
+    byId(id+'Tab').setAttribute('aria-pressed', String(active === id))
+    byId(id).hidden = active !== id
+  }
+  byId('description').textContent = descriptions[active]
+}
+byId('close').onclick = () => dialog.close()
+for (const id of Object.keys(descriptions)) byId(id+'Tab').onclick = () => chooseTab(id)
+for (const select of document.querySelectorAll('#market select')) select.onchange = renderMarket
+for (const select of document.querySelectorAll('#origin select')) select.onchange = renderOrigin
+byId('reset').onclick = () => {
+  day.value = bestDate || ''
+  for (const id of ['herb','marketName','coverage']) byId(id).value = ''
+  renderMarket()
+}
+byId('originReset').onclick = () => {
+  byId('originDay').value = ''
+  byId('product').value = ''
+  renderOrigin()
+}
+chooseTab('market')
+byId('reset').click()
+renderOrigin()
+if (data.weekly?.periods?.length && data.weekly.items?.length) prepareWeekly()
+</script>
+</body>
+</html>

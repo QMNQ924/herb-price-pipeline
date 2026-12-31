@@ -39,6 +39,26 @@ def samples_for(monthly, selected):
     return prepare_samples(monthly, build_pairs(monthly), selected)
 
 
+def test_h2_explicit_calendar_and_cutoff():
+    from herb_price_pipeline.training.monthly_models import predict_one
+
+    monthly, selected = fixture()
+    assert set(build_pairs(monthly).horizon_months) == {1, 3}
+    pairs = build_pairs(monthly, horizons=(2,))
+    samples = prepare_samples(monthly, pairs, selected, horizons=(2,))
+    assert at(samples, "2024-11", 2).exclusion_reason == "split_boundary"
+    row = at(samples, "2026-05", 2)
+    assert row.target_month == "2026-07"
+    samples.loc[samples.target_month > row.origin_month, "actual"] = np.nan
+    data = module().prepare_lstm_data(monthly, samples, row, ["b", "c"])
+    assert data["train_target_end_month"] == "2026-05"
+    assert data["train_origin_end_month"] == "2026-03"
+    result = predict_one(monthly, samples, row, "xgboost", dict(max_depth=2, n_estimators=5))
+    assert result["train_end_month"] == "2026-05"
+    with pytest.raises(ValueError):
+        build_pairs(monthly, horizons=(0, 2))
+
+
 def at(samples, origin="2025-06", horizon=1):
     return samples[(samples.series_id == "a") & (samples.origin_month == origin)
                    & (samples.horizon_months == horizon)].iloc[0]
@@ -123,6 +143,55 @@ def test_prediction_peer_window_cannot_change_training_scalers():
     for key in ("train_x", "train_y", "center", "scale", "target_center", "target_scale"):
         np.testing.assert_array_equal(original[key], result[key])
     assert not np.array_equal(original["predict_x"], result["predict_x"])
+
+
+def test_rolling_batch_keeps_each_origin_cutoff_and_peer_order():
+    from herb_price_pipeline.training.monthly_models import KEY_COLUMNS
+
+    monthly, selected = fixture()
+    horizons = (1, 2, 3)
+    samples = prepare_samples(monthly, build_pairs(monthly, horizons=horizons), selected, horizons=horizons)
+    peers = {"a": ["d", "b"], "b": ["a", "c"]}
+    requests = samples[samples.series_id.isin(peers) & samples.origin_month.isin(["2025-03", "2026-04"])]
+    # Labels for forecasts themselves are never inputs, even in a batch of later forecasts.
+    requests = requests.assign(actual=np.nan).sample(frac=1, random_state=5)
+    samples = samples.sample(frac=1, random_state=7)
+    results = module().prepare_lstm_batch(monthly.sample(frac=1, random_state=4), samples, requests, peers)
+    assert len(results) == 12
+    for row in requests.to_dict("records"):
+        data = results[tuple(row[k] for k in KEY_COLUMNS)]
+        origin, h, sid = row["origin_month"], row["horizon_months"], row["series_id"]
+        history = monthly[monthly.month <= origin]
+        past = samples[samples.target_month <= origin]
+        isolated = module().prepare_lstm_data(history, past, row, peers[sid])
+        allowed = past[past.eligible & (past.series_id == sid) & (past.horizon_months == h)]
+        assert data["train_n"] == len(allowed)
+        assert data["train_target_end_month"] == allowed.target_month.max() <= origin
+        assert data["train_origin_end_month"] == allowed.origin_month.max() < origin
+        assert data["channel_series_ids"] == [sid, *peers[sid]]
+        for name, expected in isolated.items():
+            np.testing.assert_array_equal(data[name], expected)
+
+
+@pytest.mark.parametrize("corruption", ["duplicate", "target", "split", "lag", "source_gap"])
+def test_rolling_batch_checks_every_training_window_and_rejects_duplicate_origins(corruption):
+    monthly, selected = fixture()
+    samples = samples_for(monthly, selected)
+    requests = samples[(samples.series_id == "a") & (samples.horizon_months == 1)
+                       & samples.origin_month.isin(["2025-03", "2025-07"])]
+    idx = at(samples, "2025-05").name
+    if corruption == "duplicate":
+        requests = pd.concat([requests, requests.iloc[:1]])
+    elif corruption == "target":
+        samples.loc[idx, "target_month"] = "2025-07"
+    elif corruption == "split":
+        samples.loc[idx, "split"] = "test"
+    elif corruption == "lag":
+        samples.loc[idx, "lag_10"] += 1
+    else:
+        monthly.loc[(monthly.series_id == "c") & (monthly.month == "2025-05"), "complete_month"] = False
+    with pytest.raises(ValueError):
+        module().prepare_lstm_batch(monthly, samples, requests, {"a": ["b", "c"]})
 
 
 def test_zero_variance_uses_unit_scale():

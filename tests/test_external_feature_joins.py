@@ -239,6 +239,30 @@ def test_build_weekly_weather_aggregates_all_fields_and_trailing_dry_days() -> N
     assert row["weather_week_complete"]
 
 
+def test_weather_aggregation_preserves_daily_order_rounding_gaps_and_field_nulls() -> None:
+    full = _weather_week("b", "2024-01-07")
+    for i, amount in enumerate([0.87, 0.2, 0.3, 4.1, 0.007, 1.3, 0.0]):
+        full[i].update(precipitation_mm=amount, wind_speed_m_s=amount / 3)
+    full[2]["temperature_max_c"] = None
+    partial = _weather_week("a", "2024-01-14")[1:]
+    next_week = _weather_week("b", "2024-01-14")
+    next_week[4]["precipitation_mm"] = None
+    frame = pd.DataFrame((full + next_week + partial)[::-1])
+    copy = frame.copy(deep=True)
+    weekly = build_weekly_weather(frame)
+    pd.testing.assert_frame_equal(frame, copy)
+    assert weekly["weather_observed_day_count"].tolist() == [6, 7, 7]
+    assert weekly["weather_week_complete"].tolist() == [False, True, True]
+    assert pd.isna(weekly.loc[0, "temperature_mean_c"])
+    assert pd.isna(weekly.loc[1, "temperature_max_c"])
+    assert weekly.loc[1, "wind_speed_m_s"] == pd.DataFrame(full)["wind_speed_m_s"].mean()
+    assert weekly.loc[1, "precipitation_mm"] == pd.DataFrame(full)["precipitation_mm"].sum()
+    assert weekly.loc[1, "trailing_dry_day_count"] == 1
+    assert weekly.loc[2, "temperature_mean_c"] == 10
+    for field in ["rain_day_count", "trailing_dry_day_count", "precipitation_mm"]:
+        assert pd.isna(weekly.loc[2, field])
+
+
 def test_weather_anomalies_use_only_current_and_past_and_prior_years() -> None:
     daily = pd.DataFrame(
         [
@@ -893,6 +917,17 @@ def test_slow_variable_join_preserves_price_rows_order_and_key_uniqueness() -> N
     assert result[["series_id", "week_end"]].values.tolist() == original[["series_id", "week_end"]].values.tolist()
     assert len(result) == len(prices)
     assert not result.duplicated(["series_id", "week_end"]).any()
+
+
+def test_slow_variables_reuse_only_the_same_herb_origin_and_week():
+    first = _prices("2024-03-10", "2024-03-03")
+    second = first.assign(series_id="series-b", market="安国", price_close=70.0)
+    third = first.assign(series_id="series-c", origin="其他产地", price_close=40.0)
+    args = ([_stat("direct")], [_policy("policy")], [])
+    parts = [first, second, third]
+    expected = pd.concat([attach_slow_variables(part, *args) for part in parts], ignore_index=True)
+    result = attach_slow_variables(pd.concat(parts), *args)
+    pd.testing.assert_frame_equal(result, expected, check_exact=True)
 
 
 def test_feature_joins_intentionally_return_stable_range_index_for_nonunique_input_index() -> None:

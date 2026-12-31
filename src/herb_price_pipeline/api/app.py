@@ -25,6 +25,8 @@ from herb_price_pipeline.api.health import router as health_router
 from herb_price_pipeline.api.mining import router as mining_router
 from herb_price_pipeline.api.predictions import router as predictions_router
 from herb_price_pipeline.api.pricing import router as pricing_router
+from herb_price_pipeline.api.research_lab import router as research_lab_router
+from herb_price_pipeline.api.source_quotes import comparison_report, router as sources_router
 
 
 logger = logging.getLogger(__name__)
@@ -128,6 +130,8 @@ def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
     application.include_router(health_router)
     application.include_router(catalog_router)
     application.include_router(pricing_router)
+    application.include_router(sources_router)
+    application.add_api_route("/source-reports/comparison.html", comparison_report, include_in_schema=False)
     application.include_router(anomalies_router)
     application.include_router(report_router)
     application.include_router(exports_router)
@@ -135,6 +139,7 @@ def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
     application.include_router(comparison_router)
     application.include_router(dashboard_router)
     application.include_router(mining_router)
+    application.include_router(research_lab_router)
     return application
 
 

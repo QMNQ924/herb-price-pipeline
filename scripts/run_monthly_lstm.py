@@ -1,12 +1,16 @@
 """Extend a frozen monthly comparison with LSTMs and a matched peer ablation."""
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
+from multiprocessing import get_context
 from datetime import datetime, timezone
 from importlib.metadata import distribution
 import json
 from pathlib import Path
 import platform
 import shutil
+import sys
 
 import numpy as np
 import pandas as pd
@@ -116,32 +120,54 @@ def ablation_table(summary):
     ))
 
 
-def predict_batch(data_by_key, subset, model, candidate_id, params, output, diagnostics):
+def training_pool(workers):
+    """Use isolated RNGs and one torch thread per worker, with no pool by default."""
+    if type(workers) is not int or not 1 <= workers <= 4:
+        raise ValueError("workers must be an integer in 1..4")
+    if workers == 1:
+        return nullcontext()
+    return ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn"))
+
+
+def _fit_one(job):
     import torch
     from herb_price_pipeline.training.monthly_lstm import fit_predict, predict_checkpoint
 
+    data, key, model, candidate_id, params, output = job
+    # Spawn deserializes dictionary keys as fresh strings. Restore the shared
+    # metadata field names so torch.save emits the same pickle as the parent.
+    if isinstance(data, dict):
+        data = {sys.intern(name): value for name, value in data.items()}
+    diagnostic = dict(zip(KEY_COLUMNS, key), model=model, candidate_id=candidate_id)
+    try:
+        result = fit_predict(data, model, params)
+        relative = Path('weights') / model / candidate_id / str(diagnostic['horizon_months']) / (
+            f"{diagnostic['series_id']}_{diagnostic['origin_month']}.pt")
+        target = output / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(result['checkpoint'], target)
+        reloaded = predict_checkpoint(torch.load(target, map_location='cpu', weights_only=True))
+        if not np.isclose(reloaded, result['prediction'], rtol=0, atol=1e-8):
+            raise ValueError('checkpoint reloaded prediction mismatch')
+        diagnostic.update(result['diagnostic'])
+        diagnostic.update(prediction=result['prediction'], weight_path=relative.as_posix(),
+                          weight_sha256=file_hash(target), reload_difference=abs(reloaded - result['prediction']),
+                          status='ok', error='')
+    except (ValueError, RuntimeError, FloatingPointError, OverflowError) as exc:
+        diagnostic.update(status='failed', error=f'{type(exc).__name__}: {exc}')
+    return diagnostic
+
+
+def predict_batch(data_by_key, subset, model, candidate_id, params, output, diagnostics, *, pool=None):
     rows = []
-    for sample in subset.to_dict('records'):
-        key = tuple(sample[name] for name in KEY_COLUMNS)
-        diagnostic = dict(zip(KEY_COLUMNS, key), model=model, candidate_id=candidate_id)
-        try:
-            result = fit_predict(data_by_key[key], model, params)
-            checkpoint = result['checkpoint']
-            relative = Path('weights') / model / candidate_id / str(sample['horizon_months']) / (
-                f"{sample['series_id']}_{sample['origin_month']}.pt")
-            target = output / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            torch.save(checkpoint, target)
-            reloaded = predict_checkpoint(torch.load(target, map_location='cpu', weights_only=True))
-            if not np.isclose(reloaded, result['prediction'], rtol=0, atol=1e-8):
-                raise ValueError('checkpoint reloaded prediction mismatch')
-            diagnostic.update(result['diagnostic'])
-            diagnostic.update(prediction=result['prediction'], weight_path=relative.as_posix(),
-                              weight_sha256=file_hash(target), reload_difference=abs(reloaded - result['prediction']),
-                              status='ok', error='')
-            rows.append(dict(sample, model=model, candidate_id=candidate_id, prediction=result['prediction']))
-        except (ValueError, RuntimeError, FloatingPointError, OverflowError) as exc:
-            diagnostic.update(status='failed', error=f'{type(exc).__name__}: {exc}')
+    samples = subset.to_dict('records')
+    keys = [tuple(sample[name] for name in KEY_COLUMNS) for sample in samples]
+    jobs = ((data_by_key[key], key, model, candidate_id, params, output) for key in keys)
+    # Ordered map preserves the input order independently of worker completion.
+    results = map(_fit_one, jobs) if pool is None else pool.map(_fit_one, jobs)
+    for sample, diagnostic in zip(samples, results, strict=True):
+        if diagnostic['status'] == 'ok':
+            rows.append(dict(sample, model=model, candidate_id=candidate_id, prediction=diagnostic['prediction']))
         diagnostics.append(diagnostic)
     write_json(output / 'fit_diagnostics.json', diagnostics)
     return pd.DataFrame(rows)
@@ -199,9 +225,14 @@ python -X utf8 scripts/run_monthly_lstm.py --comparison-dir '{output.as_posix()}
     (output / 'report.md').write_text(text, encoding='utf-8')
 
 
-def run(source, output, verify_manifest=None):
+def run(source, output, verify_manifest=None, *, workers=1):
+    with training_pool(workers) as pool:
+        _run(source, output, verify_manifest, workers, pool)
+
+
+def _run(source, output, verify_manifest, workers, pool):
     import torch
-    from herb_price_pipeline.training.monthly_lstm import select_peers, prepare_lstm_data
+    from herb_price_pipeline.training.monthly_lstm import select_peers, prepare_lstm_batch
 
     project = Path(__file__).resolve().parents[1]
     verify_loaded_source(project)
@@ -224,18 +255,15 @@ def run(source, output, verify_manifest=None):
     code_hashes = {p.relative_to(project).as_posix(): file_hash(p) for p in paths}
     runtime = runtime_versions()
     metadata = dict(input_sha256=source_hashes, code_sha256=code_hashes, runtime=runtime,
-                    candidate_grid=CANDIDATES, torch_build=torch.__version__, platform=platform.platform())
+                    workers=workers, candidate_grid=CANDIDATES, torch_build=torch.__version__, platform=platform.platform())
     if verify_manifest:
         previous = json.loads(Path(verify_manifest).read_text(encoding='utf-8'))
         for name, current in metadata.items():
             if previous[name] != current:
                 raise ValueError(f'reproduction {name} mismatch')
     peers = select_peers(monthly, selected)
-    data_by_key = {}
-    for row in common.to_dict('records'):
-        related = peers[(peers.target_series_id == row['series_id']) & peers.selected].sort_values('rank')
-        data_by_key[tuple(row[key] for key in KEY_COLUMNS)] = prepare_lstm_data(
-            monthly, samples, row, related.peer_series_id.tolist())
+    ids = peers[peers.selected].sort_values('rank').groupby('target_series_id').peer_series_id.agg(list)
+    data_by_key = prepare_lstm_batch(monthly, samples, common, ids)
     create_output(output)
     write_json(output / 'manifest.json', dict(metadata, status='running'))
     try:
@@ -258,7 +286,7 @@ def run(source, output, verify_manifest=None):
             for horizon in (1, 3):
                 subset = common[(common.split == 'validation') & (common.horizon_months == horizon)]
                 for candidate, params in CANDIDATES.items():
-                    predictions = predict_batch(data_by_key, subset, model, candidate, params, output, diagnostics)
+                    predictions = predict_batch(data_by_key, subset, model, candidate, params, output, diagnostics, pool=pool)
                     complete = len(predictions) == len(subset)
                     score = dict(model=model, horizon_months=horizon, candidate_id=candidate,
                                  complete=complete, n=len(predictions), expected_n=len(subset), macro_mape_pct=np.nan)
@@ -289,7 +317,7 @@ def run(source, output, verify_manifest=None):
                     subset = common[(common.split == 'test') & (common.horizon_months == horizon)]
                 else:
                     subset = common[common.horizon_months == horizon]
-                predictions = predict_batch(data_by_key, subset, model, candidate, params, output, diagnostics)
+                predictions = predict_batch(data_by_key, subset, model, candidate, params, output, diagnostics, pool=pool)
                 if len(predictions) != len(subset):
                     raise ValueError(f'incomplete final predictions: {model}/{horizon}')
                 prediction_frames.append(predictions)
@@ -324,8 +352,10 @@ def main():
     parser.add_argument('--comparison-dir', type=Path, default=Path('data/monthly_comparison/20261110-final'))
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--verify-manifest', type=Path)
+    parser.add_argument('--workers', type=int, choices=range(1, 5), default=1,
+                        help='independent CPU workers, each with its own PyTorch runtime (default 1)')
     args = parser.parse_args()
-    run(args.comparison_dir, args.output, args.verify_manifest)
+    run(args.comparison_dir, args.output, args.verify_manifest, workers=args.workers)
 
 
 if __name__ == '__main__':

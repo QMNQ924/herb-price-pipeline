@@ -1,0 +1,43 @@
+.studio.research {color:var(--color-ink);font-variant-numeric:tabular-nums}
+.studio.research a {font-weight:550;color:var(--color-primary);text-decoration:none}
+.studio.research a:hover {text-decoration:underline}
+.studio.research nav {display:flex;gap:clamp(14px,3vw,42px);border-bottom:1px solid #dce5e0;flex-wrap:wrap;row-gap:6px}
+.studio.research nav a {font-size:16px;font-weight:500;padding:5px 0 13px;color:#596760;border-bottom:3px solid transparent}
+.studio.research nav a.current,.studio.research nav a:hover {color:#164931;border-color:#216347;text-decoration:none;font-weight:650}
+.studio.research .box,.studio.research select {border-color:#dce5e0;color:inherit}
+.studio.research select {text-overflow:ellipsis}
+.studio.research label {max-width:100%;min-width:0}
+.studio.research small,.studio.research .sub {color:#56695f}
+.studio.research .accent small {color:#def0e6}
+.studio.research .metric,.studio.research th {background:#f4f7f5;color:#28483b}
+.studio.research .accent {background:#174b37;color:white}
+.studio.research .selected {background:#eaf5ed}
+.studio.research .forecast-grid {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+.studio.research .forecast {background:#f7faf8}
+.studio.research article {border-top:1px solid #dbe6df;padding-top:16px}
+.studio.research .big {display:block;color:#133f30;font-size:32px;line-height:1.5}
+.studio.research .rise {color:var(--color-up-600)}
+.studio.research .fall {color:var(--color-down-600)}
+.studio.research summary {cursor:pointer;font-weight:600}
+.studio.research .effects {display:grid;gap:20px;margin:14px 0}
+.studio.research .effect {display:grid;grid-template-columns:115px 1fr 68px 200px;align-items:center;gap:16px}
+.studio.research .track {border-radius:4px;background:#e9f0ec;height:10px}
+.studio.research .track div {height:100%;border-radius:4px;background:#347858}
+.studio.research .rank {display:grid;align-items:center;grid-template-columns:minmax(65px,1fr) 66px;gap:8px;text-align:right}
+.studio.research .rank .track {height:7px}
+@media(max-width:850px){
+  .studio.research .forecast-grid {grid-template-columns:minmax(0,1fr)}
+  .studio.research .effect {grid-template-columns:104px 1fr 56px;gap:6px}
+  .studio.research .effect small {grid-column:1 / -1}
+}
+@media(max-width:600px){
+  .studio.research nav {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border:none}
+  .studio.research nav a {text-align:center;font-size:14px;padding:8px 0;border:0;border-radius:8px;background:#f4f7f5}
+  .studio.research nav a.current {color:white;background:var(--color-primary)}
+  .studio.research .metric b {font-size:clamp(15px,4.6vw,20px)}
+  .studio.research .rank {grid-template-columns:42px 59px}
+  .studio.research td,.studio.research th {padding:9px 6px;font-size:13px}
+  .studio.research .fields label {min-width:calc(50% - 8px)}
+  .studio.research select {width:100%}
+  .studio.research .forecast .row select {width:auto}
+}

@@ -38,6 +38,13 @@ afterEach(() => {
 })
 
 describe('API 客户端', () => {
+  it('识别服务端过载并提示稍后重试', () => {
+    const config = requestConfig('/dashboard')
+    const failure = normalizeApiFailure(new AxiosError('Busy', 'ERR_BAD_RESPONSE',
+      config, undefined, response(config, { error: { code: 'SERVICE_BUSY' } }, 503)))
+    expect(failure).toMatchObject({ code: 'SERVICE_BUSY', status: 503, message: '查询繁忙，请稍后重试' })
+  })
+
   it.each([
     ['ANOMALY_RANGE_TOO_LARGE', '检测范围最多为 366 天'],
     ['INVALID_DATE_RANGE', '开始日期不能晚于结束日期'],

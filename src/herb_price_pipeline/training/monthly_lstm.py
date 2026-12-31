@@ -8,6 +8,8 @@ PyTorch is imported lazily so non-training consumers do not require it.
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
+from collections import defaultdict
 
 import numpy as np
 import pandas as pd
@@ -78,101 +80,130 @@ def select_peers(monthly, selected):
     return result.sort_values(["target_series_id", "peer_series_id"]).reset_index(drop=True)
 
 
-def _window(prices, channels, origin):
-    months = pd.period_range(end=origin, periods=12, freq="M").astype(str)
-    if months[0] < "2020-01":
-        raise ValueError("LSTM window precedes the initial training calendar")
-    columns = []
-    for sid in channels:
-        part = prices[sid].reindex(months)
-        if not part.complete_month.eq(True).all():
-            raise ValueError(f"incomplete 12-month LSTM window for {sid} at {origin}")
-        values = part.price_mean.to_numpy(float)
-        _positive(values, "LSTM window prices")
-        columns.append(values)
-    return np.stack(columns, axis=1)
-
-
-def _check_lags(row, window):
-    provided = np.asarray([row[key] for key in FEATURE_COLUMNS], dtype=float)
+def _checked_windows(rows, channels, horizon, prices, calendar, indices, splits):
+    """Gather every window once on the full calendar, with no gap filling."""
+    ends = []
+    for row in rows:
+        origin, target = row["origin_month"], row["target_month"]
+        end = indices.get(origin, -1)
+        if end < 11:
+            raise ValueError("LSTM window precedes the initial training calendar")
+        if calendar[end + horizon] != target:
+            raise ValueError("invalid LSTM horizon or training target")
+        if not splits[origin] == row["split"] == splits[target]:
+            raise ValueError("LSTM sample crosses partition boundary")
+        ends.append(end)
+    offsets = np.asarray(ends)[:, None] + np.arange(-11, 1)
+    windows = np.stack([prices[sid][offsets] for sid in channels], axis=2).astype(float)
+    _positive(windows, "complete 12-month LSTM window prices")
+    provided = np.asarray([[row[key] for key in FEATURE_COLUMNS] for row in rows], dtype=float)
     _positive(provided, "LSTM sample lag prices")
-    if not np.allclose(provided, window[::-1, 0], rtol=0, atol=TOLERANCE):
+    if not np.allclose(provided, windows[:, ::-1, 0], rtol=0, atol=TOLERANCE):
         raise ValueError("sample lag window disagrees with monthly calendar")
-    if not np.isclose(float(row["origin_price"]), window[-1, 0], rtol=0, atol=TOLERANCE):
+    origins = np.asarray([row["origin_price"] for row in rows], dtype=float)
+    if not np.allclose(origins, windows[:, -1, 0], rtol=0, atol=TOLERANCE):
         raise ValueError("sample origin_price disagrees with monthly calendar")
+    return windows
 
 
-def prepare_lstm_data(monthly, samples, row, peer_ids):
-    """Build common 12-by-3 inputs and fit scalers only on observable training.
-
-    Training targets are horizon-specific log changes. Every qualifying training
-    row must have all peer windows; missing peers raise instead of dropping rows.
-    The prediction row's future target is deliberately never used here.
-    """
-    row = dict(row)
-    peers = list(peer_ids)
-    channels = [row["series_id"]] + peers
-    if len(peers) != 2 or len(set(channels)) != 3:
-        raise ValueError("LSTM requires two distinct peers different from its target")
-    if row.get("eligible") not in (True, np.bool_(True)):
-        raise ValueError("cannot prepare an ineligible LSTM sample")
-    origin = row["origin_month"]
-    _months([origin, row["target_month"]], "prediction month")
-    horizon = int(row["horizon_months"])
-    if horizon not in (1, 3) or str(pd.Period(origin, "M") + horizon) != row["target_month"]:
-        raise ValueError("invalid LSTM prediction horizon")
-    if row["split"] != split_for_month(origin) or row["split"] != split_for_month(row["target_month"]):
-        raise ValueError("LSTM prediction crosses partition boundary")
-    prices = _calendar(monthly, channels)
-    prediction_window = _window(prices, channels, origin)
-    _check_lags(row, prediction_window)
-
-    _require(samples, KEY_COLUMNS + FEATURE_COLUMNS + ["eligible", "actual", "origin_price"], "samples")
-    if samples.duplicated(KEY_COLUMNS).any():
-        raise ValueError("duplicate LSTM training sample")
-    eligibility = _bools(samples.eligible, "sample eligibility")
-    _months(samples.origin_month, "sample origin_month")
-    _months(samples.target_month, "sample target_month")
-    train = samples[eligibility & (samples.series_id == row["series_id"])
-                    & (samples.horizon_months == horizon) & (samples.target_month <= origin)
-                    & (samples.origin_month < origin)].sort_values(["origin_month", "target_month"])
-    if len(train) < 12:
-        raise ValueError("LSTM requires at least 12 observable training samples")
-    raw_windows, targets = [], []
-    for item in train.to_dict("records"):
-        if str(pd.Period(item["origin_month"], "M") + horizon) != item["target_month"]:
-            raise ValueError("training target disagrees with horizon")
-        if item["split"] != split_for_month(item["origin_month"]) or item["split"] != split_for_month(item["target_month"]):
-            raise ValueError("LSTM training sample crosses partition boundary")
-        window = _window(prices, channels, item["origin_month"])
-        _check_lags(item, window)
-        target = prices[row["series_id"]].reindex([item["target_month"]])
-        if not target.complete_month.eq(True).all():
-            raise ValueError("LSTM training target is incomplete")
-        actual = float(item["actual"])
-        _positive([actual], "LSTM training labels")
-        if not np.isclose(actual, float(target.price_mean.iloc[0]), rtol=0, atol=TOLERANCE):
-            raise ValueError("training label disagrees with monthly calendar")
-        raw_windows.append(np.log(window))
-        targets.append(math.log(actual / window[-1, 0]))
-    raw_x = np.stack(raw_windows)
-    raw_y = np.asarray(targets, dtype=float)
+def _scaled_inputs(row, channels, raw_x, raw_y, prediction_window, first, last):
+    """Fit scalers on this origin's observable prefix only."""
     center, scale = raw_x.mean(axis=(0, 1)), raw_x.std(axis=(0, 1))
     # Floating summation can give a tiny nonzero std for exactly constant inputs.
     scale = np.where(np.ptp(raw_x, axis=(0, 1)) == 0, 1.0, scale)
     target_center = float(raw_y.mean())
     target_scale = 1.0 if np.ptp(raw_y) == 0 else float(raw_y.std())
     return dict(train_x=((raw_x - center) / scale).astype(np.float32),
-        predict_x=((np.log(prediction_window)[None, :, :] - center) / scale).astype(np.float32),
+        predict_x=((prediction_window[None, :, :] - center) / scale).astype(np.float32),
         train_y=((raw_y - target_center) / target_scale).astype(np.float32),
         origin_price=float(row["origin_price"]), center=center.tolist(), scale=scale.tolist(),
-        target_center=target_center, target_scale=target_scale, train_n=len(train),
-        train_start_month=str(train.target_month.min()), train_end_month=str(train.target_month.max()),
-        train_target_end_month=str(train.target_month.max()), train_origin_end_month=str(train.origin_month.max()),
-        train_origin_start_month=str(train.origin_month.min()),
-        train_window_start_month=str(pd.Period(train.origin_month.min(), "M") - 11),
-        origin_month=origin, target_month=row["target_month"], horizon_months=horizon,
-        series_id=row["series_id"], peer_ids=peers, channel_series_ids=channels)
+        target_center=target_center, target_scale=target_scale, train_n=len(raw_y),
+        train_start_month=first["target_month"], train_end_month=last["target_month"],
+        train_target_end_month=last["target_month"], train_origin_end_month=last["origin_month"],
+        train_origin_start_month=first["origin_month"],
+        train_window_start_month=str(pd.Period(first["origin_month"], "M") - 11),
+        origin_month=row["origin_month"], target_month=row["target_month"], horizon_months=int(row["horizon_months"]),
+        series_id=row["series_id"], peer_ids=channels[1:], channel_series_ids=channels.copy())
+
+
+def prepare_lstm_batch(monthly, samples, requests, peers):
+    """Prepare independent rolling fits without rebuilding overlapping windows.
+
+    Only the training rows can provide labels. For a fixed series and horizon,
+    the verified target months increase with the origin months. Each fit takes
+    just the prefix ending on or before its own forecast origin.
+    """
+    columns = KEY_COLUMNS + FEATURE_COLUMNS + ["eligible", "origin_price"]
+    _require(samples, columns + ["actual"], "samples")
+    _require(requests, columns, "LSTM requests")
+    for frame in (samples, requests):
+        if frame.duplicated(KEY_COLUMNS).any():
+            raise ValueError("duplicate LSTM sample")
+        _months(frame.origin_month, "sample origin_month")
+        _months(frame.target_month, "sample target_month")
+    if not _bools(requests.eligible, "prediction eligibility").all():
+        raise ValueError("cannot prepare an ineligible LSTM sample")
+    if not requests.horizon_months.isin([1, 2, 3]).all():
+        raise ValueError("invalid LSTM prediction horizon")
+
+    channels = {}
+    for sid in requests.series_id.unique():
+        if sid not in peers:
+            raise ValueError("missing LSTM peers")
+        ids = [sid, *peers[sid]]
+        if len(ids) != 3 or len(set(ids)) != 3:
+            raise ValueError("LSTM requires two distinct peers different from its target")
+        channels[sid] = ids
+    parts = _calendar(monthly, {sid for ids in channels.values() for sid in ids})
+    # Include the following three month names for horizon checks, but never
+    # read prices beyond the latest requested origin.
+    end = pd.Period(requests.origin_month.max(), "M")
+    calendar = pd.period_range("2020-01", end + 3, freq="M").astype(str).tolist()
+    indices = {month: i for i, month in enumerate(calendar[:-3])}
+    splits = {month: split_for_month(month) for month in calendar}
+    prices = {sid: part.price_mean.where(part.complete_month).reindex(calendar[:-3]).to_numpy()
+              for sid, part in parts.items()}
+
+    groups = defaultdict(list)
+    for row in requests[columns].to_dict("records"):
+        groups[row["series_id"], row["horizon_months"]].append(row)
+    eligible = _bools(samples.eligible, "sample eligibility")
+    history = defaultdict(list)
+    for item in samples.loc[eligible, columns + ["actual"]].to_dict("records"):
+        key = item["series_id"], item["horizon_months"]
+        if key in groups:
+            history[key].append(item)
+
+    result = {}
+    for (sid, horizon), rows in groups.items():
+        latest = max(row["origin_month"] for row in rows)
+        train = sorted((r for r in history[sid, horizon] if r["target_month"] <= latest
+                        and r["origin_month"] < latest), key=lambda r: r["origin_month"])
+        windows = _checked_windows(train + rows, channels[sid], int(horizon), prices, calendar, indices, splits)
+        targets = [r["target_month"] for r in train]
+        actual = np.asarray([r["actual"] for r in train], dtype=float)
+        _positive(actual, "LSTM training labels")
+        observed = np.asarray([prices[sid][indices[m]] for m in targets], dtype=float)
+        if not np.allclose(actual, observed, rtol=0, atol=TOLERANCE):
+            raise ValueError("training label disagrees with monthly calendar")
+        log_windows = np.log(windows)
+        # Keep scalar log rounding identical to the frozen checkpoint protocol.
+        log_returns = np.asarray([math.log(y / windows[i, -1, 0]) for i, y in enumerate(actual)])
+        for i, row in enumerate(rows, start=len(train)):
+            n = bisect_right(targets, row["origin_month"])
+            if n < 12:
+                raise ValueError("LSTM requires at least 12 observable training samples")
+            key = tuple(row[k] for k in KEY_COLUMNS)
+            result[key] = _scaled_inputs(row, channels[sid], log_windows[:n], log_returns[:n],
+                                         log_windows[i], train[0], train[n - 1])
+    return result
+
+
+def prepare_lstm_data(monthly, samples, row, peer_ids):
+    """Single-origin interface using the same calendar and label checks as a batch."""
+    row = dict(row)
+    batch = prepare_lstm_batch(monthly, samples, pd.DataFrame([row]), {row["series_id"]: peer_ids})
+    return next(iter(batch.values()))
 
 
 def _torch_setup(seed):

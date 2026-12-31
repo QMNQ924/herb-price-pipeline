@@ -21,6 +21,7 @@ const PUBLIC_ERROR_MESSAGES = {
   ANOMALY_RANGE_TOO_LARGE: '检测范围最多为 366 天',
   VALIDATION_ERROR: '请求参数格式不正确',
   DATABASE_UNAVAILABLE: '数据库暂时不可用，请稍后重试',
+  SERVICE_BUSY: '查询繁忙，请稍后重试',
   INTERNAL_SERVER_ERROR: '服务器内部错误，请稍后重试',
 } as const satisfies Record<string, string>
 
