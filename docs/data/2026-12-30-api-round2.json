@@ -1,0 +1,449 @@
+{
+  "api": {
+    "input_sha256": {
+      "data/live/market.sqlite3": "bb74791ffaf3e37afc8addc71bde6f0017261321d4684212759c1c2565624af8",
+      "config/research_lab.json": "be0a06207cfa3353ac2c4e0663f97a580c6f0a70cfbcf676a9c1d2011f34aae3",
+      "data/insights/current.json": "915c629984c32ccfec0e1448c4608981a547fab5f37fea8dad2ad0814877fa6e",
+      "data/mining/current.json": "afb68da8abd668458c4b819bdd8fbb5fcb4957337446471c18b246626a73835f",
+      "data/forecasts/current.json": "8a222242ec325d5597b2f9b24cc57a1a44156f2adddecfa64ad9aa7cd3c238a3"
+    },
+    "input_bytes": {
+      "data/live/market.sqlite3": 159195136,
+      "config/research_lab.json": 105839,
+      "data/insights/current.json": 86365,
+      "data/mining/current.json": 150112,
+      "data/forecasts/current.json": 205076
+    },
+    "environment": {
+      "host": "Windows-11-10.0.22621-SP0",
+      "cpu": "13th Gen Intel(R) Core(TM) i7-13700H",
+      "cores": 14,
+      "threads": 20,
+      "ram": 16961822720,
+      "python": "3.13.9",
+      "psutil": "7.0.0",
+      "aiohttp": "3.13.2",
+      "server_packages": {
+        "uvicorn": "0.54.0",
+        "fastapi": "0.162.0",
+        "sqlalchemy": "2.1.6",
+        "anyio": "4.15.1"
+      }
+    },
+    "plan": [
+      [
+        "load100",
+        100,
+        6,
+        35
+      ]
+    ],
+    "routes": {
+      "herbs": "herbs",
+      "dashboard": "dashboard?herb_id={herb}&trend_range=1y",
+      "trend": "prices/trend?series_id={sid}&start_date=2026-01-01&end_date=2026-12-26",
+      "prices": "prices?series_id={sid}&page=1&page_size=50",
+      "weekly": "predictions/{sid}",
+      "alerts": "anomalies/report?series_id={sid}",
+      "lab": "research/lab",
+      "mining": "mining",
+      "profile": "profile/{sid}",
+      "research": "research"
+    },
+    "series": [
+      [
+        47,
+        9
+      ],
+      [
+        29,
+        5
+      ],
+      [
+        63,
+        13
+      ],
+      [
+        98,
+        22
+      ]
+    ],
+    "method": {
+      "scope": "本机单进程只读服务和同机闭环压测端，监听 127.0.0.1。每轮独立启动，100 名虚拟用户，预热 6 秒，计量 35 秒。每轮前后分别校验 40 个响应。",
+      "normal": "匿名普通 GET，重复访问相同 URL。",
+      "bypass": "Cache-Control: no-cache，绕过响应和公开统计复用。操作系统、SQLite、文件解析等底层缓存保留。",
+      "goodput": "计量窗口内完成的成功请求数 succeeded 除以 35，单位为请求/秒。n 与 ok 按窗口内发起的请求计数。",
+      "p95": "取窗口内发起的请求，延迟升序第 ceil(0.95 × n) 项，单位毫秒。p50、p99 同理。rss_max 单位 MiB，主机 CPU 单位 %。",
+      "source": "以下路径相对仓库根目录。.codex-tmp 为本机临时目录，不随代码发布。各轮目录内含 metadata.json、before.json、after.json、load100/requests.csv、load100/resources.csv、stats/summary.json。",
+      "scripts": [
+        "scripts/benchmark_local_api.py",
+        "scripts/summarize_local_api.py",
+        "scripts/check_live_responses.py"
+      ]
+    },
+    "snapshots": {
+      "perf-before-1230": {
+        "root": ".codex-tmp/perf-before-1230",
+        "code_and_input_manifest_sha256": "ec949a016e31b5069022ecb4a44fe853caf73cadf1cf83e4423814a6e124da95"
+      },
+      "perf-candidate-1230": {
+        "root": ".codex-tmp/perf-candidate-1230",
+        "code_and_input_manifest_sha256": "e25c9d80fe56dc2b6fab14b20f4eb59ed6b351540e0e482d3a5b9369424f7e2a"
+      },
+      "p2-api-v1": {
+        "root": ".codex-tmp/p2-api-v1",
+        "code_and_input_manifest_sha256": "225146dccc1a3cb7fc41fa3b15ba77189e80cc169998cbac84fc43dd6c3d3bd2"
+      },
+      "p2-api-v2": {
+        "root": ".codex-tmp/p2-api-v2",
+        "code_and_input_manifest_sha256": "e017a855895986ec7f8383cf9ae1cae70583697f096db154675c4e8aa3b4a817"
+      },
+      "p2-api-v3": {
+        "root": ".codex-tmp/p2-api-v3",
+        "code_and_input_manifest_sha256": "c368165e5e5964cbe189a6598a019c75197e8257a836c081d871cb73ad62023b"
+      }
+    },
+    "runs": {
+      "perf-before-run": {
+        "source": ".codex-tmp/perf-before-run",
+        "snapshot": "perf-before-1230",
+        "mode": "normal",
+        "start": "2026-12-30T14:31:16.067695+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 11387,
+        "ok": 11387,
+        "succeeded": 11387,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 325.34285714285716,
+        "p50": 397.2639,
+        "p95": 533.1145,
+        "p99": 621.0166,
+        "rss_max": 108.8477,
+        "lag_ms": 1.6723771428571428,
+        "host_cpu": 5.6657142857142855,
+        "host_cpu_max": 9.1
+      },
+      "perf-candidate-run": {
+        "source": ".codex-tmp/perf-candidate-run",
+        "snapshot": "perf-candidate-1230",
+        "mode": "normal",
+        "start": "2026-12-30T14:39:42.844843+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 69430,
+        "ok": 69430,
+        "succeeded": 69429,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 1983.6857142857143,
+        "p50": 46.4123,
+        "p95": 80.9092,
+        "p99": 95.1624,
+        "rss_max": 102.5586,
+        "lag_ms": 36.25271428571428,
+        "host_cpu": 5.714285714285714,
+        "host_cpu_max": 7.6
+      },
+      "perf-before-bypass": {
+        "source": ".codex-tmp/perf-before-bypass",
+        "snapshot": "perf-before-1230",
+        "mode": "bypass",
+        "start": "2026-12-30T14:41:45.265038+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 3661,
+        "ok": 3661,
+        "succeeded": 3661,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 104.6,
+        "p50": 934.8137,
+        "p95": 1196.0446,
+        "p99": 1358.5219,
+        "rss_max": 110.668,
+        "lag_ms": 4.439531428571429,
+        "host_cpu": 7.954285714285715,
+        "host_cpu_max": 14.7
+      },
+      "perf-candidate-bypass": {
+        "source": ".codex-tmp/perf-candidate-bypass",
+        "snapshot": "perf-candidate-1230",
+        "mode": "bypass",
+        "start": "2026-12-30T14:42:35.357614+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 4592,
+        "ok": 4592,
+        "succeeded": 4592,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 131.2,
+        "p50": 750.1849,
+        "p95": 932.1882,
+        "p99": 1034.3633,
+        "rss_max": 109.7383,
+        "lag_ms": 4.454617142857143,
+        "host_cpu": 5.808571428571429,
+        "host_cpu_max": 12.0,
+        "p95_by_endpoint": {
+          "herbs": 853.3487,
+          "dashboard": 1053.5441,
+          "trend": 861.7826,
+          "prices": 845.7624,
+          "weekly": 846.287,
+          "alerts": 852.1262,
+          "lab": 869.7175,
+          "mining": 852.8849,
+          "profile": 891.497,
+          "research": 886.129
+        }
+      },
+      "p2-v1-bypass": {
+        "source": ".codex-tmp/p2-v1-bypass",
+        "snapshot": "p2-api-v1",
+        "mode": "bypass",
+        "start": "2026-12-30T16:41:16.300846+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 6141,
+        "ok": 6141,
+        "succeeded": 6141,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 175.45714285714286,
+        "p50": 538.6383,
+        "p95": 793.6539,
+        "p99": 880.176,
+        "rss_max": 109.7617,
+        "lag_ms": 3.0282771428571427,
+        "host_cpu": 3.6028571428571428,
+        "host_cpu_max": 15.5
+      },
+      "p2-v2-bypass": {
+        "source": ".codex-tmp/p2-v2-bypass",
+        "snapshot": "p2-api-v2",
+        "mode": "bypass",
+        "start": "2026-12-30T16:42:10.266519+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 7211,
+        "ok": 7211,
+        "succeeded": 7211,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 206.02857142857144,
+        "p50": 478.4247,
+        "p95": 539.0286,
+        "p99": 573.4642,
+        "rss_max": 103.2109,
+        "lag_ms": 2.440082857142857,
+        "host_cpu": 2.394285714285714,
+        "host_cpu_max": 5.9
+      },
+      "p2-v3-normal": {
+        "source": ".codex-tmp/p2-v3-normal",
+        "snapshot": "p2-api-v3",
+        "mode": "normal",
+        "start": "2026-12-30T16:43:22.840267+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 66019,
+        "ok": 66019,
+        "succeeded": 66019,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 1886.2571428571428,
+        "p50": 49.7364,
+        "p95": 84.6685,
+        "p99": 111.0045,
+        "rss_max": 99.2227,
+        "lag_ms": 41.94995142857143,
+        "host_cpu": 10.725714285714286,
+        "host_cpu_max": 44.3
+      },
+      "p2-v3-bypass": {
+        "source": ".codex-tmp/p2-v3-bypass",
+        "snapshot": "p2-api-v3",
+        "mode": "bypass",
+        "start": "2026-12-30T16:44:16.439943+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 7341,
+        "ok": 7341,
+        "succeeded": 7341,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 209.74285714285713,
+        "p50": 473.7675,
+        "p95": 524.5805,
+        "p99": 546.1367,
+        "rss_max": 101.7656,
+        "lag_ms": 2.01342,
+        "host_cpu": 2.6285714285714286,
+        "host_cpu_max": 5.4,
+        "p95_by_endpoint": {
+          "herbs": 519.1912,
+          "dashboard": 536.0955,
+          "trend": 518.1877,
+          "prices": 521.3988,
+          "weekly": 519.3436,
+          "alerts": 525.3592,
+          "lab": 524.9166,
+          "mining": 520.7698,
+          "profile": 531.1061,
+          "research": 523.7082
+        }
+      },
+      "p2-pairold-normal": {
+        "source": ".codex-tmp/p2-pairold-normal",
+        "snapshot": "perf-candidate-1230",
+        "mode": "normal",
+        "start": "2026-12-30T16:45:12.473026+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 69481,
+        "ok": 69481,
+        "succeeded": 69481,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 1985.1714285714286,
+        "p50": 47.7209,
+        "p95": 78.8692,
+        "p99": 91.5815,
+        "rss_max": 102.2031,
+        "lag_ms": 39.43706,
+        "host_cpu": 6.071428571428571,
+        "host_cpu_max": 9.6,
+        "p95_by_endpoint": {
+          "herbs": 56.8666,
+          "dashboard": 57.7442,
+          "trend": 58.8844,
+          "prices": 56.1321,
+          "weekly": 57.3736,
+          "alerts": 83.1601,
+          "lab": 85.8542,
+          "mining": 86.4575,
+          "profile": 57.6838,
+          "research": 86.5583
+        }
+      },
+      "p2-pairnew-normal": {
+        "source": ".codex-tmp/p2-pairnew-normal",
+        "snapshot": "p2-api-v3",
+        "mode": "normal",
+        "start": "2026-12-30T16:46:04.323252+08:00",
+        "input_and_source_unchanged": true,
+        "probe_ok": 80,
+        "n": 69167,
+        "ok": 69167,
+        "succeeded": 69167,
+        "errors": 0,
+        "timeouts": 0,
+        "goodput": 1976.2,
+        "p50": 48.1529,
+        "p95": 77.8205,
+        "p99": 92.395,
+        "rss_max": 98.7305,
+        "lag_ms": 41.35735142857143,
+        "host_cpu": 8.005714285714285,
+        "host_cpu_max": 33.8,
+        "p95_by_endpoint": {
+          "herbs": 55.2219,
+          "dashboard": 58.0136,
+          "trend": 57.5301,
+          "prices": 56.1313,
+          "weekly": 57.093,
+          "alerts": 84.7557,
+          "lab": 84.9745,
+          "mining": 84.7968,
+          "profile": 59.7621,
+          "research": 82.6526
+        }
+      }
+    },
+    "comparisons": {
+      "normal_consecutive": {
+        "previous": "p2-pairold-normal",
+        "current": "p2-pairnew-normal",
+        "goodput_ratio": 0.995481,
+        "goodput_change_pct": -0.4519,
+        "p95_change_pct": -1.3297
+      },
+      "bypass_previous": {
+        "previous": "perf-candidate-bypass",
+        "current": "p2-v3-bypass",
+        "goodput_ratio": 1.59865,
+        "goodput_change_pct": 59.865,
+        "p95_change_pct": -43.7259
+      },
+      "normal_original": {
+        "previous": "perf-before-run",
+        "current": "p2-pairnew-normal",
+        "goodput_ratio": 6.074207,
+        "goodput_change_pct": 507.4207,
+        "p95_change_pct": -85.4027
+      },
+      "bypass_original": {
+        "previous": "perf-before-bypass",
+        "current": "p2-v3-bypass",
+        "goodput_ratio": 2.00519,
+        "goodput_change_pct": 100.519,
+        "p95_change_pct": -56.1404
+      }
+    },
+    "limits": "正常访问连续复测的吞吐基本持平。另保留主机负载较高时的首轮 p2-v3-normal。各轮为单次测量，客户端逐条解析 JSON，同机负载和重复访问率影响结果。未测公网性能。",
+    "equivalence": {
+      "http": {
+        "previous": ".codex-tmp/perf-verified-final.json",
+        "current": ".codex-tmp/p2-v3-reads.json",
+        "count": 210,
+        "mismatch": 0,
+        "compared": "HTTP 状态与规范化 JSON SHA-256，忽略耗时",
+        "mapping_sha256": "af414b0c2246bdf136370017b2db9c386879bcac0572fa73d82c6117faa9eca2"
+      },
+      "series": {
+        "previous": "perf-candidate-1230",
+        "current": "p2-api-v3",
+        "source": ".codex-tmp/p2-v3-equivalence.json",
+        "sha256": "8ae4c94c35ed82e858a2b834c8badbb60893bc6135ffe707fae7fb66e65167bc",
+        "public_series": 132,
+        "inclusive_ranges": [
+          [
+            null,
+            null
+          ],
+          [
+            "2025-07-23",
+            "2026-01-16"
+          ],
+          [
+            "2026-12-27",
+            "2026-12-27"
+          ],
+          [
+            "2028-01-01",
+            null
+          ]
+        ],
+        "operations": [
+          "get_market_comparison",
+          "get_price_summary"
+        ],
+        "compared": "同一只读库逐序列、日期区间、函数比较 model_dump()，另核对 JSON 摘要。null 表示该端无限制。",
+        "count": 1056,
+        "mismatch": 0
+      },
+      "tests": {
+        "scope": [
+          "tests/api",
+          "tests/test_local_benchmark_summary.py"
+        ],
+        "passed": 342,
+        "warnings": 1,
+        "warning": "Starlette TestClient 使用 httpx 的弃用提示"
+      }
+    }
+  }
+}

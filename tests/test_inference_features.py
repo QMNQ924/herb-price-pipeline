@@ -8,6 +8,7 @@ from herb_price_pipeline.features.builder import build_weekly_feature_batch
 from herb_price_pipeline.training.dataset import load_dataset
 from herb_price_pipeline.training.runner import train
 from tests.test_feature_builder import PRICE_RUN, WEATHER_RUN, _write_fixture
+from tests.test_feature_builder import tmp_path as tmp_path  # Reuse the same-drive raw evidence fixture.
 from tests.test_training import write_batch
 
 

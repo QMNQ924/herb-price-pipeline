@@ -17,6 +17,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+mining = [
+  "scikit-learn>=1.6,<2",
+  "mlxtend==0.23.4",
+]
 monthly-lstm = [
   "torch>=2.11,<3",
 ]

@@ -217,12 +217,13 @@ def _attach_production(
         output = mapping.get((record.metric, record.unit))
         if output is not None:
             feature_records.setdefault((record.herb, record.origin, output), []).append(record)
-    for row_index, row in result.iterrows():
-        week_date = row["week_end"].date()
+    keys = result[["herb", "origin", "week_end"]]
+    for row_index, herb, origin, stamp in keys.itertuples(name=None):
+        week_date = stamp.date()
         for output in (*PRODUCTION_FEATURES.values(), *CONTEXT_PRODUCTION_FEATURES.values()):
             candidates = [
                 record
-                for record in feature_records.get((row["herb"], row["origin"], output), [])
+                for record in feature_records.get((herb, origin, output), [])
                 if record.period_end <= week_date and record.known_from <= week_date
             ]
             if not candidates:
@@ -308,16 +309,17 @@ def _attach_policies(result: pd.DataFrame, records: Sequence[PolicyEvent]) -> No
         True, index=result.index, dtype="bool"
     )
 
-    for index, row in result.iterrows():
-        week_end = row["week_end"].date()
+    keys = result[["herb", "origin", "week_end"]]
+    for index, herb, origin, stamp in keys.itertuples(name=None):
+        week_end = stamp.date()
         known_direct = _known_policy_evidence(
-            records, row["herb"], row["origin"], week_end, "origin_level"
+            records, herb, origin, week_end, "origin_level"
         )
         known_context = _known_policy_evidence(
-            records, row["herb"], row["origin"], week_end, "context_only"
+            records, herb, origin, week_end, "context_only"
         )
-        direct = _active_policies(records, row["herb"], row["origin"], week_end, "origin_level")
-        context = _active_policies(records, row["herb"], row["origin"], week_end, "context_only")
+        direct = _active_policies(records, herb, origin, week_end, "origin_level")
+        context = _active_policies(records, herb, origin, week_end, "context_only")
         if known_direct:
             result.at[index, "active_policy_count"] = float(len(direct))
             result.at[index, "active_policy_count_missing"] = False
@@ -406,8 +408,8 @@ def _supply_columns(
     return result
 
 
-def _attach_supply(result: pd.DataFrame, records: Sequence[SupplySignal]) -> None:
-    columns = _supply_columns(records, set(result.columns))
+def _attach_supply(result: pd.DataFrame, records: Sequence[SupplySignal], *, reserved=()) -> None:
+    columns = _supply_columns(records, set(result.columns).union(reserved))
     for base in sorted(columns.values()):
         result[base] = pd.Series(math.nan, index=result.index, dtype="float64")
         result[f"{base}_missing"] = pd.Series(True, index=result.index, dtype="bool")
@@ -443,11 +445,13 @@ def _attach_supply(result: pd.DataFrame, records: Sequence[SupplySignal]) -> Non
         for key, history in histories.items()
     }
 
-    for index, row in result.iterrows():
-        week_end = row["week_end"].date()
-        for (metric, unit), base in sorted(columns.items(), key=lambda item: item[1]):
-            history = histories.get((row["herb"], row["origin"], metric, unit), [])
-            dates = history_dates.get((row["herb"], row["origin"], metric, unit), [])
+    keys = result[["herb", "origin", "week_end"]]
+    ordered_columns = sorted(columns.items(), key=lambda item: item[1])
+    for index, herb, origin, stamp in keys.itertuples(name=None):
+        week_end = stamp.date()
+        for (metric, unit), base in ordered_columns:
+            history = histories.get((herb, origin, metric, unit), [])
+            dates = history_dates.get((herb, origin, metric, unit), [])
             position = bisect_right(dates, week_end)
             if position == 0:
                 continue
@@ -479,9 +483,20 @@ def attach_slow_variables(
     statistics = _validate_statistics(production_statistics)
     policies = _validate_policies(policy_events)
     supplies = _validate_supply(supply_signals)
-    _attach_production(result, statistics)
-    _attach_policies(result, policies)
-    _attach_supply(result, supplies)
+    # Production, policy and supply depend on origin and week, not on a
+    # market's own price. Compute this evidence only once per distinct key.
+    keys = ["herb", "origin", "week_end"]
+    lookup = pd.MultiIndex.from_frame(result[keys])
+    if lookup.is_unique:
+        evidence = result
+    else:
+        evidence = result.loc[~lookup.duplicated(), keys].reset_index(drop=True)
+    _attach_production(evidence, statistics)
+    _attach_policies(evidence, policies)
+    _attach_supply(evidence, supplies, reserved=result.columns)
+    if evidence is not result:
+        expanded = evidence.set_index(keys).reindex(lookup).reset_index(drop=True)
+        result[expanded.columns] = expanded
     if len(result) != len(price_weekly):
         raise AssertionError("slow-variable join changed row cardinality")
     if result.duplicated(["series_id", "week_end"], keep=False).any():

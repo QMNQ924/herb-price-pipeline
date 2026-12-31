@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import distinct, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.dependencies import get_db_session
@@ -130,7 +130,6 @@ def get_market_comparison(
     )
     common_date_query = (
         select(PriceObservation.quote_date)
-        .join(PriceSeries, PriceSeries.id == PriceObservation.series_id)
         .where(PriceObservation.series_id.in_(selected_series_ids))
     )
     if query.start_date is not None:
@@ -141,31 +140,34 @@ def get_market_comparison(
         common_date_query = common_date_query.where(
             PriceObservation.quote_date <= query.end_date
         )
-    comparison_date = session.scalar(
-        common_date_query.group_by(PriceObservation.quote_date)
-        .having(func.count(distinct(PriceSeries.market_id)) >= 2)
-        .order_by(PriceObservation.quote_date.desc())
-        .limit(1)
-    )
-    if comparison_date is None:
-        return _empty_comparison()
-
-    price_rows = session.execute(
+    # Try the latest indexed date before grouping years of history. We selected
+    # one series per market and (series_id, quote_date) is unique.
+    newest = common_date_query.order_by(PriceObservation.quote_date.desc()).limit(1).correlate(None)
+    prices_query = (
         select(
             Market.id.label("market_id"),
             Market.code.label("market_code"),
             Market.name.label("market_name"),
             PriceSeries.id.label("series_id"),
+            PriceObservation.quote_date,
             PriceObservation.source_price.label("price"),
         )
         .join(PriceSeries, PriceSeries.id == PriceObservation.series_id)
         .join(Market, Market.id == PriceSeries.market_id)
-        .where(
-            PriceObservation.series_id.in_(selected_series_ids),
-            PriceObservation.quote_date == comparison_date,
-        )
+        .where(PriceObservation.series_id.in_(selected_series_ids))
         .order_by(Market.id, PriceSeries.id)
-    ).all()
+    )
+    price_rows = session.execute(prices_query.where(
+        PriceObservation.quote_date == newest.scalar_subquery()
+    )).all()
+    if len(price_rows) == 1:
+        shared = newest.group_by(PriceObservation.quote_date).having(func.count() >= 2)
+        price_rows = session.execute(prices_query.where(
+            PriceObservation.quote_date == shared.scalar_subquery()
+        )).all()
+    if len(price_rows) < 2:
+        return _empty_comparison()
+    comparison_date = price_rows[0].quote_date
     prices = [row.price for row in price_rows]
     highest = max(prices)
     lowest = min(prices)

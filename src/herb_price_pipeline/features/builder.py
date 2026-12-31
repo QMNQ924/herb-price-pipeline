@@ -16,7 +16,7 @@ import uuid
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path, PureWindowsPath
 from typing import Any, TextIO
@@ -37,7 +37,8 @@ from herb_price_pipeline.external.config import (
 from herb_price_pipeline.external.storage import WEATHER_FIELDS, _validate_area_id
 from herb_price_pipeline.features.prices import (
     _OUTPUT_COLUMNS as PRICE_OUTPUT_COLUMNS,
-    build_weekly_price_features,
+    _aggregate_normalized_prices,
+    _validate_price_keys,
     read_price_files,
 )
 from herb_price_pipeline.features.quality import (
@@ -126,6 +127,9 @@ def _strict_physical_lines(stream: TextIO, label: str) -> Iterator[str]:
             raise ValueError(
                 f"{label} contains a blank physical line at line {physical_line_number}"
             )
+        if state == "field_start" and '"' not in line and ("\r" not in line or line.endswith("\r\n")):
+            yield line
+            continue
         offset = 0
         while offset < len(line):
             character = line[offset]
@@ -204,41 +208,39 @@ def _read_weather_file(path: Path, run_id: str) -> tuple[pd.DataFrame, pd.DataFr
     if not path.is_file():
         raise FileNotFoundError(f"weather run {run_id} is missing: {path}")
     label = f"weather run {run_id}"
-    normalized: list[dict[str, Any]] = []
-    evidence: list[dict[str, str]] = []
+    rows: list[list[str]] = []
     try:
         with path.open("r", encoding="utf-8-sig", newline="") as stream:
-            reader = csv.DictReader(_strict_physical_lines(stream, label), strict=True)
-            if reader.fieldnames != WEATHER_FIELDS:
+            reader = csv.reader(_strict_physical_lines(stream, label), strict=True)
+            if next(reader, None) != WEATHER_FIELDS:
                 raise ValueError(f"{label} has invalid columns; expected exact WEATHER_FIELDS order")
             for row_number, row in enumerate(reader, start=2):
-                if None in row or any(value is None for value in row.values()):
+                if len(row) != len(WEATHER_FIELDS):
                     raise ValueError(f"{label} row {row_number} has the wrong column count")
-                area_id = row["area_id"]
-                _validate_area_id(area_id)
-                parsed: dict[str, Any] = {
-                    "area_id": area_id,
-                    "weather_date": _parse_date(row["weather_date"], "weather_date", row_number),
-                }
-                for field in DAILY_WEATHER_FIELDS:
-                    parsed[field] = _parse_optional_float(row[field], field, row_number)
-                _parse_aware_datetime(row["fetched_at"], f"weather row {row_number} fetched_at")
-                normalized.append(parsed)
-                evidence.append(
-                    {
-                        "area_id": area_id,
-                        "raw_path": row["raw_path"],
-                        "raw_sha256": row["raw_sha256"],
-                    }
-                )
+                rows.append(row)
     except (UnicodeError, csv.Error) as exc:
         raise ValueError(f"{label} could not be decoded as a valid CSV") from exc
-    if not normalized:
+    if not rows:
         raise ValueError(f"{label} contains no data rows")
-    daily = pd.DataFrame(normalized, columns=("area_id", "weather_date", *DAILY_WEATHER_FIELDS))
-    return daily, pd.DataFrame(
-        evidence, columns=("area_id", "raw_path", "raw_sha256")
-    )
+
+    # Keep the original spellings until they have passed the strict parser.
+    # Use the first occurrence for the row number in validation errors.
+    frame = pd.DataFrame(rows, columns=WEATHER_FIELDS)
+    for area_id in frame["area_id"].unique():
+        _validate_area_id(area_id)
+    for index, value in frame["fetched_at"].drop_duplicates().items():
+        _parse_aware_datetime(value, f"weather row {index + 2} fetched_at")
+    frame["weather_date"] = frame["weather_date"].map({
+        value: pd.Timestamp(_parse_date(value, "weather_date", index + 2))
+        for index, value in frame["weather_date"].drop_duplicates().items()
+    })
+    for field in DAILY_WEATHER_FIELDS:
+        frame[field] = frame[field].map({
+            value: _parse_optional_float(value, field, index + 2)
+            for index, value in frame[field].drop_duplicates().items()
+        })
+    daily = frame[["area_id", "weather_date", *DAILY_WEATHER_FIELDS]]
+    return daily, frame[["area_id", "raw_path", "raw_sha256"]]
 
 
 def _read_weather_run(data_root: Path, run_id: str) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -247,8 +249,8 @@ def _read_weather_run(data_root: Path, run_id: str) -> tuple[pd.DataFrame, pd.Da
 
 
 def _validate_price_metadata(frame: pd.DataFrame) -> None:
-    for row_number, row in enumerate(frame.itertuples(index=False), start=2):
-        _parse_aware_datetime(row.fetched_at, f"price row {row_number} fetched_at")
+    for index, value in frame["fetched_at"].drop_duplicates().items():
+        _parse_aware_datetime(value, f"price row {index + 2} fetched_at")
 
 
 def _resolve_raw_path(
@@ -332,13 +334,18 @@ def _validate_raw_artifacts(
     ) in enumerate(evidence_sources, start=1):
         _validate_run_id(selected_run_id)
         run_date = datetime.strptime(selected_run_id[:8], "%Y%m%d").date().isoformat()
-        for row_number, row in enumerate(frame.itertuples(index=False), start=2):
+        # One artifact covers many dates. Only identical claims within this
+        # specific input can share a path check. A changed identity, path or
+        # digest must still pass all checks, including conflicts across runs.
+        checked: set[tuple[str, str, str]] = set()
+        values = zip(frame[identity_column], frame["raw_path"], frame["raw_sha256"], strict=True)
+        for row_number, claim in enumerate(values, start=2):
+            if claim in checked:
+                continue
+            identity, raw_path, expected = claim
             label = f"{source_kind} input {frame_index} row {row_number}"
-            raw_path = row.raw_path
-            expected = row.raw_sha256
             if not isinstance(expected, str) or not _SHA256_PATTERN.fullmatch(expected):
                 raise ValueError(f"{label} raw_sha256 must be 64 lowercase hexadecimal characters")
-            identity = getattr(row, identity_column)
             if source_kind == "price":
                 expected_path = (
                     data_root
@@ -368,6 +375,7 @@ def _validate_raw_artifacts(
             if previous is not None and previous[0] != expected:
                 raise ValueError(f"raw_path {raw_path!r} has conflicting SHA-256 values")
             claims[resolved] = (expected, canonical_path, source_kind)
+            checked.add(claim)
 
     artifacts: list[dict[str, str]] = []
     for resolved, (expected, declared_path, source_kind) in sorted(
@@ -452,12 +460,12 @@ def _split_for_date(value: date) -> str | None:
 
 
 def _mask_cross_split_targets(frame: pd.DataFrame) -> None:
+    dates = frame["week_end"].drop_duplicates()
     for column, horizon in (("target_price_1w", 1), ("target_price_4w", 4)):
-        target_splits = frame["week_end"].map(
-            lambda value: _split_for_date(
-                (pd.Timestamp(value) + pd.Timedelta(weeks=horizon)).date()
-            )
-        )
+        delta = timedelta(weeks=horizon)
+        target_splits = frame["week_end"].map({
+            value: _split_for_date(pd.Timestamp(value).date() + delta) for value in dates
+        })
         frame.loc[target_splits != frame["split"], column] = np.nan
 
 
@@ -507,8 +515,17 @@ def _stable_output_columns(frame: pd.DataFrame) -> tuple[list[str], list[str], l
 def _csv_value(value: Any, column: str, row_number: int) -> str:
     if value is None or value is pd.NA:
         return ""
-    if isinstance(value, (float, np.floating)) and math.isnan(float(value)):
-        return ""
+    if isinstance(value, (float, np.floating)):
+        number = float(value)
+        if math.isnan(number):
+            return ""
+        if not math.isfinite(number):
+            raise ValueError(f"row {row_number} {column} must be finite or missing")
+        return format(number, ".17g")
+    if isinstance(value, (bool, np.bool_)):
+        return "true" if bool(value) else "false"
+    if isinstance(value, str):
+        return value
     if isinstance(value, pd.Timestamp):
         if pd.isna(value):
             return ""
@@ -521,35 +538,39 @@ def _csv_value(value: Any, column: str, row_number: int) -> str:
         return value.isoformat()
     if isinstance(value, date):
         return value.isoformat()
-    if isinstance(value, (bool, np.bool_)):
-        return "true" if bool(value) else "false"
     if isinstance(value, (int, np.integer)):
         return str(int(value))
     if isinstance(value, Decimal):
         if not value.is_finite():
             raise ValueError(f"row {row_number} {column} must be finite or missing")
         return format(value, "f")
-    if isinstance(value, (float, np.floating)):
-        number = float(value)
-        if not math.isfinite(number):
-            raise ValueError(f"row {row_number} {column} must be finite or missing")
-        return format(number, ".17g")
-    if isinstance(value, str):
-        return value
     raise TypeError(f"row {row_number} {column} has unsupported output type {type(value).__name__}")
+
+
+def _csv_column(values: pd.Series, start: int):
+    if values.dtype == np.dtype("float64"):
+        # Distinguish negative zero from positive zero and never round prices
+        # while grouping repeated values for the existing 17-digit encoding.
+        codes, bits = pd.factorize(values.to_numpy().view(np.uint64), sort=False)
+        numbers = bits.view(np.float64)
+        if not np.isinf(numbers).any():
+            text = np.array(["" if np.isnan(v) else format(float(v), ".17g") for v in numbers], dtype=object)
+            return text[codes]
+    elif values.dtype == np.dtype("bool"):
+        return np.array(["false", "true"], dtype=object)[values.to_numpy(dtype=np.int8)]
+    return [_csv_value(value, values.name, i) for i, value in enumerate(values, start)]
 
 
 def _serialize_csv(frame: pd.DataFrame) -> bytes:
     text = io.StringIO(newline="")
-    writer = csv.DictWriter(text, fieldnames=list(frame.columns), lineterminator="\n")
-    writer.writeheader()
-    for row_number, row in enumerate(frame.itertuples(index=False, name=None), start=2):
-        writer.writerow(
-            {
-                column: _csv_value(value, column, row_number)
-                for column, value in zip(frame.columns, row, strict=True)
-            }
-        )
+    writer = csv.writer(text, lineterminator="\n")
+    columns = tuple(frame.columns)
+    writer.writerow(columns)
+    # Keep temporary arrays bounded even for multi-year training batches.
+    for start in range(0, len(frame), 16_384):
+        chunk = frame.iloc[start:start + 16_384]
+        encoded = [_csv_column(chunk[column], start + 2) for column in columns]
+        writer.writerows(zip(*encoded, strict=True))
     return b"\xef\xbb\xbf" + text.getvalue().encode("utf-8")
 
 
@@ -722,26 +743,21 @@ def build_weekly_feature_batch(
             )
         )
 
-        snapshot_price_sources = list(
-            zip(price_run_ids, snapshot_price_paths, strict=True)
-        )
-        price_evidence = [
-            (
-                selected_run_id,
-                read_price_files(((selected_run_id, snapshot_path),)).loc[
-                    :, ["series_id", "raw_path", "raw_sha256"]
-                ],
-            )
-            for selected_run_id, snapshot_path in snapshot_price_sources
+        price_batches = [
+            read_price_files(((selected_run_id, snapshot_path),))
+            for selected_run_id, snapshot_path in zip(price_run_ids, snapshot_price_paths, strict=True)
         ]
-        price_daily = read_price_files(snapshot_price_sources)
+        price_daily = price_batches[0]
+        if len(price_batches) > 1:
+            price_daily = pd.concat(price_batches, ignore_index=True)
+            _validate_price_keys(price_daily)
         _validate_price_metadata(price_daily)
         weather_daily, weather_evidence = _read_weather_file(
             snapshot_weather_path, weather_run_id
         )
         raw_artifacts = _validate_raw_artifacts(
             data_root,
-            price_evidence,
+            zip(price_run_ids, price_batches, strict=True),
             weather_run_id,
             weather_evidence,
         )
@@ -752,7 +768,7 @@ def build_weekly_feature_batch(
         supply_signals = load_supply_signals(snapshot_supply_path)
         shutil.rmtree(snapshot_root)
 
-        price_weekly = build_weekly_price_features(price_daily)
+        price_weekly = _aggregate_normalized_prices(price_daily)
         weather_weekly = build_weekly_weather(weather_daily)
         with_weather = attach_weather(price_weekly, mappings, weather_weekly)
         if len(with_weather) != len(price_weekly):
@@ -773,10 +789,10 @@ def build_weekly_feature_batch(
             assembled["split"] = "inference"
             assembled.loc[:, list(_TARGET_COLUMNS)] = np.nan
         else:
-            assembled["split"] = [
-                _split_for_week(value, row_number)
-                for row_number, value in enumerate(assembled["week_end"], start=2)
-            ]
+            assembled["split"] = assembled["week_end"].map({
+                value: _split_for_week(value, i + 2)
+                for i, value in assembled["week_end"].reset_index(drop=True).drop_duplicates().items()
+            })
             _mask_cross_split_targets(assembled)
 
         output_columns, feature_columns, audit_columns = _stable_output_columns(assembled)

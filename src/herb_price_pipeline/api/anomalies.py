@@ -7,6 +7,7 @@ convention without asserting an unverified weight unit.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -98,32 +99,36 @@ def detect_anomalies(
 ) -> tuple[list[AnomalyItem], int, int, int]:
     """Return events and disjoint coverage counts for actual in-range quotes."""
     prices = {point.quote_date: point.price for point in observations}
-    changes: dict[date, Decimal] = {}
-    for day, price in prices.items():
-        previous = prices.get(day - timedelta(days=1)) if day > date.min else None
-        if (previous is not None and previous.is_finite() and previous > 0
-                and price.is_finite() and price > 0):
-            changes[day] = (price - previous) / previous * 100
-
+    history: deque[tuple[date, Decimal]] = deque()
     items = []
     evaluated = skipped_gap = skipped_reference = 0
     for day in sorted(prices):
-        if not start_date <= day <= end_date:
+        if day > end_date:
+            break
+        price = prices[day]
+        previous = prices.get(day - timedelta(days=1)) if day > date.min else None
+        if (previous is None or not previous.is_finite() or previous <= 0
+                or not price.is_finite() or price <= 0):
+            if day >= start_date:
+                skipped_gap += 1
             continue
-        if day not in changes:
-            skipped_gap += 1
-            continue
+        change = (price - previous) / previous * 100
         reference_start = _days_before(day, REFERENCE_DAYS)
-        reference = [float(value) for observed, value in changes.items()
-                     if reference_start <= observed < day]
-        if len(reference) < MIN_REFERENCE_COUNT:
+        while history and history[0][0] < reference_start:
+            history.popleft()
+        # Include today's change only in later days' reference samples.
+        count = len(history)
+        history.append((day, change))
+        if day < start_date:
+            continue
+        if count < MIN_REFERENCE_COUNT:
             skipped_reference += 1
             continue
         evaluated += 1
-        change = changes[day]
         # Keep full decimal precision for the floor; rounding is display-only.
         if abs(change) < MIN_CHANGE_PERCENT:
             continue
+        reference = [float(value) for observed, value in history if observed < day]
         center, spread = mean(reference), pstdev(reference)
         sigma_lower, sigma_upper = center - 3 * spread, center + 3 * spread
         ordered = sorted(reference)

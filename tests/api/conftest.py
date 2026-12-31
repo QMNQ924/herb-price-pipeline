@@ -158,3 +158,13 @@ def client(
     del catalog_data
     with TestClient(create_app(session_factory)) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def research_client(
+    session_factory: sessionmaker,
+    catalog_data: CatalogData,
+) -> Iterator[TestClient]:
+    del catalog_data
+    with TestClient(create_app(session_factory, local_research=True)) as test_client:
+        yield test_client

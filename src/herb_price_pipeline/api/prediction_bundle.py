@@ -12,10 +12,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.errors import ApiError
-from herb_price_pipeline.api.pricing import _ensure_public_series
 from herb_price_pipeline.database.models import (
     DataSource,
     Herb,
+    HerbDisplayConfig,
     HerbSpecification,
     Market,
     PriceSeries,
@@ -120,11 +120,11 @@ class PredictionBundle(BundleModel):
 
 
 @lru_cache(maxsize=4)
-def _read_bundle(path: str, mtime_ns: int, size: int) -> PredictionBundle:
+def _read_bundle(path: str, inode: int, mtime_ns: int, size: int) -> PredictionBundle:
     bundle_path = Path(path)
     content = bundle_path.read_bytes()
     current = bundle_path.stat()
-    if (current.st_mtime_ns, current.st_size) != (mtime_ns, size):
+    if (current.st_ino, current.st_mtime_ns, current.st_size) != (inode, mtime_ns, size):
         raise ValueError("Bundle changed while being read")
     return PredictionBundle.model_validate_json(content)
 
@@ -136,7 +136,7 @@ def load_configured_bundle() -> PredictionBundle | None:
     try:
         path = Path(configured_path).resolve()
         metadata = path.stat()
-        return _read_bundle(str(path), metadata.st_mtime_ns, metadata.st_size)
+        return _read_bundle(str(path), metadata.st_ino, metadata.st_mtime_ns, metadata.st_size)
     except (OSError, ValueError) as error:
         raise ApiError(
             status_code=503,
@@ -164,12 +164,16 @@ def matching_bundle_series(
         )
         .join(DataSource, DataSource.id == PriceSeries.source_id)
         .join(Herb, Herb.id == PriceSeries.herb_id)
+        .join(HerbDisplayConfig, HerbDisplayConfig.herb_id == PriceSeries.herb_id)
         .join(Market, Market.id == PriceSeries.market_id)
         .join(Region, Region.id == PriceSeries.origin_region_id)
         .join(HerbSpecification, HerbSpecification.id == PriceSeries.specification_id)
-        .where(PriceSeries.series_code.in_(entries))
+        .where(PriceSeries.enabled.is_(True), DataSource.enabled.is_(True),
+               Herb.enabled.is_(True), HerbDisplayConfig.public_visible.is_(True))
     )
-    if series_id is not None:
+    if series_id is None:
+        statement = statement.where(PriceSeries.series_code.in_(entries))
+    else:
         statement = statement.where(PriceSeries.id == series_id)
     result = {}
     for row in session.execute(statement):
@@ -181,12 +185,6 @@ def matching_bundle_series(
                 "source", "herb", "market", "origin", "specification", "unit_status",
             )
         ):
-            continue
-        try:
-            _ensure_public_series(session, row.id)
-        except ApiError as error:
-            if error.code != "PRICE_SERIES_NOT_FOUND":
-                raise
             continue
         result[row.id] = entry
     return result

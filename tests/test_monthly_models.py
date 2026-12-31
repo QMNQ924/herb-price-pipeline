@@ -47,6 +47,26 @@ def test_twelve_complete_calendar_months_and_baseline_exclusion_priority():
     assert row.origin_price == row.lag_0
 
 
+def test_calendar_batch_keeps_incomplete_prices_and_lags_separate_by_series():
+    monthly, _, _ = fixture()
+    second = monthly[monthly.month < "2026-04"].assign(series_id="b", price_mean=1000.0)
+    second.loc[second.month == "2024-02", "complete_month"] = False
+    mixed = pd.concat([monthly, second], ignore_index=True).sample(frac=1, random_state=8)
+    selected = mixed[IDENTITY].drop_duplicates()
+    pairs = build_pairs(mixed, horizons=(2, 1))
+    part = pairs[(pairs.series_id == "b") & (pairs.origin_month == "2024-02")]
+    assert part.horizon_months.tolist() == [2, 1]
+    assert part.origin_month_end.eq("2024-02-29").all()
+    assert part.forecast_origin_date.eq("2024-03-01").all()
+    assert part.prediction.eq(1000.0).all() and part.actual.isna().all()
+    samples = module().prepare_samples(mixed, pairs, selected, horizons=(2, 1))
+    b = samples[samples.series_id == "b"]
+    assert np.isnan(at(b, "2024-04", 2).lag_2)
+    assert np.isnan(at(b, "2020-01").lag_1)
+    assert at(b, "2026-03", 2).exclusion_reason == "target_out_of_range"
+    assert at(b, "2025-02", 2).lag_11 == 1000.0
+
+
 @pytest.mark.parametrize("corruption", ["monthly_duplicate", "pair_duplicate", "missing_calendar",
     "target_month", "split", "identity", "selected_identity", "actual", "eligibility", "infinite_price"])
 def test_rejects_inconsistent_inputs(corruption):

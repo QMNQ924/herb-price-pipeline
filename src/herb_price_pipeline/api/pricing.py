@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.dependencies import get_db_session
@@ -205,13 +205,8 @@ def _load_observations(
     start_date: date | None,
     end_date: date | None,
 ) -> list[ObservationPoint]:
-    rows = session.execute(
-        _observation_query(series_id, start_date, end_date)
-    ).all()
-    return [
-        ObservationPoint(quote_date=row.quote_date, price=row.source_price)
-        for row in rows
-    ]
+    rows = session.execute(_observation_query(series_id, start_date, end_date))
+    return [ObservationPoint(day, price) for day, price in rows]
 
 
 def _public_price_rows_query(
@@ -322,13 +317,17 @@ def get_price_summary(
 ) -> PriceSummaryResponse:
     _validate_date_range(query.start_date, query.end_date)
     _ensure_public_series(session, query.series_id)
-    points = _load_observations(
-        session,
-        query.series_id,
-        query.start_date,
-        query.end_date,
-    )
-    if not points:
+    # Quotes often stay unchanged for weeks. Transfer one row per price, while
+    # retaining Decimal arithmetic (SQLite's AVG would round via binary floats).
+    observations = _observation_query(
+        query.series_id, query.start_date, query.end_date
+    ).order_by(None)
+    grouped = observations.with_only_columns(
+        PriceObservation.source_price, func.count(),
+        func.min(PriceObservation.quote_date), func.max(PriceObservation.quote_date),
+    ).group_by(PriceObservation.source_price)
+    rows = session.execute(grouped).all()
+    if not rows:
         return PriceSummaryResponse(
             latest_price=None,
             latest_date=None,
@@ -342,11 +341,13 @@ def get_price_summary(
             change_30d_baseline_date=None,
         )
 
-    latest = points[-1]
-    prices = [point.price for point in points]
-    range_change = (
-        percent_change(latest.price, points[0].price) if len(points) >= 2 else None
-    )
+    first_price, _, first_day, _ = min(rows, key=lambda row: row[2])
+    last_price, _, _, last_day = max(rows, key=lambda row: row[3])
+    latest = ObservationPoint(last_day, last_price)
+    prices = [price for price, _, _, _ in rows]
+    total = sum(price * count for price, count, _, _ in rows)
+    observations_count = sum(count for _, count, _, _ in rows)
+    range_change = percent_change(last_price, first_price) if last_day != first_day else None
     baseline_7d = _baseline_on_or_before(
         session,
         query.series_id,
@@ -362,7 +363,7 @@ def get_price_summary(
         latest_date=latest.quote_date,
         highest_price=_format_price(max(prices)),
         lowest_price=_format_price(min(prices)),
-        average_price=_format_price(sum(prices) / Decimal(len(prices))),
+        average_price=_format_price(total / Decimal(observations_count)),
         range_change_percent=_format_percent(range_change),
         change_7d_percent=_format_percent(
             percent_change(latest.price, baseline_7d.price if baseline_7d else None)

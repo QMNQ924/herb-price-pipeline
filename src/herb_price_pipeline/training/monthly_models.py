@@ -57,7 +57,7 @@ def _positive(values, name):
         raise ValueError(f"{name} must be finite and positive")
 
 
-def prepare_samples(monthly, pairs, selected):
+def prepare_samples(monthly, pairs, selected, *, horizons=(1, 3)):
     """Validate frozen inputs and add a complete 12-calendar-month price window.
 
     All original candidate pairs for selected identities are retained, including
@@ -82,9 +82,10 @@ def prepare_samples(monthly, pairs, selected):
         _months(frame[column], column)
     calendar["complete_month"] = _bools(calendar.complete_month, "complete_month")
     samples["eligible"] = _bools(samples.eligible, "eligible")
-    if not samples.horizon_months.isin([1, 3]).all():
-        raise ValueError("only +1/+3 calendar-month horizons are supported")
-    if not calendar.split.eq(calendar.month.map(split_for_month)).all():
+    if not samples.horizon_months.isin(horizons).all():
+        raise ValueError("unexpected calendar-month horizon")
+    splits = {month: split_for_month(month) for month in calendar.month.unique()}
+    if not calendar.split.eq(calendar.month.map(splits)).all():
         raise ValueError("monthly partition disagrees with calendar")
     _positive(calendar.loc[calendar.complete_month, "price_mean"], "complete monthly prices")
     nonmissing = pd.to_numeric(calendar.price_mean, errors="raise").dropna()
@@ -99,7 +100,7 @@ def prepare_samples(monthly, pairs, selected):
 
     # Recompute the original protocol before extending it; malformed eligibility,
     # labels, prices, target offsets or split boundaries must never enter fitting.
-    expected = build_pairs(calendar).set_index(KEY_COLUMNS).sort_index()
+    expected = build_pairs(calendar, horizons=horizons).set_index(KEY_COLUMNS).sort_index()
     samples = samples.set_index(KEY_COLUMNS).sort_index()
     if not samples.index.equals(expected.index):
         raise ValueError("pair keys disagree with monthly calendar, horizon or partition")
@@ -112,26 +113,28 @@ def prepare_samples(monthly, pairs, selected):
             raise ValueError(f"pair {column} disagrees with baseline protocol")
     samples = samples.reset_index().rename(columns={"prediction": "origin_price"})
     samples["exclusion_reason"] = samples.exclusion_reason.fillna("")
-    prices = {sid: part.set_index("month") for sid, part in calendar.groupby("series_id", sort=True)}
-    windows = []
-    for row in samples.itertuples(index=False):
-        end = pd.Period(row.origin_month, freq="M")
-        months = [str(end - lag) for lag in range(12)]
-        part = prices[row.series_id]
-        window = part.reindex(months)
-        complete = window.complete_month.eq(True)
-        values = window.price_mean.where(complete).to_numpy(float)
-        reason = row.exclusion_reason
-        if row.eligible:
-            if months[-1] < "2020-01":
-                reason = "window_insufficient_history"
-            elif not complete.all():
-                reason = "window_incomplete"
-        windows.append(dict(zip(FEATURE_COLUMNS, values), window_start=months[-1],
-                            window_end=months[0], eligible=not bool(reason), exclusion_reason=reason))
-    additions = pd.DataFrame(windows, index=samples.index)
-    samples = samples.drop(columns=["eligible", "exclusion_reason"])
-    return pd.concat([samples, additions], axis=1)
+    # The validated calendar has one row per month from 2020-01. Shift each
+    # series separately before joining to the differently ordered horizon rows.
+    calendar = calendar.sort_values(["series_id", "month"])
+    observed = calendar.price_mean.where(calendar.complete_month).astype(float)
+    grouped = observed.groupby(calendar.series_id)
+    lags = pd.concat([grouped.shift(i) for i in range(12)], axis=1)
+    lags.columns = FEATURE_COLUMNS
+    lags.index = pd.MultiIndex.from_frame(calendar[["series_id", "month"]])
+    keys = pd.MultiIndex.from_frame(samples[["series_id", "origin_month"]])
+    values = lags.reindex(keys).to_numpy(float)
+    samples[FEATURE_COLUMNS] = values
+    starts = {month: str(pd.Period(month, "M") - 11) for month in splits}
+    samples["window_start"] = samples.origin_month.map(starts)
+    samples["window_end"] = samples.origin_month
+    reasons = samples.pop("exclusion_reason")
+    eligible = samples.pop("eligible")
+    short = samples.window_start < "2020-01"
+    reasons = reasons.mask(eligible & short, "window_insufficient_history")
+    reasons = reasons.mask(eligible & ~short & np.isnan(values).any(axis=1), "window_incomplete")
+    samples["eligible"] = reasons.eq("")
+    samples["exclusion_reason"] = reasons
+    return samples
 
 
 def predict_one(monthly, samples, row, model, params):
@@ -148,7 +151,7 @@ def predict_one(monthly, samples, row, model, params):
     _positive([row[name] for name in FEATURE_COLUMNS], "prediction features")
     origin = row["origin_month"]
     horizon = int(row["horizon_months"])
-    if horizon not in (1, 3) or str(pd.Period(origin, "M") + horizon) != row["target_month"]:
+    if horizon not in (1, 2, 3) or str(pd.Period(origin, "M") + horizon) != row["target_month"]:
         raise ValueError("invalid prediction horizon")
     if row["split"] != split_for_month(origin) or row["split"] != split_for_month(row["target_month"]):
         raise ValueError("prediction crosses partition boundary")

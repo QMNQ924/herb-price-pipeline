@@ -7,6 +7,16 @@
 
 当前 Web MVP 不在服务器训练或调用预测模型。首页和独立页面已保留醒目的“价格预测”入口；没有已发布预测结果时，接口和页面明确显示“预测模型正在准备中”，不生成假数据。用户端价格统一显示为“元”，不标注或推断重量单位。
 
+## 2026 年 12 月 31 日进度
+
+- [论文进度与证据清单](docs/data/2026-12-31-proposal-audit.md)汇总三站数据、实验、验收和待到期的预测。
+- [周变价识别和月均价回放](docs/data/2026-12-31-forecast-review.md)同时列出基线、分期结果和未改善的窗口。正式周预测沿用已有发布包，候选模型只在本地评分。
+- [性能复测](docs/data/2026-12-30-performance.md)与[后续复测](docs/data/2026-12-30-accuracy.md)分别报告接口、特征和完整预测流程的耗时。工作台、AI、完整研究界面和对应的混合压测脚本见[本机开发版快照](https://github.com/QMNQ924/herb-price-pipeline/tree/5ae69fb4b464d5323a70f6e73d460d98742b632b)。
+
+主分支默认提供公网行情接口。已有本机行情库时，可用 `python scripts/serve_live_api.py --local-research` 在回环地址额外启用 `/api/v1/research/lab` 和 `/api/v1/mining`。后者读取已核验的关联分析包，离线计算可安装 `.[mining]`。公网部署不启用这两个接口。
+
+历史回放需要各报告指定的输入快照。重建月度发布结果还需要 `data/live/market.sqlite3` 和 `data/monthly_lstm/20261110-verified` 等本地文件。原始行情、模型权重、个人论文与问卷不纳入公开仓库。
+
 ## 文档入口
 
 | 文档 | 用途 |
@@ -49,16 +59,16 @@ Docker Compose 中只有 Nginx 对外提供 HTTP；API 不映射宿主机端口�
 
 ### 后端
 
-需要 Python 3.11 或更新版本。Windows PowerShell 示例：
+完整回归需安装训练和挖掘扩展。以下命令适用于 Windows PowerShell 和 Python 3.11 或更新版本。
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pip install -e ".[dev,training,monthly-training,monthly-lstm,mining]"
 $env:PYTHONPATH = "src"
 .venv\Scripts\python -m pytest
 ```
 
-`pandas` 已列入项目的运行依赖，上述 `pip install -e ".[dev]"` 会一并安装，无需再单独安装。
+仅开发 Web API 可安装 `.[dev]`。三项多来源网页回放测试使用不随仓库发布的本地样本，缺少样本时会跳过。
 
 若要让本地 API 读取 MySQL，先按[部署手册](docs/deployment-web-mvp.md)完成迁移和首页展示配置，再设置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD`，然后运行：
 

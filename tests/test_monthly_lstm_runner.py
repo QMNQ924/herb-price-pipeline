@@ -110,3 +110,33 @@ def test_formal_weight_reload_checks_the_saved_file(tmp_path, monkeypatch):
     assert result.empty
     assert diagnostics[0]['status'] == 'failed'
     assert 'reloaded prediction mismatch' in diagnostics[0]['error']
+
+
+@pytest.mark.parametrize("workers", [0, -1, 5])
+def test_worker_limit_precedes_output_creation(tmp_path, workers):
+    with pytest.raises(ValueError, match="workers"):
+        runner().run(tmp_path / "missing", tmp_path / "unused", workers=workers)
+    assert not (tmp_path / "unused").exists()
+
+
+def test_parallel_fits_match_serial_order_seeds_and_checkpoint_hashes(tmp_path, monkeypatch):
+    from test_monthly_lstm import fixture, samples_for
+    from herb_price_pipeline.training.monthly_lstm import prepare_lstm_batch
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    import run_monthly_lstm as module
+
+    monthly, selected = fixture()
+    samples = samples_for(monthly, selected)
+    rows = samples[(samples.series_id == "a") & (samples.horizon_months == 1)
+                   & samples.origin_month.isin(["2025-04", "2025-06", "2025-09"])].iloc[::-1]
+    data = prepare_lstm_batch(monthly, samples, rows, {"a": ["b", "c"]})
+    params = dict(hidden_size=4, epochs=2, lr=0.01, seed=42)
+    args = data, rows, "lstm_multivariate", "test", params
+    serial, parallel = [], []
+    normal = module.predict_batch(*args, tmp_path / "single", serial)
+    with module.training_pool(2) as pool:
+        actual = module.predict_batch(*args, tmp_path / "parallel", parallel, pool=pool)
+    assert len(actual) == len(rows)
+    pd.testing.assert_frame_equal(actual, normal, check_exact=True)
+    assert serial == parallel

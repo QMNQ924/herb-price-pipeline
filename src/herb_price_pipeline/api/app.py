@@ -38,7 +38,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         engine.dispose()
 
 
-def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
+def create_app(
+    session_factory: Callable[[], Session] | None = None, *, local_research: bool = False,
+) -> FastAPI:
     application = FastAPI(
         title="中药材行情分析与预测平台",
         lifespan=lifespan,
@@ -135,6 +137,12 @@ def create_app(session_factory: Callable[[], Session] | None = None) -> FastAPI:
     application.include_router(predictions_router)
     application.include_router(comparison_router)
     application.include_router(dashboard_router)
+    if local_research:
+        from herb_price_pipeline.api.mining import router as mining_router
+        from herb_price_pipeline.api.research_lab import router as lab_router
+
+        application.include_router(mining_router)
+        application.include_router(lab_router)
     return application
 
 

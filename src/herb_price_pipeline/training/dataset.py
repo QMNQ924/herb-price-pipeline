@@ -34,6 +34,37 @@ def sha256(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
+def _read_frame(content: bytes, manifest: dict) -> pd.DataFrame:
+    """Keep raw tokens until schema checks finish, including blanks and signed zero."""
+    if b'"' not in content and b"\x00" not in content and b"\r" not in content and b"\n" in content:
+        # The normal exporter uses plain LF records. Before using pandas' C
+        # reader, guard against its short-row padding and duplicate header repair.
+        lines = content.removesuffix(b"\n").split(b"\n")
+        header = lines[0].decode("utf-8-sig").split(",")
+        width = len(header) - 1
+        limit = csv.field_size_limit()
+        if (width > 0 and len(lines) > 1 and all(header) and len(set(header)) == len(header)
+                and header == manifest.get("output_columns")
+                and all(len(line) <= limit and line.count(b",") == width for line in lines)):
+            if len(lines) - 1 != manifest.get("output_rows"):
+                raise ValueError("feature CSV row count does not match manifest or is empty")
+            del lines
+            return pd.read_csv(io.BytesIO(content), dtype=str, na_filter=False, skip_blank_lines=False,
+                               quoting=csv.QUOTE_NONE, encoding="utf-8-sig", engine="c", low_memory=False)
+    try:
+        records = list(csv.reader(io.StringIO(content.decode("utf-8-sig")), strict=True))
+    except csv.Error as exc:
+        raise ValueError(f"invalid feature CSV: {exc}") from exc
+    if not records or not records[0] or len(set(records[0])) != len(records[0]):
+        raise ValueError("feature CSV header is empty or duplicated")
+    header, rows = records[0], records[1:]
+    if header != manifest.get("output_columns") or any(len(row) != len(header) for row in rows):
+        raise ValueError("feature CSV columns do not match manifest")
+    if not rows or len(rows) != manifest.get("output_rows"):
+        raise ValueError("feature CSV row count does not match manifest or is empty")
+    return pd.DataFrame(rows, columns=header)
+
+
 def load_dataset(path: Path, *, allow_inference: bool = False) -> Dataset:
     """Validate a batch, rejecting inference-only input from training by default."""
     path = Path(path).resolve()
@@ -59,18 +90,7 @@ def load_dataset(path: Path, *, allow_inference: bool = False) -> Dataset:
         raise ValueError("feature CSV SHA-256 does not match manifest")
     if path.name != manifest.get("output_path"):
         raise ValueError("feature CSV name does not match manifest output_path")
-    try:
-        records = list(csv.reader(io.StringIO(content.decode("utf-8-sig")), strict=True))
-    except csv.Error as exc:
-        raise ValueError(f"invalid feature CSV: {exc}") from exc
-    if not records or not records[0] or len(set(records[0])) != len(records[0]):
-        raise ValueError("feature CSV header is empty or duplicated")
-    header, rows = records[0], records[1:]
-    if header != manifest.get("output_columns") or any(len(row) != len(header) for row in rows):
-        raise ValueError("feature CSV columns do not match manifest")
-    if not rows or len(rows) != manifest.get("output_rows"):
-        raise ValueError("feature CSV row count does not match manifest or is empty")
-    frame = pd.DataFrame(rows, columns=header)
+    frame = _read_frame(content, manifest)
     required = {*IDENTITIES, "production_area_id", "week_end", "split", "price_close", *TARGETS,
                 *(f"price_lag_{lag}w" for lag in PRICE_LAGS),
                 *(f"price_rolling_mean_{window}w" for window in ROLLING_WINDOWS)}
@@ -81,21 +101,29 @@ def load_dataset(path: Path, *, allow_inference: bool = False) -> Dataset:
     if expected_features != manifest.get("feature_columns"):
         raise ValueError("manifest feature_columns must exclude identities, targets and audit fields")
     for column in IDENTITIES:
-        if frame[column].eq("").any() or frame[column].ne(frame[column].str.strip()).any():
+        if any(not value or value != value.strip() for value in frame[column].unique()):
             raise ValueError(f"{column} must be non-empty text without surrounding whitespace")
     if not frame.week_end.str.fullmatch(r"\d{4}-\d{2}-\d{2}").all():
         raise ValueError("week_end must use YYYY-MM-DD")
     frame["week_end"] = pd.to_datetime(frame.week_end, format="%Y-%m-%d", errors="raise")
-    expected_splits = (["inference"] * len(frame) if inference else
-                       [_split_for_week(day, i + 2) for i, day in enumerate(frame.week_end)])
-    if frame["split"].tolist() != expected_splits:
+    if inference:
+        correct_split = frame["split"].eq("inference")
+    else:
+        split_by_date = {
+            day: _split_for_week(day, i + 2) for i, day in frame.week_end.drop_duplicates().items()
+        }
+        correct_split = frame["split"].eq(frame.week_end.map(split_by_date))
+    if not correct_split.all():
         raise ValueError("split does not match fixed chronological boundaries")
     boolean_fields = {c for c in expected_features if c.endswith("_missing")} | {
         "policy_insurance_support", "context_policy_insurance_support",
         "context_policy_has_explicit_subsidy",
     }
     for column in [*expected_features, *TARGETS]:
-        values = frame[column]
+        # csv.reader supplies only strings, with "" (never null) for blanks.
+        # Parse repeated representations once, then restore every row by code.
+        codes, distinct = pd.factorize(frame[column], sort=False)
+        values = pd.Series(distinct)
         if column in boolean_fields:
             if not values.isin(["", "true", "false", "True", "False", "0", "1"]).all():
                 raise ValueError(f"{column} must be boolean or missing")
@@ -106,7 +134,7 @@ def load_dataset(path: Path, *, allow_inference: bool = False) -> Dataset:
             raise ValueError(f"{column} must be numeric or blank: {exc}") from exc
         if np.isinf(numbers.to_numpy()).any() or (numbers.isna() & values.ne("")).any():
             raise ValueError(f"{column} must be finite or blank")
-        frame[column] = numbers
+        frame[column] = numbers.to_numpy()[codes]
     for column in ["price_close", *TARGETS]:
         if (frame[column].dropna() <= 0).any():
             raise ValueError(f"{column} must be positive")

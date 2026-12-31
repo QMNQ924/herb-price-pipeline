@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from herb_price_pipeline.api.catalog import HerbCatalogEntry, list_configured_herbs
@@ -146,11 +146,20 @@ class PrimarySeriesHistory:
 def _load_primary_histories(
     session: Session,
     herbs: list[HerbCatalogEntry],
+    period_days: int = 30,
 ) -> dict[int, PrimarySeriesHistory]:
     series_ids = [herb.primary_series_id for herb in herbs]
     if not series_ids:
         return {}
 
+    # Two indexed seeks per series, even for sparse or differently dated histories.
+    latest_id = (
+        select(PriceObservation.id)
+        .where(PriceObservation.series_id == PriceSeries.id)
+        .order_by(PriceObservation.quote_date.desc())
+        .limit(1)
+        .correlate(PriceSeries)
+    )
     series_rows = session.execute(
         select(
             PriceSeries.id,
@@ -159,7 +168,11 @@ def _load_primary_histories(
             Market.name.label("market_name"),
             Region.name.label("origin_name"),
             HerbSpecification.name.label("specification_name"),
+            PriceObservation.quote_date,
+            PriceObservation.source_price,
         )
+        .select_from(PriceSeries)
+        .outerjoin(PriceObservation, PriceObservation.id == latest_id.scalar_subquery())
         .join(DataSource, DataSource.id == PriceSeries.source_id)
         .join(Herb, Herb.id == PriceSeries.herb_id)
         .join(Market, Market.id == PriceSeries.market_id)
@@ -175,22 +188,26 @@ def _load_primary_histories(
     if not series_rows:
         return {}
 
-    points_by_series: dict[int, list[ObservationPoint]] = {
-        row.id: [] for row in series_rows
+    cutoffs = {
+        row.id: row.quote_date - timedelta(days=period_days)
+        for row in series_rows if row.quote_date is not None
     }
-    rows = session.execute(
-        select(
-            PriceObservation.series_id,
-            PriceObservation.quote_date,
-            PriceObservation.source_price,
+    points_by_series: dict[int, list[ObservationPoint]] = {row.id: [] for row in series_rows}
+    if cutoffs:
+        baseline = latest_id.where(
+            PriceObservation.quote_date <= case(cutoffs, value=PriceSeries.id)
         )
-        .where(PriceObservation.series_id.in_(tuple(points_by_series)))
-        .order_by(PriceObservation.series_id, PriceObservation.quote_date)
-    ).all()
-    for row in rows:
-        points_by_series[row.series_id].append(
-            ObservationPoint(quote_date=row.quote_date, price=row.source_price)
+        rows = session.execute(
+            select(PriceSeries.id, PriceObservation.quote_date, PriceObservation.source_price)
+            .select_from(PriceSeries)
+            .join(PriceObservation, PriceObservation.id == baseline.scalar_subquery())
+            .where(PriceSeries.id.in_(cutoffs.keys()))
         )
+        for row in rows:
+            points_by_series[row.id].append(ObservationPoint(row.quote_date, row.source_price))
+    for row in series_rows:
+        if row.quote_date is not None:
+            points_by_series[row.id].append(ObservationPoint(row.quote_date, row.source_price))
 
     return {
         row.id: PrimarySeriesHistory(
@@ -225,12 +242,12 @@ def get_rankings(
     histories: dict[int, PrimarySeriesHistory] | None = None,
 ) -> RankingResponse:
     public_herbs = herbs if herbs is not None else list_configured_herbs(session)
+    period_days = 7 if period == "7d" else 30
     primary_histories = (
         histories
         if histories is not None
-        else _load_primary_histories(session, public_herbs)
+        else _load_primary_histories(session, public_herbs, period_days)
     )
-    period_days = 7 if period == "7d" else 30
     display_position = {
         herb.id: position for position, herb in enumerate(public_herbs)
     }
